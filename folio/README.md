@@ -26,16 +26,16 @@ change log below.
 
 One line per change to upstream files, newest first, with its date.
 
-- 2026-12-06: `src/iomusxml.cpp`: a beamed chord gets no stem length from its `default-y` values. The beam sets
-  its stems, and with a `stem.len` Verovio skipped the chord's tremolo-slash adjustment (`Stem::AdjustSlashes`),
-  so the beam of beamed chords with tremolo slashes was drawn too close to the heads. See "MusicXML stem length"
-  below.
 - 2026-12-06: `src/iomusxml.cpp`, `include/vrv/measure.h`, `src/measure.cpp`, `include/vrv/horizontalaligner.h`,
   `src/horizontalaligner.cpp`, `src/alignfunctor.cpp`, `src/iomei.cpp`: the MusicXML importer reads
   `<measure width>` (tenths) as MEI `measure@width` (vu, tenths / 5), from the first part that has one, and the
   layout gives the measure that width between its barlines (its justifiable width); upstream ignored it. The MEI
   reader and writer read and write `measure@width` (upstream kept it as an attribute it does not use), so an MEI
   measure with a width is laid out at it too. See "MusicXML measure width" below.
+- 2026-12-06: `src/iomusxml.cpp`: a beamed chord gets no stem length from its `default-y` values. The beam sets
+  its stems, and with a `stem.len` Verovio skipped the chord's tremolo-slash adjustment (`Stem::AdjustSlashes`),
+  so the beam of beamed chords with tremolo slashes was drawn too close to the heads. See "MusicXML stem length"
+  below.
 - 2026-12-06: `src/iomusxml.cpp`, `include/vrv/iomusxml.h`: the MusicXML importer gives a chord the stem length
   set by its notes' `default-y` and its `<stem default-y>` (`stem.len`, measured from the chord's tip note) when
   the chord is complete; upstream read a stem length for a single note only, so a chord kept the engraver's
