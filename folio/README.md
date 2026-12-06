@@ -127,7 +127,11 @@ already draws, in vu (half a staff space, so vu = tenths / 5); y is up in both. 
   that lines directions up vertically, and since `relative-y` no longer feeds it (see the change log), moving a
   direction by hand keeps it in its group: Verovio lines the group up, then draws the moved element by its `vo`.
 - **Hairpins.** Verovio does not draw a hairpin's `ho`, and `startvo`/`endvo` would tilt it, so a start wedge's
-  `relative-y` becomes `vo` and moves the whole hairpin; a stop wedge's `relative-y` is ignored.
+  `relative-y` becomes `vo` and moves the whole hairpin; a stop wedge's `relative-y` is ignored. A hairpin end
+  attached to a dynamic (Verovio links a hairpin end to a dynamic that starts at the same time on the same staff,
+  as in `p < f`, or to another hairpin that ends or starts there) is placed at that element's edge by
+  `View::DrawHairpin` (`src/view_control.cpp`, lines 671-680). That replaces the end's x after `startho` or
+  `endho` was added to it, so these do not move that end yet. `vo` still moves the whole hairpin.
 - **Offsets are drawn, not laid out.** Verovio adds them when it draws: nothing makes room for a moved object and
   its bounding box (`ElementBox`, `getElementsAtTime`) stays where the engraver put it. Beams, ties and slurs do not
   follow a moved note. A note in a chord moves alone (a chord has no offsets).
@@ -137,8 +141,10 @@ already draws, in vu (half a staff space, so vu = tenths / 5); y is up in both. 
   order, that has a `relative-x`, and its `relative-y` from the first that has a `relative-y`. The two can come from
   different children. Words drawn in both a `dynam` and a `tempo` give their offsets to both. Children drawn as
   separate elements (words and a wedge) each give their own.
-- **Elements not listed keep upstream behaviour.** Rests, pedal, octave-shift, coda, segno, brackets, dashes,
-  fermatas and every other element are drawn without their `relative-x`/`relative-y`.
+- **Elements not listed are drawn without their offsets.** Rests, octave-shift, coda, segno, brackets, dashes,
+  fermatas and every other element are drawn without their `relative-x`/`relative-y`, as upstream. A pedal's are
+  not read either; upstream added its `relative-y` to its `vgrp` key, which now comes from `default-y` alone (see
+  the change log), so a pedal's `relative-y` has no effect at all.
 
 ### How a stop is paired with its start
 
@@ -156,13 +162,17 @@ after `<backup>` come later). It pairs them as upstream does:
     opens.
   - A stop that comes before its start is therefore paired only within one measure; its `relative-x`/`relative-y`
     are kept with it and become the slur's `endho`/`endvo` when the start takes it. A stop still waiting at the
-    end of the score is dropped with a warning.
+    end of the score is dropped with a warning. A slur still open at the end of the score is kept without an end,
+    with a warning.
 - **Hairpins (wedges)**, keyed by part and `number` (a missing `number`, or one below 1, is 1); neither the staff
   nor the voice counts.
   - A `<wedge type="stop">` closes the **earliest opened** hairpin of its part with that number that is still open
     (FIFO), whatever its measure. If none is open, the stop **waits** until the end of its measure.
-  - A start wedge (`crescendo` or `diminuendo`) first takes the **earliest waiting** stop (FIFO) with that number
-    in the same measure of the same part. If there is none, the hairpin opens.
+  - Every `<wedge>` that is not a stop is read as a start. A `crescendo` or `diminuendo` start first takes the
+    **earliest waiting** stop (FIFO) with that number in the same measure of the same part. If there is none, the
+    hairpin opens. Any other start (`type="continue"`, or a missing type) makes no hairpin and pairs with nothing,
+    and the importer stops reading that `<direction>` there (upstream returns from `ReadMusicXmlDirection`), so its
+    later wedges and its octave shift, pedal, principal voice, rehearsal, tempo and sound are not imported.
   - A stop that comes before its start is therefore paired only within its measure; its `relative-x` is kept with
     it and becomes the hairpin's `endho` when the start takes it. A stop that no start takes by the end of its
     measure is dropped without a warning; a hairpin still open at the end of its part is left without an end, with
