@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2013
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: a staff distance set for one system (System::GetEncodedStaffDistance) is its spacing.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "verticalaligner.h"
@@ -586,6 +587,12 @@ double StaffAlignment::GetJustificationFactor(const Doc *doc) const
 
     double justificationFactor = 0.;
     if (m_staff) {
+        // Folio: a distance set for this system alone stays as set: the space above the system (its first staff)
+        // or above this staff gets no share of vertical justification
+        if ((m_system && (m_spacingType == SystemAligner::SpacingType::System) && m_system->HasOwnSystemDistance(doc))
+            || (this->GetEncodedStaffDistance(doc) != VRV_UNSET)) {
+            return justificationFactor;
+        }
         switch (m_spacingType) {
             case SystemAligner::SpacingType::System:
                 justificationFactor = doc->GetOptions()->m_justificationSystem.GetValue();
@@ -664,8 +671,13 @@ int StaffAlignment::GetMinimumSpacing(const Doc *doc) const
 
     if (!scoreDefSpacing) return spacing;
     if (m_staff && m_staff->m_drawingStaffDef) {
+        // Folio: a distance set for this staff in this system alone replaces the others
+        const int encodedDistance = this->GetEncodedStaffDistance(doc);
+        if (encodedDistance != VRV_UNSET) {
+            spacing = encodedDistance;
+        }
         // Default or staffDef spacing
-        if (m_staff->m_drawingStaffDef->HasSpacing()) {
+        else if (m_staff->m_drawingStaffDef->HasSpacing()) {
             if (m_staff->m_drawingStaffDef->GetSpacing().GetType() == MEASUREMENTTYPE_px) {
                 spacing = m_staff->m_drawingStaffDef->GetSpacing().GetPx();
             }
@@ -713,6 +725,16 @@ int StaffAlignment::GetMinimumSpacing(const Doc *doc) const
     }
 
     return spacing;
+}
+
+int StaffAlignment::GetEncodedStaffDistance(const Doc *doc) const
+{
+    if (!m_staff || !m_system) return VRV_UNSET;
+    // Never on the system's first staff
+    const Object *parent = this->GetParent();
+    if (!parent || !parent->GetPrevious(this)) return VRV_UNSET;
+
+    return m_system->GetEncodedStaffDistance(doc, m_staff->GetN());
 }
 
 int StaffAlignment::CalcMinimumRequiredSpacing(const Doc *doc) const

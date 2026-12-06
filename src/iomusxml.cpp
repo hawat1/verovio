@@ -12,6 +12,7 @@
 // Modified for Folio, 2026-12: <measure width> (tenths) becomes measure@width (vu), from the first part that has one.
 // Modified for Folio, 2026-12: a beamed chord gets no stem length (the beam sets its stems).
 // Modified for Folio, 2026-12: the start and stop slurs' bezier-x/-y (tenths) become slur@bezier (vu).
+// Modified for Folio, 2026-12: system and staff distances from <defaults> and from <print> in every part (vu).
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -1085,6 +1086,9 @@ bool MusicXmlInput::ReadMusicXml(pugi::xml_node root)
         }
     }
 
+    // Folio: score-wide system and staff distances
+    this->ReadMusicXmlDefaultsLayout(root, score->GetScoreDef());
+
     pugi::xpath_node layout = root.select_node("/score-partwise/defaults/page-layout");
     const float bottom = layout.node().select_node("page-margins/bottom-margin").node().text().as_float();
 
@@ -1309,6 +1313,7 @@ bool MusicXmlInput::ReadMusicXml(pugi::xml_node root)
             partStaffGrp->SetID(partId.c_str());
             const short int nbStaves
                 = ReadMusicXmlPartAttributesAsStaffDef(partFirstMeasure.node(), partStaffGrp, staffOffset);
+            this->SetDefaultStaffDistances(partStaffGrp, staffOffset);
             // if we have more than one staff in the part we create a new staffGrp
             if (nbStaves > 1) {
                 partStaffGrp->SetBarThru(BOOLEAN_true);
@@ -1358,6 +1363,9 @@ bool MusicXmlInput::ReadMusicXml(pugi::xml_node root)
         }
         measure->AddChild(iter.second);
     }
+
+    // Folio: the distances that <print> set, each in a scoreDef before its measure
+    this->InsertSystemLayouts(section);
 
     // manage sections: create new <section> / <ending> elements and move the corresponding measures into them
     for (auto iter = m_sections.begin(); iter != m_sections.end();) {
@@ -2156,9 +2164,13 @@ bool MusicXmlInput::ReadMusicXmlMeasure(
         else if (IsElement(child, "note")) {
             this->ReadMusicXmlNote(child, measure, staffOffset, section);
         }
-        // for now only check first part
-        else if (IsElement(child, "print") && node.select_node("parent::part[not(preceding-sibling::part)]")) {
-            this->ReadMusicXmlPrint(child, section);
+        else if (IsElement(child, "print")) {
+            // for now only check first part
+            if (node.select_node("parent::part[not(preceding-sibling::part)]")) {
+                this->ReadMusicXmlPrint(child, section);
+            }
+            // Folio: system and staff distances are read from every part
+            this->ReadMusicXmlPrintLayout(child, index, nbStaves, staffOffset);
         }
     }
 
@@ -4365,6 +4377,128 @@ void MusicXmlInput::ReadMusicXmlPrint(pugi::xml_node node, Section *section)
     if (std::string(node.child("measure-numbering").text().as_string()) == "none") {
         m_doc->GetFirstScoreDef()->SetMnumVisible(BOOLEAN_false);
     }
+}
+
+void MusicXmlInput::ReadMusicXmlPrintLayout(
+    pugi::xml_node node, int index, short int nbStaves, const short int staffOffset)
+{
+    assert(node);
+
+    musicxml::SystemLayout layout;
+    double tenths = 0.0;
+    if (ReadDistance(node.child("system-layout").child("system-distance"), tenths)) {
+        layout.m_systemDistance = tenths;
+    }
+    for (pugi::xml_node staffLayout : node.children("staff-layout")) {
+        // The number is the staff's within the part, 1 if not given
+        const int number = staffLayout.attribute("number") ? staffLayout.attribute("number").as_int() : 1;
+        if ((number < 1) || (number > nbStaves)) continue;
+        const int n = number + staffOffset;
+        // Never on the first staff: the system distance places it
+        if (n == 1) continue;
+        if (!ReadDistance(staffLayout.child("staff-distance"), tenths)) continue;
+        layout.m_staffDistances.try_emplace(n, tenths);
+    }
+    if (!layout.m_systemDistance && layout.m_staffDistances.empty()) return;
+
+    // The first value read for a measure wins: from the first part in score order, or the first <print>
+    musicxml::SystemLayout &measureLayout = m_systemLayouts[index];
+    if (!measureLayout.m_systemDistance) measureLayout.m_systemDistance = layout.m_systemDistance;
+    for (const auto &[n, distance] : layout.m_staffDistances) {
+        measureLayout.m_staffDistances.try_emplace(n, distance);
+    }
+}
+
+void MusicXmlInput::ReadMusicXmlDefaultsLayout(pugi::xml_node root, ScoreDef *scoreDef)
+{
+    assert(scoreDef);
+
+    m_defaultStaffDistances.clear();
+    m_systemLayouts.clear();
+
+    double tenths = 0.0;
+    if (ReadDistance(root.select_node("/score-partwise/defaults/system-layout/system-distance").node(), tenths)) {
+        data_MEASUREMENTSIGNED spacing;
+        spacing.SetVu(tenths / 5.0);
+        scoreDef->SetSpacingSystem(spacing);
+    }
+    for (const pugi::xpath_node &staffLayout : root.select_nodes("/score-partwise/defaults/staff-layout")) {
+        // The number is the staff's within each part, 1 if not given
+        const pugi::xml_attribute number = staffLayout.node().attribute("number");
+        const int staff = number ? number.as_int() : 1;
+        if (staff < 1) continue;
+        if (!ReadDistance(staffLayout.node().child("staff-distance"), tenths)) continue;
+        m_defaultStaffDistances.try_emplace(staff, tenths);
+    }
+}
+
+void MusicXmlInput::SetDefaultStaffDistances(StaffGrp *staffGrp, const short int staffOffset)
+{
+    assert(staffGrp);
+
+    if (m_defaultStaffDistances.empty()) return;
+
+    ListOfObjects staffDefs = staffGrp->FindAllDescendantsByType(STAFFDEF);
+    for (Object *object : staffDefs) {
+        StaffDef *staffDef = vrv_cast<StaffDef *>(object);
+        assert(staffDef);
+        // Never on the first staff: the system distance places it
+        if (staffDef->GetN() == 1) continue;
+        const auto distance = m_defaultStaffDistances.find(staffDef->GetN() - staffOffset);
+        if (distance == m_defaultStaffDistances.end()) continue;
+        data_MEASUREMENTSIGNED spacing;
+        spacing.SetVu(distance->second / 5.0);
+        staffDef->SetSpacing(spacing);
+    }
+}
+
+void MusicXmlInput::InsertSystemLayouts(Section *section)
+{
+    assert(section);
+
+    for (const auto &[index, layout] : m_systemLayouts) {
+        Measure *measure = this->FindMeasureByCount(index);
+        if (!measure || (measure->GetParent() != section)) {
+            LogWarning("MusicXML import: The system and staff distances of measure %d could not be set", index + 1);
+            continue;
+        }
+        ScoreDef *scoreDef = new ScoreDef();
+        if (layout.m_systemDistance) {
+            data_MEASUREMENTSIGNED spacing;
+            spacing.SetVu(*layout.m_systemDistance / 5.0);
+            scoreDef->SetSpacingSystem(spacing);
+        }
+        if (!layout.m_staffDistances.empty()) {
+            StaffGrp *staffGrp = new StaffGrp();
+            for (const auto &[n, distance] : layout.m_staffDistances) {
+                StaffDef *staffDef = new StaffDef();
+                staffDef->SetN(n);
+                data_MEASUREMENTSIGNED spacing;
+                spacing.SetVu(distance / 5.0);
+                staffDef->SetSpacing(spacing);
+                staffGrp->AddChild(staffDef);
+            }
+            scoreDef->AddChild(staffGrp);
+        }
+        // Just before the measure, after any page or system break and scoreDef that the measure's start brought
+        section->InsertBefore(measure, scoreDef);
+    }
+    m_systemLayouts.clear();
+}
+
+bool MusicXmlInput::ReadDistance(pugi::xml_node node, double &tenths)
+{
+    if (!node) return false;
+    std::istringstream stream(node.text().as_string());
+    stream.imbue(std::locale::classic());
+    double value = 0.0;
+    if (!(stream >> value)) return false;
+    // Nothing may follow the number
+    std::string rest;
+    if (stream >> rest) return false;
+    if (!std::isfinite(value) || (value < 0.0)) return false;
+    tenths = value;
+    return true;
 }
 
 void MusicXmlInput::ReadMusicXmlSound(pugi::xml_node node, Measure *measure, Section *section)

@@ -3,6 +3,7 @@
 // Author:      David Bauer
 // Created:     2023
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: AlignSystemsFunctor places a system at its system distance (scoreDef@spacing.system).
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_ALIGNFUNCTOR_H__
@@ -268,6 +269,10 @@ private:
     // The (clef) overflow below of the previous system
     int m_prevBottomOverflow;
     int m_prevBottomClefOverflow;
+    // The previous system's bottom staff line, and how far its content reaches below it (Folio); VRV_UNSET when the
+    // previous system has no staff, or there is none
+    int m_prevBottomLine;
+    int m_prevBottomLineOverflow;
     // The sum of justification factors per page
     double m_justificationSum;
 };

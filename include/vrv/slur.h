@@ -4,12 +4,15 @@
 // Created:     26/06/2012
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: GetBezierControls and IsShapedByBezier read the control points set by hand in @bezier.
+// Modified for Folio, 2026-12: @bezier is parsed once and kept (ResetBezierControls), so it warns once.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_SLUR_H__
 #define __VRV_SLUR_H__
 
 #include <array>
+#include <optional>
+#include <string>
 
 //----------------------------------------------------------------------------
 
@@ -150,10 +153,13 @@ public:
      * four finite numbers of at most 1e6 vu each. IsShapedByBezier tells whether they shape the curve segment with
      * the given spanning type: c1 shapes the slur's first segment (SPANNING_START_END or SPANNING_START) and c2 its
      * last (SPANNING_START_END or SPANNING_END); a middle segment keeps Verovio's shape.
+     * @bezier is parsed once and the result kept, so a malformed value is logged once; it is parsed again when
+     * @bezier changes or after ResetBezierControls (Slur::Reset, ResetDataFunctor).
      */
     ///@{
     bool GetBezierControls(std::array<double, 4> &controls) const;
     bool IsShapedByBezier(char spanningType) const;
+    void ResetBezierControls();
     ///@}
 
     /**
@@ -256,6 +262,16 @@ private:
      * for s-shaped slurs / mixed direction
      */
     SlurCurveDirection m_drawingCurveDir;
+
+    /**
+     * @bezier as GetBezierControls parsed it (Folio): the value it was parsed from, whether it was parsed, and the
+     * control points (none when the value is malformed)
+     */
+    ///@{
+    mutable std::string m_parsedBezier;
+    mutable bool m_isBezierParsed;
+    mutable std::optional<std::array<double, 4>> m_bezierControls;
+    ///@}
 };
 
 } // namespace vrv

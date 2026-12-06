@@ -5,6 +5,7 @@
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: a slur with control points set by hand (@bezier) takes them after the endpoint shift,
 // skips the engine's later adjustments and the outer-slur pass.
+// Modified for Folio, 2026-12: a malformed @bezier is logged by Slur::GetBezierControls, once.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "adjustslursfunctor.h"
@@ -496,12 +497,9 @@ bool AdjustSlursFunctor::AdjustSlurFromBezier(BezierCurve &bezierCurve, int unit
 {
     if (!m_currentSlur->HasBezier()) return false;
 
+    // A malformed value is logged when it is parsed, once
     std::array<double, 4> controls;
-    if (!m_currentSlur->GetBezierControls(controls)) {
-        LogWarning("Slur '%s': @bezier \"%s\" is not four numbers \"c1x c1y c2x c2y\" (vu), so it is ignored",
-            m_currentSlur->GetID().c_str(), m_currentSlur->GetBezier().c_str());
-        return false;
-    }
+    if (!m_currentSlur->GetBezierControls(controls)) return false;
 
     // c1 shapes the slur's first segment and c2 its last; a middle segment of a slur across systems keeps the
     // engine's shape and its adjustments

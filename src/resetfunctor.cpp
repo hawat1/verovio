@@ -3,6 +3,7 @@
 // Author:      David Bauer
 // Created:     2023
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: ResetData resets a slur's parsed @bezier.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "resetfunctor.h"
@@ -480,6 +481,8 @@ FunctorCode ResetDataFunctor::VisitSlur(Slur *slur)
     this->VisitControlElement(slur);
 
     slur->SetDrawingCurveDir(SlurCurveDirection::None);
+    // Folio
+    slur->ResetBezierControls();
 
     return FUNCTOR_CONTINUE;
 }

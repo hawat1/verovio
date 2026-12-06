@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2013/11/08
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: SetsDistancesOnly tells a scoreDef that sets only system and staff distances.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_SCOREDEF_H__
@@ -270,6 +271,13 @@ public:
     int GetMaxStaffSize() const;
 
     bool IsSectionRestart() const;
+
+    /**
+     * Folio: true for a scoreDef that sets distances (@spacing.system, or @spacing on a staffDef) and no clef, key,
+     * mensur or meter. In the music, such a scoreDef sets the distances of the system it is in (see
+     * System::GetEncodedSystemDistance) and changes nothing that a system's header draws.
+     */
+    bool SetsDistancesOnly() const;
 
     /**
      * @return True if a system start line will be drawn

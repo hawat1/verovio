@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2011
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: the system and staff distances set for one system (GetEncodedSystemDistance etc.).
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_SYSTEM_H__
@@ -100,6 +101,23 @@ public:
      * Return the minimus system spacing
      */
     int GetMinimumSystemSpacing(const Doc *doc) const;
+
+    /**
+     * @name Distances set for this system (Folio)
+     * A scoreDef among the system's children (in the music, just before one of its measures) can set distances for
+     * this system alone (MusicXML <print> system-distance and staff-distance): @spacing.system, from the previous
+     * system's bottom line to this system's top line, and staffDef@spacing, from the bottom line of the staff above
+     * staff n to its top line. The first scoreDef that sets each one wins, and none is carried to later systems.
+     * GetSystemDistance falls back to the score-wide scoreDef@spacing.system of the system's drawing scoreDef, unless
+     * the spacingSystem option is set. HasOwnSystemDistance is true when this system's own distance places it (it is
+     * not the first system of its page). Distances are in drawing units, VRV_UNSET when none is set.
+     */
+    ///@{
+    int GetEncodedSystemDistance(const Doc *doc) const;
+    int GetSystemDistance(const Doc *doc) const;
+    bool HasOwnSystemDistance(const Doc *doc) const;
+    int GetEncodedStaffDistance(const Doc *doc, int staffN) const;
+    ///@}
 
     /**
      * Return the index position of the system in its page parent

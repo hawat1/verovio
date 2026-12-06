@@ -3,6 +3,7 @@
 // Author:      David Bauer
 // Created:     2023
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: vertical justification leaves a distance set for one system as set.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "justifyfunctor.h"
@@ -170,7 +171,9 @@ FunctorCode JustifyYFunctor::VisitSystem(System *system)
     if (m_justificationSum <= 0.0) return FUNCTOR_STOP;
     if (m_spaceToDistribute <= 0) return FUNCTOR_STOP;
 
-    const double systemJustificationFactor = m_doc->GetOptions()->m_justificationSystem.GetValue();
+    // Folio: a system distance set for this system alone stays as set (see StaffAlignment::GetJustificationFactor)
+    const double systemJustificationFactor
+        = system->HasOwnSystemDistance(m_doc) ? 0.0 : m_doc->GetOptions()->m_justificationSystem.GetValue();
     const double shift = systemJustificationFactor / m_justificationSum * m_spaceToDistribute;
 
     if (!system->IsFirstInPage()) {

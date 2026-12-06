@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2011
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: the system and staff distances set for one system (GetEncodedSystemDistance etc.).
 /////////////////////////////////////////////////////////////////////////////
 
 #include "system.h"
@@ -29,9 +30,11 @@
 #include "page.h"
 #include "pages.h"
 #include "pedal.h"
+#include "scoredef.h"
 #include "section.h"
 #include "slur.h"
 #include "staff.h"
+#include "staffdef.h"
 #include "syl.h"
 #include "systemmilestone.h"
 #include "tempo.h"
@@ -175,6 +178,58 @@ int System::GetMinimumSystemSpacing(const Doc *doc) const
     }
 
     return spacingSystem.GetValue() * doc->GetDrawingUnit(100);
+}
+
+namespace {
+    // A distance in drawing units: px as encoded, vu at staff size 100 (as staffDef@spacing is read)
+    int DistanceInDrawingUnits(const Doc *doc, const data_MEASUREMENTSIGNED &distance)
+    {
+        if (distance.GetType() == MEASUREMENTTYPE_px) return distance.GetPx();
+        return distance.GetVu() * doc->GetDrawingUnit(100);
+    }
+} // namespace
+
+int System::GetEncodedSystemDistance(const Doc *doc) const
+{
+    assert(doc);
+
+    for (const Object *child : this->GetChildren()) {
+        if (!child->Is(SCOREDEF)) continue;
+        const ScoreDef *scoreDef = vrv_cast<const ScoreDef *>(child);
+        assert(scoreDef);
+        if (scoreDef->HasSpacingSystem()) return DistanceInDrawingUnits(doc, scoreDef->GetSpacingSystem());
+    }
+    return VRV_UNSET;
+}
+
+int System::GetSystemDistance(const Doc *doc) const
+{
+    assert(doc);
+
+    const int distance = this->GetEncodedSystemDistance(doc);
+    if (distance != VRV_UNSET) return distance;
+    if (doc->GetOptions()->m_spacingSystem.IsSet()) return VRV_UNSET;
+    if (!m_drawingScoreDef || !m_drawingScoreDef->HasSpacingSystem()) return VRV_UNSET;
+    return DistanceInDrawingUnits(doc, m_drawingScoreDef->GetSpacingSystem());
+}
+
+bool System::HasOwnSystemDistance(const Doc *doc) const
+{
+    return !this->IsFirstInPage() && (this->GetEncodedSystemDistance(doc) != VRV_UNSET);
+}
+
+int System::GetEncodedStaffDistance(const Doc *doc, int staffN) const
+{
+    assert(doc);
+
+    for (const Object *child : this->GetChildren()) {
+        if (!child->Is(SCOREDEF)) continue;
+        const ScoreDef *scoreDef = vrv_cast<const ScoreDef *>(child);
+        assert(scoreDef);
+        const StaffDef *staffDef = scoreDef->GetStaffDef(staffN);
+        if (staffDef && staffDef->HasSpacing()) return DistanceInDrawingUnits(doc, staffDef->GetSpacing());
+    }
+    return VRV_UNSET;
 }
 
 int System::GetDrawingLabelsWidth() const

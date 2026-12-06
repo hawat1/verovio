@@ -3,12 +3,14 @@
 // Author:      Laurent Pugin
 // Created:     2013/11/08
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: SetsDistancesOnly tells a scoreDef that sets only system and staff distances.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "scoredef.h"
 
 //----------------------------------------------------------------------------
 
+#include <algorithm>
 #include <cassert>
 
 //----------------------------------------------------------------------------
@@ -635,6 +637,19 @@ bool ScoreDef::IsSectionRestart() const
     // if the section milestone is in the previous system.
     const Section *section = vrv_cast<const Section *>(this->GetParent()->GetPrevious(this, SECTION));
     return (section && (section->GetRestart() == BOOLEAN_true));
+}
+
+bool ScoreDef::SetsDistancesOnly() const
+{
+    if (this->HasClefInfo(UNLIMITED_DEPTH) || this->HasKeySigInfo(UNLIMITED_DEPTH)
+        || this->HasMensurInfo(UNLIMITED_DEPTH) || this->HasMeterSigGrpInfo(UNLIMITED_DEPTH)
+        || this->HasMeterSigInfo(UNLIMITED_DEPTH)) {
+        return false;
+    }
+    if (this->HasSpacingSystem()) return true;
+    const ListOfConstObjects staffDefs = this->FindAllDescendantsByType(STAFFDEF);
+    return std::any_of(staffDefs.begin(), staffDefs.end(),
+        [](const Object *object) { return vrv_cast<const StaffDef *>(object)->HasSpacing(); });
 }
 
 bool ScoreDef::HasSystemStartLine() const

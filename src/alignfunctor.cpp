@@ -4,6 +4,7 @@
 // Created:     2023
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: AlignMeasuresFunctor gives a measure its encoded @width as its justifiable width.
+// Modified for Folio, 2026-12: AlignSystemsFunctor places a system at its system distance (scoreDef@spacing.system).
 /////////////////////////////////////////////////////////////////////////////
 
 #include "alignfunctor.h"
@@ -820,6 +821,8 @@ AlignSystemsFunctor::AlignSystemsFunctor(Doc *doc) : DocFunctor(doc)
     m_systemSpacing = 0;
     m_prevBottomOverflow = 0;
     m_prevBottomClefOverflow = 0;
+    m_prevBottomLine = VRV_UNSET;
+    m_prevBottomLineOverflow = 0;
     m_justificationSum = 0.0;
 }
 
@@ -870,15 +873,46 @@ FunctorCode AlignSystemsFunctor::VisitSystem(System *system)
     SystemAligner &systemAligner = system->m_systemAligner;
     assert(systemAligner.GetBottomAlignment());
 
+    // Folio: the system's first and last staves, if it has any
+    const StaffAlignment *firstStaff = NULL;
+    const StaffAlignment *lastStaff = NULL;
+    const int alignmentCount = systemAligner.GetChildCount();
+    if ((alignmentCount > 1) && (systemAligner.GetChild(0) != systemAligner.GetBottomAlignment())) {
+        firstStaff = vrv_cast<const StaffAlignment *>(systemAligner.GetChild(0));
+        lastStaff = vrv_cast<const StaffAlignment *>(systemAligner.GetChild(alignmentCount - 2));
+    }
+
     // No spacing for the first system
     if (!system->IsFirstInPage()) {
-        // const int contentOverflow = m_prevBottomOverflow + systemAligner.GetOverflowAbove(m_doc);
-        // const int clefOverflow = m_prevBottomClefOverflow + systemAligner.GetOverflowAbove(m_doc, true);
-        const int unit = m_doc->GetDrawingUnit(100);
-        m_shift -= std::max(m_systemSpacing, 2 * unit);
+        // Folio: a system distance (scoreDef@spacing.system, for this system or the whole score) replaces the spacing:
+        // the previous system's bottom line and this system's top line are that far apart. It can be less than the
+        // spacing, but content that would overlap still pushes the system down.
+        const int distance = system->GetSystemDistance(m_doc);
+        if ((distance != VRV_UNSET) && (m_prevBottomLine != VRV_UNSET) && firstStaff) {
+            const int overflowAbove
+                = std::max(firstStaff->GetOverflowAbove(), firstStaff->GetScoreDefClefOverflowAbove());
+            const int gap = std::max(distance, m_prevBottomLineOverflow + overflowAbove);
+            m_shift = m_prevBottomLine - gap - firstStaff->GetYRel();
+        }
+        else {
+            // const int contentOverflow = m_prevBottomOverflow + systemAligner.GetOverflowAbove(m_doc);
+            // const int clefOverflow = m_prevBottomClefOverflow + systemAligner.GetOverflowAbove(m_doc, true);
+            const int unit = m_doc->GetDrawingUnit(100);
+            m_shift -= std::max(m_systemSpacing, 2 * unit);
+        }
     }
 
     system->SetDrawingYRel(m_shift);
+
+    // Folio: where this system's bottom line is, for the next system's distance
+    if (lastStaff) {
+        m_prevBottomLine = m_shift + lastStaff->GetYRel() - lastStaff->GetStaffHeight();
+        m_prevBottomLineOverflow = std::max(lastStaff->GetOverflowBelow(), lastStaff->GetScoreDefClefOverflowBelow());
+    }
+    else {
+        m_prevBottomLine = VRV_UNSET;
+        m_prevBottomLineOverflow = 0;
+    }
 
     m_shift += systemAligner.GetBottomAlignment()->GetYRel();
 

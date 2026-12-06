@@ -4,6 +4,7 @@
 // Created:     2023
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: with breaksSmartPb, an encoded pb ends the system and starts a new page in smart mode.
+// Modified for Folio, 2026-12: a scoreDef that sets only distances keeps the header width of cast-off.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "castofffunctor.h"
@@ -256,7 +257,10 @@ FunctorCode CastOffSystemsFunctor::VisitScoreDef(ScoreDef *scoreDef)
     // the initial one - for this to be corrected, we would need two parameters, one for the current initial
     // scoreDef and one for the current that will be the initial one at the next system
     // Also, the abbr label (width) changes would not be taken into account
-    m_currentScoreDefWidth = scoreDef->GetDrawingWidth() + m_contentSystem->GetDrawingAbbrLabelsWidth();
+    // Folio: a scoreDef that sets only distances changes nothing in the next system's header, so it keeps its width
+    if (!scoreDef->SetsDistancesOnly()) {
+        m_currentScoreDefWidth = scoreDef->GetDrawingWidth() + m_contentSystem->GetDrawingAbbrLabelsWidth();
+    }
 
     return FUNCTOR_SIBLINGS;
 }

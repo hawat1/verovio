@@ -8,6 +8,7 @@
 // Modified for Folio, 2026-12: m_assignedIDs keeps the node that gave each id, to tell a shared child from a repeat.
 // Modified for Folio, 2026-12: SetChordStemLen gives a chord the stem length its MusicXML default-y values set.
 // Modified for Folio, 2026-12: slur starts keep their node; SetSlurBezier reads bezier-x/-y as slur@bezier.
+// Modified for Folio, 2026-12: system and staff distances from <defaults> and from <print> in every part.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_IOMUSXML_H__
@@ -306,6 +307,14 @@ namespace musicxml {
         std::string m_glyphName;
         std::string m_glyphAuth;
     };
+
+    /* The distances a measure's <print> sets for the system that contains it, in tenths (Folio) */
+    struct SystemLayout {
+        /* <system-layout><system-distance>: from the previous system's bottom line to this system's top line */
+        std::optional<double> m_systemDistance;
+        /* <staff-layout><staff-distance>, by staff @n: from the bottom line of the staff above to its top line */
+        std::map<int, double> m_staffDistances;
+    };
 } // namespace musicxml
 
 #endif // NO_MUSICXML_SUPPORT
@@ -378,6 +387,7 @@ private:
     void ReadMusicXmlHarmony(pugi::xml_node, Measure *measure);
     void ReadMusicXmlNote(pugi::xml_node, Measure *measure, const short int staffOffset, Section *section);
     void ReadMusicXmlPrint(pugi::xml_node, Section *section);
+    void ReadMusicXmlPrintLayout(pugi::xml_node, int index, short int nbStaves, const short int staffOffset);
     void ReadMusicXmlSound(pugi::xml_node, Measure *measure, Section *section);
     bool ReadMusicXmlBeamsAndTuplets(const pugi::xml_node &node, Layer *layer, bool isChord);
     void ReadMusicXmlTupletStart(const pugi::xml_node &node, const pugi::xml_node &tupletStart, Layer *layer);
@@ -397,6 +407,23 @@ private:
      * measure by count instead.
      */
     Measure *FindMeasureByCount(int measureCount) const;
+
+    /**
+     * @name System and staff distances (Folio)
+     * <defaults> system-distance and staff-distance become score-wide values: scoreDef@spacing.system on the main
+     * scoreDef, and @spacing on each part's staffDef with that staff number (the number defaults to 1). A <print>, in
+     * any part, sets distances for the system that contains its measure only: InsertSystemLayouts puts them in a
+     * scoreDef just before that measure, as @spacing.system and staffDef@spacing. The first value read wins (parts
+     * are read in score order). A distance is never set on the first staff, which the system distance places.
+     * Values are tenths in MusicXML and vu (tenths / 5) in MEI; one that is not a finite number of at least 0 is
+     * ignored.
+     */
+    ///@{
+    void ReadMusicXmlDefaultsLayout(pugi::xml_node root, ScoreDef *scoreDef);
+    void SetDefaultStaffDistances(StaffGrp *staffGrp, const short int staffOffset);
+    void InsertSystemLayouts(Section *section);
+    static bool ReadDistance(pugi::xml_node node, double &tenths);
+    ///@}
 
     /**
      * Add clef changes to all layers of a given measure, staff, and time stamp
@@ -778,6 +805,10 @@ private:
     /* The ids given to elements by SetIDFromNode(s), each with the node that gave it, so that no id is given twice
      * (Folio) */
     std::map<std::string, pugi::xml_node> m_assignedIDs;
+    /* The distances set by <print>, by measure count (Folio) */
+    std::map<int, musicxml::SystemLayout> m_systemLayouts;
+    /* The staff distances set by <defaults>, by staff number within a part, in tenths (Folio) */
+    std::map<int, double> m_defaultStaffDistances;
 
 #endif // NO_MUSICXML_SUPPORT
 };

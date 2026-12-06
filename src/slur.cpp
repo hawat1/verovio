@@ -4,6 +4,7 @@
 // Created:     26/06/2012
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: GetBezierControls and IsShapedByBezier read the control points set by hand in @bezier.
+// Modified for Folio, 2026-12: @bezier is parsed once and kept (ResetBezierControls), so it warns once.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "slur.h"
@@ -89,6 +90,7 @@ void Slur::Reset()
     this->ResetLineRendBase();
 
     m_drawingCurveDir = SlurCurveDirection::None;
+    this->ResetBezierControls();
 }
 
 curvature_CURVEDIR Slur::CalcDrawingCurveDir(char spanningType) const
@@ -114,23 +116,50 @@ curvature_CURVEDIR Slur::CalcDrawingCurveDir(char spanningType) const
     }
 }
 
+namespace {
+    // The four numbers of @bezier, or none when it is not exactly four finite numbers of at most 1e6
+    std::optional<std::array<double, 4>> ParseBezierControls(const std::string &bezier)
+    {
+        std::istringstream stream(bezier);
+        stream.imbue(std::locale::classic());
+        std::array<double, 4> values;
+        for (double &value : values) {
+            if (!(stream >> value)) return std::nullopt;
+            if (!std::isfinite(value) || (std::abs(value) > 1e6)) return std::nullopt;
+        }
+        // Nothing may follow the four numbers
+        std::string rest;
+        if (stream >> rest) return std::nullopt;
+
+        return values;
+    }
+} // namespace
+
 bool Slur::GetBezierControls(std::array<double, 4> &controls) const
 {
     if (!this->HasBezier()) return false;
 
-    std::istringstream stream(this->GetBezier());
-    stream.imbue(std::locale::classic());
-    std::array<double, 4> values;
-    for (double &value : values) {
-        if (!(stream >> value)) return false;
-        if (!std::isfinite(value) || (std::abs(value) > 1e6)) return false;
+    // Parse it once, and again only if it changed
+    if (!m_isBezierParsed || (m_parsedBezier != this->GetBezier())) {
+        m_parsedBezier = this->GetBezier();
+        m_isBezierParsed = true;
+        m_bezierControls = ParseBezierControls(m_parsedBezier);
+        if (!m_bezierControls) {
+            LogWarning("Slur '%s': @bezier \"%s\" is not four numbers \"c1x c1y c2x c2y\" (vu), so it is ignored",
+                this->GetID().c_str(), m_parsedBezier.c_str());
+        }
     }
-    // Nothing may follow the four numbers
-    std::string rest;
-    if (stream >> rest) return false;
+    if (!m_bezierControls) return false;
 
-    controls = values;
+    controls = *m_bezierControls;
     return true;
+}
+
+void Slur::ResetBezierControls()
+{
+    m_parsedBezier.clear();
+    m_isBezierParsed = false;
+    m_bezierControls.reset();
 }
 
 bool Slur::IsShapedByBezier(char spanningType) const

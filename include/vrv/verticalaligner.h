@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2013
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: a staff distance set for one system (System::GetEncodedStaffDistance) is its spacing.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_VERTICAL_ALIGNER_H__
@@ -301,6 +302,12 @@ public:
     int CalcMinimumRequiredSpacing(const Doc *doc) const;
     SystemAligner::SpacingType GetSpacingType() const { return m_spacingType; }
     ///@}
+
+    /**
+     * Folio: the distance above this staff set for its system alone (System::GetEncodedStaffDistance), in drawing
+     * units; VRV_UNSET when none is set, and always for the system's first staff, which the system distance places.
+     */
+    int GetEncodedStaffDistance(const Doc *doc) const;
 
     /**
      * @name Setter and getter for overflow and overlap values

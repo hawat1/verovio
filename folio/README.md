@@ -26,6 +26,29 @@ change log below.
 
 One line per change to upstream files, newest first, with its date.
 
+- 2026-12-06: `include/vrv/slur.h`, `src/slur.cpp`, `src/adjustslursfunctor.cpp`, `src/resetfunctor.cpp`: a slur
+  parses its `@bezier` once and keeps the result until its data is reset (`Slur::ResetBezierControls`, from
+  `Slur::Reset` and `ResetDataFunctor`), or `@bezier` changes, so a malformed `@bezier` is reported once per load,
+  not on every layout. `Slur::GetBezierControls` reports it; `AdjustSlurFromBezier` no longer does. See
+  "MusicXML slur shape" below.
+- 2026-12-06: `include/vrv/verticalaligner.h`, `src/verticalaligner.cpp`, `src/justifyfunctor.cpp`: a staff distance
+  set for one system (`System::GetEncodedStaffDistance`) is that staff's spacing in that system, in place of the
+  score's `staffDef@spacing` and the `spacingStaff` option; content that needs more room still gets it. Vertical
+  justification gives no share to a distance set for one system, so it stays as set. No change without one. See
+  "MusicXML system and staff distances" below.
+- 2026-12-06: `include/vrv/system.h`, `src/system.cpp`, `include/vrv/alignfunctor.h`, `src/alignfunctor.cpp`:
+  `AlignSystemsFunctor` places a system that has a system distance (`scoreDef@spacing.system` in the system, else
+  the score's, unless the `spacingSystem` option is set) so that the bottom line of the previous system's last
+  staff and the top line of its first staff are that far apart, or further where content would overlap. Upstream
+  read the score's `scoreDef@spacing.system` as the least room between the systems' content. No change for a score
+  without `spacing.system`. See "MusicXML system and staff distances" below.
+- 2026-12-06: `include/vrv/scoredef.h`, `src/scoredef.cpp`, `src/castofffunctor.cpp`: a scoreDef that sets only
+  system and staff distances (`ScoreDef::SetsDistancesOnly`) leaves the width the cast-off keeps for the next
+  system's header as it was. No change for other scoreDefs.
+- 2026-12-06: `src/iomusxml.cpp`, `include/vrv/iomusxml.h`: the MusicXML importer reads `<system-distance>` and
+  `<staff-distance>` (tenths): from `<defaults>` as the score's `scoreDef@spacing.system` and `staffDef@spacing`,
+  and from a measure's `<print>`, in every part, as a `scoreDef` holding only those values just before the
+  measure (vu, tenths / 5); upstream ignored them. See "MusicXML system and staff distances" below.
 - 2026-12-06: `src/alignfunctor.cpp`: comment only. The comment on the encoded width in
   `AlignMeasuresFunctor::VisitMeasure` says what the code does: it runs on every alignment pass, scaling
   alignments laid out afresh and leaving those it already scaled; it said that setting the width again changes
@@ -302,8 +325,10 @@ start's from the slur's start point and the stop's from its end point, y up. The
   before its start. A slur that is never closed gets no `@bezier`.
 - **`@bezier` in MEI.** Four numbers in vu separated by spaces: c1 from the start point, then c2 from the end
   point, y up. Anything else (not four numbers, a number that is not finite or is larger than 10^6) is ignored
-  with a warning, and the slur is drawn as upstream. Upstream Verovio did not use `@bezier`; a slur without it is
-  drawn as upstream.
+  with a warning, and the slur is drawn as upstream. The slur parses `@bezier` once and keeps the result
+  (`Slur::GetBezierControls`) until its data is reset or `@bezier` changes, so the warning comes once per load
+  however often the score is laid out (`redoLayout`, with or without `resetCache`). Upstream Verovio did not use
+  `@bezier`; a slur without it is drawn as upstream.
 - **Layout.** `AdjustSlursFunctor::AdjustSlur` (`src/adjustslursfunctor.cpp`) places the slur's end points as
   upstream (its first three steps: the initial curve, then the end points shifted clear of collisions near them),
   then `AdjustSlurFromBezier` sets the control points from `@bezier` and returns, before `@bulge` is read (so
@@ -345,6 +370,41 @@ and adds the others the score needs.
   if the score has encoded breaks (MusicXML with a `<print new-system>` or `<print new-page>`); for one without,
   it lays the score out as `auto` with a warning, as upstream.
 - **`redoLayout`** keeps the `pb`s, with or without `resetCache`.
+
+## MusicXML system and staff distances
+
+Folio stores the vertical space it sets by hand as MusicXML `<system-distance>` (in `<system-layout>`) and
+`<staff-distance>` (in `<staff-layout number="n">`), in tenths: from the bottom line of the previous system's last
+staff to the top line of the system's first staff, and from the bottom line of the staff above to the top line of
+staff `n` of the part. The fork's importer (`ReadMusicXmlDefaultsLayout`, `ReadMusicXmlPrintLayout` and
+`InsertSystemLayouts` in `src/iomusxml.cpp`) writes them as MEI `spacing.system` and `staffDef@spacing` in vu
+(tenths / 5), and the layout keeps systems and staves that far apart.
+
+- **`<defaults>`.** `<defaults><system-layout><system-distance>` becomes the score's `scoreDef@spacing.system`, and
+  `<defaults><staff-layout number="n"><staff-distance>` (`n` 1 when not given) the `staffDef@spacing` of staff `n`
+  of every part. They are encoded values, not the `spacingSystem`/`spacingStaff` options, and apply to every
+  system. A distance for the score's first staff is not read: the system distance places it.
+- **`<print>`.** A `<print>` with `<system-layout><system-distance>` or `<staff-layout><staff-distance>` at the
+  start of a measure, in any part, sets those distances for the system the measure is in: the importer puts a
+  `scoreDef` with only `spacing.system` and the `staffDef@spacing` values just before the measure, for example
+  `<scoreDef spacing.system="30vu"/>`. When parts disagree, the first part in score order wins; a part without a
+  value does not remove another part's. A staff distance for the system's first staff is not read. Measures that
+  are only in later parts, or not in the section, are skipped with a warning.
+- **One system only.** The distance applies to the system that holds the measure, wherever the measure falls in it,
+  and never to the systems after it; if several measures of a system have one, the first wins. When the music
+  re-flows, it moves with its measure. Such a `scoreDef` changes neither the current scoreDef (it has no clef, key,
+  mensuration or meter) nor the width the cast-off keeps for a system's header. A system distance does nothing on
+  the first system of a page, which starts at the top of the page; its staff distances still apply.
+- **Layout.** A system distance replaces the upstream space between systems (`AlignSystemsFunctor::VisitSystem` in
+  `src/alignfunctor.cpp`), and can be smaller; where what is drawn below the previous system's last staff and above
+  this system's first staff would overlap, the system goes down as far as they need. A staff distance replaces
+  `staffDef@spacing` and the `spacingStaff` option for that staff in that system
+  (`StaffAlignment::GetMinimumSpacing` in `src/verticalaligner.cpp`), and content that needs more room still gets
+  it. The `spacingSystem` option, when set, wins over the score's `spacing.system`, but not over a system's own.
+- **Vertical justification** (`justifyVertically`) gives no share of the page's space to a distance set for one
+  system (`StaffAlignment::GetJustificationFactor`, `JustifyYFunctor::VisitSystem`), so it stays as set; the
+  other spaces grow as upstream. Folio does not justify vertically.
+- **Without distances** a score is laid out as upstream: every new path runs only when a distance is set.
 
 ## Building
 
