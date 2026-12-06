@@ -26,6 +26,27 @@ change log below.
 
 One line per change to upstream files, newest first, with its date.
 
+- 2026-12-06: `src/alignfunctor.cpp`: comment only. The comment on the encoded width in
+  `AlignMeasuresFunctor::VisitMeasure` says what the code does: it runs on every alignment pass, scaling
+  alignments laid out afresh and leaving those it already scaled; it said that setting the width again changes
+  nothing.
+- 2026-12-06: `src/view_control.cpp`: `View::DrawHairpin` moves a hairpin end that it placed at a linked dynamic
+  or hairpin (`p < f`) by the hairpin's `startho` or `endho`. Upstream placed the end at the linked element's edge
+  after the offset was added, so the offset did not move that end. No change without `startho`/`endho`. See
+  "MusicXML offsets" below.
+- 2026-12-06: `include/vrv/options.h`, `src/options.cpp`, `include/vrv/castofffunctor.h`,
+  `src/castofffunctor.cpp`, `src/doc.cpp`: new option `breaksSmartPb` (default false). With `breaks` `smart` and
+  the option on, every encoded `pb` ends its system and starts a new page; between them the cast-off breaks pages
+  as before. With the option off, smart breaks are as upstream. See "Smart page breaks (breaksSmartPb)" below.
+- 2026-12-06: `include/vrv/slur.h`, `src/slur.cpp`, `include/vrv/adjustslursfunctor.h`,
+  `src/adjustslursfunctor.cpp`, `include/vrv/view.h`, `src/view.cpp`, `src/view_slur.cpp`: a slur with
+  `@bezier` ("c1x c1y c2x c2y", vu) takes those control points, relative to its end points, once its end points
+  are placed, and skips the engine's later slur adjustments; its control points move with its end points when its
+  `startho`/`startvo`/`endho`/`endvo` move them. Upstream did not use `@bezier`. No change without it. See
+  "MusicXML slur shape" below.
+- 2026-12-06: `src/iomusxml.cpp`, `include/vrv/iomusxml.h`: the MusicXML importer reads `bezier-x` and
+  `bezier-y` (tenths) on a slur's start and stop as MEI `slur@bezier` (vu, tenths / 5); upstream ignored them.
+  See "MusicXML slur shape" below.
 - 2026-12-06: `src/iomusxml.cpp`, `include/vrv/measure.h`, `src/measure.cpp`, `include/vrv/horizontalaligner.h`,
   `src/horizontalaligner.cpp`, `src/alignfunctor.cpp`, `src/iomei.cpp`: the MusicXML importer reads
   `<measure width>` (tenths) as MEI `measure@width` (vu, tenths / 5), from the first part that has one, and the
@@ -140,8 +161,11 @@ already draws, in vu (half a staff space, so vu = tenths / 5); y is up in both. 
   `relative-y` becomes `vo` and moves the whole hairpin; a stop wedge's `relative-y` is ignored. A hairpin end
   attached to a dynamic (Verovio links a hairpin end to a dynamic that starts at the same time on the same staff,
   as in `p < f`, or to another hairpin that ends or starts there) is placed at that element's edge by
-  `View::DrawHairpin` (`src/view_control.cpp`, lines 671-680). That replaces the end's x after `startho` or
-  `endho` was added to it, so these do not move that end yet. `vo` still moves the whole hairpin.
+  `View::DrawHairpin` (`src/view_control.cpp`). That replaces the end's x after `startho` or `endho` was added to
+  it, so the fork adds the offset again to an end placed that way: `startho` and `endho` move a linked end from
+  the linked element's edge, as they move an end that is not linked. (When the placed hairpin would be shorter than
+  2 vu, Verovio does not place its ends, and they keep the offsets already added.) `vo` still moves the whole
+  hairpin.
 - **Offsets are drawn, not laid out.** Verovio adds them when it draws: nothing makes room for a moved object and
   its bounding box (`ElementBox`, `getElementsAtTime`) stays where the engraver put it. Beams, ties and slurs do not
   follow a moved note. A note in a chord moves alone (a chord has no offsets).
@@ -249,7 +273,10 @@ Folio stores a measure's width as MusicXML `<measure width="W">`, in tenths. The
 - **Several parts.** MusicXML has one `<measure>` per part. The measure takes the width of the first part, in
   score order, that has one; a part without a width does not remove it, and later parts' widths are not read.
 - **Cast-off.** The cast-off (`breaks` `auto`) lays systems out with the same functor, so it fills systems with
-  the stored widths. `redoLayout` keeps them, with or without `resetCache`.
+  the stored widths. `redoLayout` keeps them, with or without `resetCache`. A cached redo (`redoLayout` with
+  `resetCache: false`) of a score that takes more than one system is not a fresh layout: it casts off from the
+  horizontal layout cached by the previous layout, so its systems can differ from a new load's or from
+  `resetCache: true`. This is upstream behaviour, with or without widths.
 - **A width below the natural width** compresses the measure: its notes move closer, and nothing makes room for
   glyphs that then collide. A width that is not positive, or larger than 10^8 drawing units, is ignored.
 - **A clef change at the start of a measure** (MusicXML `<clef>` at the measure's start, without
@@ -259,6 +286,65 @@ Folio stores a measure's width as MusicXML `<measure width="W">`, in tenths. The
 - **MEI.** The fork's MEI reader and writer read and write `measure@width` (in vu, for example `width="80vu"`),
   so the width round-trips and an MEI measure with a width is laid out at it. Upstream kept it as an attribute it
   does not use.
+
+## MusicXML slur shape
+
+Folio stores a slur shaped by hand as MusicXML `bezier-x`/`bezier-y` on the slur's start and stop: in tenths, the
+start's from the slur's start point and the stop's from its end point, y up. The fork's importer
+(`MusicXmlInput::SetSlurBezier` in `src/iomusxml.cpp`) writes them as MEI `slur@bezier="c1x c1y c2x c2y"` in vu
+(tenths / 5), and the layout uses them as the slur's two control points.
+
+- **Import.** The slur gets `@bezier` when its start or its stop has any of `bezier-x` and `bezier-y`; a missing
+  one is 0. A start with `bezier-x="20" bezier-y="30"` and a stop with `bezier-x="-20" bezier-y="30"` give
+  `bezier="4 6 -4 6"`; a start with only `bezier-x="10"` and a stop with only `bezier-y="15"` give
+  `bezier="2 0 0 3"`. `bezier-x2`, `bezier-y2`, `bezier-offset` and `bezier-offset2` are not read. The stop is
+  paired with its start as for offsets (see "How a stop is paired with its start"), including a stop that comes
+  before its start. A slur that is never closed gets no `@bezier`.
+- **`@bezier` in MEI.** Four numbers in vu separated by spaces: c1 from the start point, then c2 from the end
+  point, y up. Anything else (not four numbers, a number that is not finite or is larger than 10^6) is ignored
+  with a warning, and the slur is drawn as upstream. Upstream Verovio did not use `@bezier`; a slur without it is
+  drawn as upstream.
+- **Layout.** `AdjustSlursFunctor::AdjustSlur` (`src/adjustslursfunctor.cpp`) places the slur's end points as
+  upstream (its first three steps: the initial curve, then the end points shifted clear of collisions near them),
+  then `AdjustSlurFromBezier` sets the control points from `@bezier` and returns, before `@bulge` is read (so
+  `@bezier` wins over `@bulge`). The slur skips
+  the rest: the control points are not moved clear of the notes and other slurs under the slur, and an outer slur
+  shaped this way is not moved clear of the slurs inside it. Its bounding box is recomputed from the new curve,
+  so the vertical layout makes room for the slur as shaped.
+- **A slur across systems.** c1 shapes the first segment (from the slur's start point) and c2 the last segment
+  (from its end point). The other control point of the first and last segments is the engine's, as it was when
+  the end points were placed. A middle segment keeps the engine's shape and its adjustments.
+- **With offsets.** `startho`/`startvo` and `endho`/`endvo` (MusicXML `relative-x`/`relative-y` on the start and
+  stop) move the end points as before, and c1 moves with the start point and c2 with the end point
+  (`View::CalcOffsetBezier` in `src/view.cpp`), so the shape is kept. A slur without `@bezier` still moves its
+  control points by the upstream interpolation. As every offset, this is drawn only: the bounding box stays
+  where the layout put the slur.
+
+## Smart page breaks (breaksSmartPb)
+
+Folio keeps the page breaks set by hand (MusicXML `<print new-page="yes">`, MEI `pb`) while Verovio lays the rest
+of the score out, with `breaks` `smart` and the fork's option `breaksSmartPb` (a bool, default false). For
+example, `{ breaks: 'smart', breaksSmartSb: 0, breaksSmartPb: true }` keeps every encoded system and page break
+and adds the others the score needs.
+
+- **What it does.** With `breaks` `smart` and the option on, an encoded `pb` ends the system it falls in and its
+  next measure starts a new page. Between the `pb`s the cast-off fills systems and pages as it does in smart
+  mode, so pages that do not start at a `pb` are added where the music does not fit. The option adds no `sb`:
+  `CastOffSystemsFunctor::VisitPb` (`src/castofffunctor.cpp`) ends the system, and the `pb` leads the next one;
+  `CastOffPagesFunctor::VisitSystem` starts a new page at a system led by a `pb`, unless it is the first system on
+  the page.
+- **No empty system or page.** A `pb` before the first measure, or where a system or page would start anyway,
+  starts nothing more. A run of `pb`s with no measure between them (MusicXML `blank-page`) starts one new page.
+  An `sb` right after a `pb` (MusicXML `new-page` with `new-system`) waits with it. Measures that the cast-off was
+  keeping back for content that overflows their right edge are placed before the `pb`, on the current system if
+  the last of them fits. A system led by a `pb` is never moved back to the previous page as the last, one-measure
+  system of the score can be.
+- **Option off, or other modes.** Without the option smart breaks are as upstream: page breaks come only from the
+  page height and `systemMaxPerPage`, and encoded `pb`s are kept but not used. `breaks` `encoded` already uses
+  every `pb`, and `auto` none; the option changes neither. When it loads a score, Verovio uses smart breaks only
+  if the score has encoded breaks (MusicXML with a `<print new-system>` or `<print new-page>`); for one without,
+  it lays the score out as `auto` with a warning, as upstream.
+- **`redoLayout`** keeps the `pb`s, with or without `resetCache`.
 
 ## Building
 

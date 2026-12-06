@@ -547,7 +547,9 @@ FunctorCode AlignMeasuresFunctor::VisitMeasure(Measure *measure)
     // An encoded @width replaces the natural justifiable width (between the barlines) before justification. It runs
     // here, the last step of LayOutHorizontally, so the cast-off widths and the page layout both include it, and it
     // excludes whatever scoreDef elements the measure gets where it lands (system header, signature changes,
-    // cautionary signatures), so a width means the same in every system. Setting it again changes nothing.
+    // cautionary signatures), so a width means the same in every system. It runs on every alignment pass: alignments
+    // laid out afresh are scaled to the width, and alignments it already scaled (whose justifiable width already
+    // equals it) are left as they are.
     const int encodedWidth = measure->GetEncodedJustifiableWidth(m_doc);
     if (encodedWidth != VRV_UNSET) measure->m_measureAligner.SetJustifiableWidth(encodedWidth);
 
