@@ -3,6 +3,7 @@
 // Author:      David Bauer
 // Created:     2023
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: AlignMeasuresFunctor gives a measure its encoded @width as its justifiable width.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "alignfunctor.h"
@@ -542,6 +543,13 @@ FunctorCode AlignMeasuresFunctor::VisitMeasure(Measure *measure)
         m_shift += measure->GetSectionRestartShift(m_doc);
         m_applySectionRestartShift = false;
     }
+
+    // An encoded @width replaces the natural justifiable width (between the barlines) before justification. It runs
+    // here, the last step of LayOutHorizontally, so the cast-off widths and the page layout both include it, and it
+    // excludes whatever scoreDef elements the measure gets where it lands (system header, signature changes,
+    // cautionary signatures), so a width means the same in every system. Setting it again changes nothing.
+    const int encodedWidth = measure->GetEncodedJustifiableWidth(m_doc);
+    if (encodedWidth != VRV_UNSET) measure->m_measureAligner.SetJustifiableWidth(encodedWidth);
 
     measure->SetDrawingXRel(m_shift);
 

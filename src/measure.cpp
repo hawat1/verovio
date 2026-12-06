@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2012
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: @width (AttWidth) is the measure's justifiable width (GetEncodedJustifiableWidth).
 /////////////////////////////////////////////////////////////////////////////
 
 #include "measure.h"
@@ -65,6 +66,7 @@ Measure::Measure(MeasureType measureMusic, int logMeasureNb)
     , AttNNumberLike()
     , AttPointing()
     , AttTyped()
+    , AttWidth()
 {
     this->RegisterAttClass(ATT_BARRING);
     this->RegisterAttClass(ATT_COORDX1);
@@ -74,6 +76,7 @@ Measure::Measure(MeasureType measureMusic, int logMeasureNb)
     this->RegisterAttClass(ATT_NNUMBERLIKE);
     this->RegisterAttClass(ATT_POINTING);
     this->RegisterAttClass(ATT_TYPED);
+    this->RegisterAttClass(ATT_WIDTH);
     this->RegisterInterface(FacsimileInterface::GetAttClasses(), FacsimileInterface::IsInterface());
 
     m_measureType = measureMusic;
@@ -131,6 +134,7 @@ void Measure::Reset()
     this->ResetNNumberLike();
     this->ResetPointing();
     this->ResetTyped();
+    this->ResetWidth();
 
     m_index = VRV_UNSET;
 
@@ -387,6 +391,23 @@ int Measure::GetDrawingOverflow()
     int measureRightX = this->GetDrawingX() + this->GetWidth();
     int overflow = widestPositioner->GetContentRight() - measureRightX;
     return std::max(0, overflow);
+}
+
+int Measure::GetEncodedJustifiableWidth(const Doc *doc) const
+{
+    assert(doc);
+
+    if (!this->HasWidth()) return VRV_UNSET;
+
+    // GetWidth() is the drawing width; the encoded one is AttWidth's
+    const data_MEASUREMENTUNSIGNED width = this->AttWidth::GetWidth();
+    // A px value is stored multiplied by DEFINITION_FACTOR, which makes it drawing units already
+    const double drawingWidth = (width.GetType() == MEASUREMENTTYPE_px)
+        ? (double)width.GetPx()
+        : width.GetVu() * doc->GetDrawingUnit(100);
+    // Ignore a width that is not positive, or so large that adding up the widths of a system could overflow
+    if (!(drawingWidth > 0.0) || (drawingWidth > 1.0e8)) return VRV_UNSET;
+    return (int)round(drawingWidth);
 }
 
 int Measure::GetSectionRestartShift(const Doc *doc) const

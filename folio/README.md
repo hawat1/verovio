@@ -30,6 +30,12 @@ One line per change to upstream files, newest first, with its date.
   its stems, and with a `stem.len` Verovio skipped the chord's tremolo-slash adjustment (`Stem::AdjustSlashes`),
   so the beam of beamed chords with tremolo slashes was drawn too close to the heads. See "MusicXML stem length"
   below.
+- 2026-12-06: `src/iomusxml.cpp`, `include/vrv/measure.h`, `src/measure.cpp`, `include/vrv/horizontalaligner.h`,
+  `src/horizontalaligner.cpp`, `src/alignfunctor.cpp`, `src/iomei.cpp`: the MusicXML importer reads
+  `<measure width>` (tenths) as MEI `measure@width` (vu, tenths / 5), from the first part that has one, and the
+  layout gives the measure that width between its barlines (its justifiable width); upstream ignored it. The MEI
+  reader and writer read and write `measure@width` (upstream kept it as an attribute it does not use), so an MEI
+  measure with a width is laid out at it too. See "MusicXML measure width" below.
 - 2026-12-06: `src/iomusxml.cpp`, `include/vrv/iomusxml.h`: the MusicXML importer gives a chord the stem length
   set by its notes' `default-y` and its `<stem default-y>` (`stem.len`, measured from the chord's tip note) when
   the chord is complete; upstream read a stem length for a single note only, so a chord kept the engraver's
@@ -216,6 +222,43 @@ centre of the head; MEI's `stem.len` takes it in vu, `|S − Y| / 5`.
 - The drawn stem starts at the notehead's stem attachment point, not at its centre (0.168 staff spaces from the
   centre in Bravura), so the stroke Verovio draws for a single note is that much shorter than the length; its end
   is where the length puts it.
+
+## MusicXML measure width
+
+Folio stores a measure's width as MusicXML `<measure width="W">`, in tenths. The fork's importer reads it as MEI
+`measure@width` in vu, `W / 5` (`width="400"` becomes `width="80vu"`), and the layout gives the measure that width.
+
+- **The width is the measure's justifiable width.** It is the distance from the measure's left barline to its
+  right barline before the system is justified: the part of the measure that justification stretches. It leaves
+  out what Verovio draws outside the barlines, which depends on where the measure lands: the system header (clef,
+  key and time) when the measure starts a system, a key or time change at the start of the measure (drawn in front
+  of its left barline), and the courtesy key and time at the end of a system (drawn after its right barline). So a
+  width means the same in every system.
+- **How the layout applies it.** `AlignMeasuresFunctor::VisitMeasure` (`src/alignfunctor.cpp`), the last step of
+  the horizontal layout, gives the measure its width (`Measure::GetEncodedJustifiableWidth`) as its natural
+  justifiable width, before justification: `MeasureAligner::SetJustifiableWidth` scales every alignment between
+  the barlines from the left barline, as `JustifyXFunctor` does, until the right barline is `width` from the left
+  one, and moves the right barline and what follows it (courtesy signatures, the measure's end) by the
+  difference. The left barline and the scoreDef elements in front of it stay. The measure is then drawn
+  `D = r · J + NJ` wide, where `J` is the stored width, `r` the system's justification ratio (1 with
+  `noJustification`, and for a last system that is not justified) and `NJ` what lies outside the barlines.
+- **Units.** vu = tenths / 5. At Verovio's default `unit` (9), 1 vu is 9 px at scale 100 (90 internal drawing
+  units: Verovio multiplies by its definition factor, 10), and a staff space is 2 vu. So 10 tenths = 1 staff
+  space = 2 vu = 18 px, and `width="400"` is 40 staff spaces, 720 px at scale 100. The width is converted at staff
+  size 100, so it does not follow a staff's own size. An MEI width in px is taken as px at scale 100.
+- **Several parts.** MusicXML has one `<measure>` per part. The measure takes the width of the first part, in
+  score order, that has one; a part without a width does not remove it, and later parts' widths are not read.
+- **Cast-off.** The cast-off (`breaks` `auto`) lays systems out with the same functor, so it fills systems with
+  the stored widths. `redoLayout` keeps them, with or without `resetCache`.
+- **A width below the natural width** compresses the measure: its notes move closer, and nothing makes room for
+  glyphs that then collide. A width that is not positive, or larger than 10^8 drawing units, is ignored.
+- **A clef change at the start of a measure** (MusicXML `<clef>` at the measure's start, without
+  `after-barline="yes"`) is drawn at the end of the previous measure, so it counts in the previous measure's
+  justifiable width. With `after-barline="yes"` it counts in this measure's.
+- **A multi-measure rest** is laid out as its first measure, so it takes that measure's width.
+- **MEI.** The fork's MEI reader and writer read and write `measure@width` (in vu, for example `width="80vu"`),
+  so the width round-trips and an MEI measure with a width is laid out at it. Upstream kept it as an attribute it
+  does not use.
 
 ## Building
 

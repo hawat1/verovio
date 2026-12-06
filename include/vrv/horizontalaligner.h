@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2013
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: MeasureAligner::SetJustifiableWidth (a measure's encoded @width).
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_HORIZONTAL_ALIGNER_H__
@@ -511,6 +512,15 @@ public:
      * The distance is an expansion value (positive) of compression (negative).
      */
     void AdjustProportionally(const ArrayOfAdjustmentTuples &adjustments);
+
+    /**
+     * Set the justifiable width, the distance between the left and the right barline alignments, to `width`
+     * (drawing units). The alignments between the barlines are scaled from the left barline, as JustifyXFunctor
+     * does; the right barline and the alignments after it (cautionary scoreDef, measure end) move by the
+     * difference; the left barline and the scoreDef alignments before it stay. Nothing makes room for what this
+     * compresses. Does nothing for a width that is not positive or a measure without a justifiable width.
+     */
+    void SetJustifiableWidth(int width);
 
     /**
      * Push all the ALIGNMENT_GRACENOTE and ALIGNMENT_CONTAINER to the right.

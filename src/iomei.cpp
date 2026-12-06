@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2008
 // Copyright (c) Laurent Pugin. All rights reserved.
+// Modified for Folio, 2026-12: read and write measure@width (AttWidth).
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomei.h"
@@ -2036,6 +2037,7 @@ void MEIOutput::WriteMeasure(pugi::xml_node currentNode, Measure *measure)
     measure->WriteNNumberLike(currentNode);
     measure->WritePointing(currentNode);
     measure->WriteTyped(currentNode);
+    measure->WriteWidth(currentNode);
 }
 
 void MEIOutput::WriteOssia(pugi::xml_node currentNode, Ossia *ossia)
@@ -6011,6 +6013,7 @@ bool MEIInput::ReadMeasure(Object *parent, pugi::xml_node measure)
     vrvMeasure->ReadNNumberLike(measure);
     vrvMeasure->ReadPointing(measure);
     vrvMeasure->ReadTyped(measure);
+    vrvMeasure->ReadWidth(measure);
 
     if (m_doc->IsFacTranscription() && (m_meiversion == meiVersion_MEIVERSION_2013)) {
         UpgradeMeasureTo_5_0(measure);

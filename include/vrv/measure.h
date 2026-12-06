@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2012
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: @width (AttWidth) is the measure's justifiable width (GetEncodedJustifiableWidth).
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_MEASURE_H__
@@ -43,7 +44,8 @@ class Measure : public Object,
                 public AttMeterConformanceBar,
                 public AttNNumberLike,
                 public AttPointing,
-                public AttTyped {
+                public AttTyped,
+                public AttWidth {
 private:
     using BarlineRenditionPair = std::pair<data_BARRENDITION, data_BARRENDITION>;
 
@@ -226,9 +228,18 @@ public:
     int CalculateRightBarLineWidth(const Doc *doc, int staffSize) const;
 
     /**
-     * Return the width of the measure, including the barLine width
+     * Return the width of the measure, including the barLine width.
+     * It hides AttWidth::GetWidth(), the encoded @width; see GetEncodedJustifiableWidth().
      */
     int GetWidth() const;
+
+    /**
+     * Return the justifiable width encoded in @width, in drawing units at staff size 100, or VRV_UNSET when there
+     * is none. It is the distance between the left and the right barline alignments before justification, so it
+     * excludes the scoreDef elements (clef, key and meter) on either side of the barlines.
+     * Folio: AlignMeasuresFunctor gives it to the measure in place of its natural justifiable width.
+     */
+    int GetEncodedJustifiableWidth(const Doc *doc) const;
 
     /**
      * Return the inner width of the measure

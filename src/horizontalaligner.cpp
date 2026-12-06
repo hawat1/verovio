@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2013
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: MeasureAligner::SetJustifiableWidth (a measure's encoded @width).
 /////////////////////////////////////////////////////////////////////////////
 
 #include "horizontalaligner.h"
@@ -239,6 +240,35 @@ void MeasureAligner::AdjustProportionally(const ArrayOfAdjustmentTuples &adjustm
                 int shift = dist * ratio / 100;
                 current->SetXRel(current->GetXRel() + shift);
             }
+        }
+    }
+}
+
+void MeasureAligner::SetJustifiableWidth(int width)
+{
+    assert(m_leftBarLineAlignment);
+    assert(m_rightBarLineAlignment);
+
+    const int leftBarLineX = m_leftBarLineAlignment->GetXRel();
+    const int naturalWidth = m_rightBarLineAlignment->GetXRel() - leftBarLineX;
+    if ((width <= 0) || (naturalWidth <= 0) || (width == naturalWidth)) return;
+
+    const double ratio = (double)width / (double)naturalWidth;
+    for (Object *child : this->GetChildren()) {
+        Alignment *alignment = vrv_cast<Alignment *>(child);
+        assert(alignment);
+        const AlignmentType alignmentType = alignment->GetType();
+        if (alignmentType <= ALIGNMENT_MEASURE_LEFT_BARLINE) {
+            // The left scoreDef elements (system header or signature changes) and the left barline stay
+            continue;
+        }
+        else if (alignmentType < ALIGNMENT_MEASURE_RIGHT_BARLINE) {
+            // Everything between the barlines is scaled from the left barline, as in JustifyXFunctor
+            alignment->SetXRel(leftBarLineX + (int)round((alignment->GetXRel() - leftBarLineX) * ratio));
+        }
+        else {
+            // The right barline, the cautionary scoreDef elements and the measure end keep their distances
+            alignment->SetXRel(alignment->GetXRel() + width - naturalWidth);
         }
     }
 }

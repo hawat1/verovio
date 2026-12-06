@@ -9,6 +9,7 @@
 // Modified for Folio, 2026-12: the vgrp key of dir, dynam, hairpin and pedal comes from default-y alone.
 // Modified for Folio, 2026-12: words drawn in both a dynam and a tempo keep their id on one, logged as info.
 // Modified for Folio, 2026-12: a chord's stem length comes from its notes' default-y and its <stem default-y>.
+// Modified for Folio, 2026-12: <measure width> (tenths) becomes measure@width (vu), from the first part that has one.
 // Modified for Folio, 2026-12: a beamed chord gets no stem length (the beam sets its stems).
 /////////////////////////////////////////////////////////////////////////////
 
@@ -403,6 +404,10 @@ void MusicXmlInput::AddMeasure(Section *section, Measure *measure, int i)
                 current->MoveItselfTo(existingMeasure);
             }
             measure->ClearRelinquishedChildren();
+            // The width comes from the first part that has one; a part without a width does not remove it
+            if (!existingMeasure->HasWidth() && measure->HasWidth()) {
+                existingMeasure->SetWidth(measure->AttWidth::GetWidth());
+            }
         }
         else {
             // The measure was not transferred and not added to the tree. Its entire content will be deleted at the end.
@@ -2022,6 +2027,14 @@ bool MusicXmlInput::ReadMusicXmlMeasure(
     const std::string measureNum = node.attribute("number").as_string();
     if (node.attribute("id")) measure->SetID(node.attribute("id").as_string());
     if (measure != NULL) measure->SetN(measureNum);
+
+    // The measure's justifiable width, in tenths (vu = tenths / 5); see Measure::GetEncodedJustifiableWidth
+    const double width = node.attribute("width").as_double();
+    if ((width > 0.0) && std::isfinite(width)) {
+        data_MEASUREMENTUNSIGNED measureWidth;
+        measureWidth.SetVu(width / 5.0);
+        measure->SetWidth(measureWidth);
+    }
 
     bool implicit = node.attribute("implicit").as_bool();
     if (implicit) {
