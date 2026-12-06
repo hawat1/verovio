@@ -3,6 +3,7 @@
 // Author:      Rodolfo Zitellini
 // Created:     26/06/2012
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: GetBezierControls and IsShapedByBezier read the control points set by hand in @bezier.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "slur.h"
@@ -11,7 +12,9 @@
 
 #include <cassert>
 #include <cmath>
+#include <locale>
 #include <math.h>
+#include <sstream>
 
 //----------------------------------------------------------------------------
 
@@ -109,6 +112,33 @@ curvature_CURVEDIR Slur::CalcDrawingCurveDir(char spanningType) const
         }
         default: return curvature_CURVEDIR_NONE;
     }
+}
+
+bool Slur::GetBezierControls(std::array<double, 4> &controls) const
+{
+    if (!this->HasBezier()) return false;
+
+    std::istringstream stream(this->GetBezier());
+    stream.imbue(std::locale::classic());
+    std::array<double, 4> values;
+    for (double &value : values) {
+        if (!(stream >> value)) return false;
+        if (!std::isfinite(value) || (std::abs(value) > 1e6)) return false;
+    }
+    // Nothing may follow the four numbers
+    std::string rest;
+    if (stream >> rest) return false;
+
+    controls = values;
+    return true;
+}
+
+bool Slur::IsShapedByBezier(char spanningType) const
+{
+    if (spanningType == SPANNING_MIDDLE) return false;
+
+    std::array<double, 4> controls;
+    return this->GetBezierControls(controls);
 }
 
 bool Slur::HasInnerSlur(const Slur *innerSlur) const

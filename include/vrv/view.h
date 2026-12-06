@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2010
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: CalcOffsetBezier takes rigidControls, for slurs shaped by hand (@bezier).
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_RENDERER_H__
@@ -664,6 +665,8 @@ private:
     /**
      * Calculate the current offset for a point.
      * Applies currents offsets recursively (e.g., accid within note).
+     * CalcOffsetBezier moves the control points by a share of the start and end offsets that depends on their
+     * position; with rigidControls (Folio), c1 moves exactly as the start point and c2 as the end point.
      */
     ///@{
     void CalcOffset(DeviceContext *dc, int &x, int &y);
@@ -673,7 +676,7 @@ private:
     void CalcOffsetSpanningEndX(DeviceContext *dc, int &x, char spanningType, double factor = 1.0);
     void CalcOffsetSpanningStartY(DeviceContext *dc, int &y, char spanningType, double factor = 1.0);
     void CalcOffsetSpanningEndY(DeviceContext *dc, int &y, char spanningType, double factor = 1.0);
-    void CalcOffsetBezier(DeviceContext *dc, Point points[4], char spanningType);
+    void CalcOffsetBezier(DeviceContext *dc, Point points[4], char spanningType, bool rigidControls = false);
     ///@}
 
     /**

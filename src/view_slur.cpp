@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2018
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: the control points of a slur shaped by hand (@bezier) move with their end points.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "view.h"
@@ -41,7 +42,8 @@ void View::DrawSlur(DeviceContext *dc, Slur *slur, int x1, int x2, Staff *staff,
     curve->GetPoints(points);
 
     // Points are cached in the FloatingCurvePositioner, we also need to adjust x1 and x2
-    this->CalcOffsetBezier(dc, points, spanningType);
+    // Folio: control points set by hand (@bezier) keep their place relative to their end points
+    this->CalcOffsetBezier(dc, points, spanningType, slur->IsShapedByBezier(spanningType));
 
     if (graphic) {
         dc->ResumeGraphic(graphic, graphic->GetID());

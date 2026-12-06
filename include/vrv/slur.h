@@ -3,10 +3,15 @@
 // Author:      Rodolfo Zitellini
 // Created:     26/06/2012
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: GetBezierControls and IsShapedByBezier read the control points set by hand in @bezier.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_SLUR_H__
 #define __VRV_SLUR_H__
+
+#include <array>
+
+//----------------------------------------------------------------------------
 
 #include "controlelement.h"
 #include "offsetinterface.h"
@@ -137,6 +142,19 @@ public:
      * @name Detection of inner slurs
      */
     bool HasInnerSlur(const Slur *innerSlur) const;
+
+    /**
+     * @name Control points set by hand (Folio)
+     * @bezier holds them as "c1x c1y c2x c2y" in vu: c1 relative to the start point, c2 relative to the end point,
+     * y up. GetBezierControls reads the four numbers; it returns false when @bezier is not set, or is not exactly
+     * four finite numbers of at most 1e6 vu each. IsShapedByBezier tells whether they shape the curve segment with
+     * the given spanning type: c1 shapes the slur's first segment (SPANNING_START_END or SPANNING_START) and c2 its
+     * last (SPANNING_START_END or SPANNING_END); a middle segment keeps Verovio's shape.
+     */
+    ///@{
+    bool GetBezierControls(std::array<double, 4> &controls) const;
+    bool IsShapedByBezier(char spanningType) const;
+    ///@}
 
     /**
      * Calculate the initial slur bezier curve and store it in the curve positioner

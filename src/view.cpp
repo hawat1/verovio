@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2010
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: CalcOffsetBezier can move the control points rigidly with their end points.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "view.h"
@@ -283,34 +284,51 @@ void View::CalcOffsetSpanningEndY(DeviceContext *dc, int &y, char spanningType, 
     }
 }
 
-void View::CalcOffsetBezier(DeviceContext *dc, Point points[4], char spanningType)
+void View::CalcOffsetBezier(DeviceContext *dc, Point points[4], char spanningType, bool rigidControls)
 {
     if (!dc->ApplyOffset() || m_currentOffsets.empty()) return;
 
-    double diff = double(points[3].x - points[0].x);
-    // factor for start control point
-    double factorStart = (diff != 0.0) ? double(points[3].x - points[1].x) / diff : 1.0;
-    // factor for end control point
-    double factorEnd = (diff != 0.0) ? (points[2].x - points[0].x) / diff : 1.0;
+    if (rigidControls) {
+        // Folio: control points set by hand (@bezier) move with their end points, c1 with the start point and c2
+        // with the end point, so that they stay where they were set relative to them
+        const Point start = points[0];
+        const Point end = points[3];
+        this->CalcOffsetSpanningStartX(dc, points[0].x, spanningType);
+        this->CalcOffsetSpanningStartY(dc, points[0].y, spanningType);
+        this->CalcOffsetSpanningEndX(dc, points[3].x, spanningType);
+        this->CalcOffsetSpanningEndY(dc, points[3].y, spanningType);
+        points[1].x += points[0].x - start.x;
+        points[1].y += points[0].y - start.y;
+        points[2].x += points[3].x - end.x;
+        points[2].y += points[3].y - end.y;
+    }
+    else {
+        double diff = double(points[3].x - points[0].x);
+        // factor for start control point
+        double factorStart = (diff != 0.0) ? double(points[3].x - points[1].x) / diff : 1.0;
+        // factor for end control point
+        double factorEnd = (diff != 0.0) ? (points[2].x - points[0].x) / diff : 1.0;
 
-    // Adjust the start point y
-    this->CalcOffsetSpanningStartY(dc, points[0].y, spanningType);
-    // Adjust the start (first) control point y considering both the startho and endho - use opposite factor for endho
-    this->CalcOffsetSpanningStartY(dc, points[1].y, spanningType, factorStart);
-    this->CalcOffsetSpanningEndY(dc, points[1].y, spanningType, abs(1.0 - factorStart));
-    // Adjust the end (second) control point y
-    this->CalcOffsetSpanningStartY(dc, points[2].y, spanningType, abs(1.0 - factorEnd));
-    this->CalcOffsetSpanningEndY(dc, points[2].y, spanningType, factorEnd);
-    // Adjsut the end point y
-    this->CalcOffsetSpanningEndY(dc, points[3].y, spanningType);
+        // Adjust the start point y
+        this->CalcOffsetSpanningStartY(dc, points[0].y, spanningType);
+        // Adjust the start (first) control point y considering both the startho and endho - use opposite factor for
+        // endho
+        this->CalcOffsetSpanningStartY(dc, points[1].y, spanningType, factorStart);
+        this->CalcOffsetSpanningEndY(dc, points[1].y, spanningType, abs(1.0 - factorStart));
+        // Adjust the end (second) control point y
+        this->CalcOffsetSpanningStartY(dc, points[2].y, spanningType, abs(1.0 - factorEnd));
+        this->CalcOffsetSpanningEndY(dc, points[2].y, spanningType, factorEnd);
+        // Adjsut the end point y
+        this->CalcOffsetSpanningEndY(dc, points[3].y, spanningType);
 
-    // Adjust the x
-    this->CalcOffsetSpanningStartX(dc, points[0].x, spanningType);
-    this->CalcOffsetSpanningStartX(dc, points[1].x, spanningType, factorStart);
-    this->CalcOffsetSpanningEndX(dc, points[1].x, spanningType, abs(1.0 - factorStart));
-    this->CalcOffsetSpanningStartX(dc, points[2].x, spanningType, abs(1.0 - factorEnd));
-    this->CalcOffsetSpanningEndX(dc, points[2].x, spanningType, factorEnd);
-    this->CalcOffsetSpanningEndX(dc, points[3].x, spanningType);
+        // Adjust the x
+        this->CalcOffsetSpanningStartX(dc, points[0].x, spanningType);
+        this->CalcOffsetSpanningStartX(dc, points[1].x, spanningType, factorStart);
+        this->CalcOffsetSpanningEndX(dc, points[1].x, spanningType, abs(1.0 - factorStart));
+        this->CalcOffsetSpanningStartX(dc, points[2].x, spanningType, abs(1.0 - factorEnd));
+        this->CalcOffsetSpanningEndX(dc, points[2].x, spanningType, factorEnd);
+        this->CalcOffsetSpanningEndX(dc, points[3].x, spanningType);
+    }
 
     // Adjust considering ho and vo
     if (spanningType == SPANNING_START_END) {

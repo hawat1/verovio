@@ -11,6 +11,7 @@
 // Modified for Folio, 2026-12: a chord's stem length comes from its notes' default-y and its <stem default-y>.
 // Modified for Folio, 2026-12: <measure width> (tenths) becomes measure@width (vu), from the first part that has one.
 // Modified for Folio, 2026-12: a beamed chord gets no stem length (the beam sets its stems).
+// Modified for Folio, 2026-12: the start and stop slurs' bezier-x/-y (tenths) become slur@bezier (vu).
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -712,6 +713,29 @@ void MusicXmlInput::SetSlurEndOffsets(Slur *slur, const pugi::xml_node node) con
     if (this->ReadTenths(node, "relative-y", value)) slur->SetEndvo(value);
 }
 
+void MusicXmlInput::SetSlurBezier(Slur *slur, const pugi::xml_node start, const pugi::xml_node stop) const
+{
+    assert(slur);
+
+    // c1 comes from the start and c2 from the stop. A missing coordinate is 0 (a writer can leave out a coordinate
+    // that is 0), so only a slur without any keeps Verovio's shape.
+    const pugi::xml_attribute coordinates[4] = { start.attribute("bezier-x"), start.attribute("bezier-y"),
+        stop.attribute("bezier-x"), stop.attribute("bezier-y") };
+    bool hasCoordinate = false;
+    for (const pugi::xml_attribute &coordinate : coordinates) {
+        if (coordinate) hasCoordinate = true;
+    }
+    if (!hasCoordinate) return;
+
+    // Tenths to vu (tenths / 5), as for offsets
+    std::string bezier;
+    for (const pugi::xml_attribute &coordinate : coordinates) {
+        if (!bezier.empty()) bezier += " ";
+        bezier += StringFormat("%g", coordinate.as_double() / 5.0);
+    }
+    slur->SetBezier(bezier);
+}
+
 void MusicXmlInput::SetHairpinStartOffsets(Hairpin *hairpin, const pugi::xml_node node) const
 {
     assert(hairpin);
@@ -760,7 +784,8 @@ bool MusicXmlInput::MatchTieNotes(const Note *start, const Note *end) const
     return start->IsEnharmonicWith(end);
 }
 
-void MusicXmlInput::OpenSlur(Measure *measure, short int number, Slur *slur, curvature_CURVEDIR dir)
+void MusicXmlInput::OpenSlur(
+    Measure *measure, short int number, Slur *slur, curvature_CURVEDIR dir, pugi::xml_node slurNode)
 {
     // try to match open slur with slur stops within that measure
     for (auto iter = m_slurStopStack.begin(); iter != m_slurStopStack.end(); ++iter) {
@@ -768,12 +793,13 @@ void MusicXmlInput::OpenSlur(Measure *measure, short int number, Slur *slur, cur
             slur->SetEndid("#" + iter->first->GetID());
             slur->SetCurvedir(CombineCurvedir(dir, iter->second.m_curvedir));
             this->SetSlurEndOffsets(slur, iter->second.m_node);
+            this->SetSlurBezier(slur, slurNode, iter->second.m_node);
             m_slurStopStack.erase(iter);
             return;
         }
     }
     // create new slur otherwise
-    musicxml::OpenSlur openSlur(m_measureCounts.at(measure), number, dir);
+    musicxml::OpenSlur openSlur(m_measureCounts.at(measure), number, dir, slurNode);
     m_slurStack.push_back({ slur, openSlur });
 }
 
@@ -787,6 +813,7 @@ void MusicXmlInput::CloseSlur(
             riter->first->SetEndid("#" + element->GetID());
             riter->first->SetCurvedir(CombineCurvedir(riter->second.m_curvedir, dir));
             this->SetSlurEndOffsets(riter->first, slurNode);
+            this->SetSlurBezier(riter->first, riter->second.m_node, slurNode);
             m_slurStack.erase(std::next(riter).base());
             return;
         }
@@ -3734,7 +3761,7 @@ void MusicXmlInput::ReadMusicXmlNote(
                 meiSlur->SetStartid("#" + note->GetID());
                 // add it to the stack
                 m_controlElements.push_back({ m_measureCounts.at(measure), meiSlur });
-                this->OpenSlur(measure, slurNumber, meiSlur, dir);
+                this->OpenSlur(measure, slurNumber, meiSlur, dir, slur);
             }
         }
 

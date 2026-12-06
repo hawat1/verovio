@@ -3,6 +3,7 @@
 // Author:      David Bauer
 // Created:     2023
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: AdjustSlurFromBezier gives a slur the control points set by hand in @bezier.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_ADJUSTSLURSFUNCTOR_H__
@@ -109,6 +110,9 @@ private:
 
     // Calculate slur from bulge values
     void AdjustSlurFromBulge(BezierCurve &bezierCurve, int unit) const;
+
+    // Folio: set the control points given by hand in @bezier; returns false when @bezier does not shape the curve
+    bool AdjustSlurFromBezier(BezierCurve &bezierCurve, int unit) const;
 
     // Check whether control points should be adjusted horizontally
     bool AllowControlOffsetAdjustment(const BezierCurve &bezierCurve, double symmetry, int unit) const;

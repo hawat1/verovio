@@ -7,6 +7,7 @@
 // Modified for Folio, 2026-12: offset helpers; slur and hairpin stops keep their node to give their offsets later.
 // Modified for Folio, 2026-12: m_assignedIDs keeps the node that gave each id, to tell a shared child from a repeat.
 // Modified for Folio, 2026-12: SetChordStemLen gives a chord the stem length its MusicXML default-y values set.
+// Modified for Folio, 2026-12: slur starts keep their node; SetSlurBezier reads bezier-x/-y as slur@bezier.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_IOMUSXML_H__
@@ -74,16 +75,19 @@ class Trill;
 namespace musicxml {
 
     struct OpenSlur {
-        OpenSlur(int measureCount, short int number, curvature_CURVEDIR curvedir)
+        OpenSlur(int measureCount, short int number, curvature_CURVEDIR curvedir, pugi::xml_node node)
         {
             m_measureCount = measureCount;
             m_number = number;
             m_curvedir = curvedir;
+            m_node = node;
         }
 
         int m_measureCount;
         short int m_number;
         curvature_CURVEDIR m_curvedir;
+        /* The <slur type="start">, whose bezier-x/-y go to the slur when its stop is matched to it (Folio) */
+        pugi::xml_node m_node;
     };
 
     struct CloseSlur {
@@ -501,7 +505,7 @@ private:
     ///@{
     void OpenTie(Note *note, Tie *tie, int layerNum);
     void CloseTie(Note *note, int layerNum);
-    void OpenSlur(Measure *measure, short int number, Slur *slur, curvature_CURVEDIR dir);
+    void OpenSlur(Measure *measure, short int number, Slur *slur, curvature_CURVEDIR dir, pugi::xml_node slurNode);
     void CloseSlur(
         Measure *measure, short int number, LayerElement *element, curvature_CURVEDIR dir, pugi::xml_node slurNode);
     void CloseBeamSpan(Staff *staff, Layer *layer, LayerElement *element);
@@ -554,6 +558,9 @@ private:
      * Slurs: the start's relative-x and relative-y become startho and startvo, the stop's endho and endvo.
      * Hairpins: the start wedge's relative-x becomes startho and its relative-y vo, which moves the whole hairpin; the
      * stop wedge's relative-x becomes endho, and its relative-y is not read.
+     * SetSlurBezier: the start's bezier-x/-y (c1, relative to the start point) and the stop's (c2, relative to the end
+     * point) become @bezier "c1x c1y c2x c2y" in vu, when at least one of the four is present; a missing one is 0.
+     * Without any, the slur keeps Verovio's shape. bezier-x2/-y2 and bezier-offset are not read.
      */
     ///@{
     bool ReadTenths(const pugi::xml_node node, const char *attribute, data_MEASUREMENTSIGNED &value) const;
@@ -561,6 +568,7 @@ private:
     void SetOffsetsFromNodes(OffsetInterface *element, pugi::xpath_node_set nodes) const;
     void SetSlurStartOffsets(Slur *slur, const pugi::xml_node node) const;
     void SetSlurEndOffsets(Slur *slur, const pugi::xml_node node) const;
+    void SetSlurBezier(Slur *slur, const pugi::xml_node start, const pugi::xml_node stop) const;
     void SetHairpinStartOffsets(Hairpin *hairpin, const pugi::xml_node node) const;
     void SetHairpinEndOffsets(Hairpin *hairpin, const pugi::xml_node node) const;
     ///@}

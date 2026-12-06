@@ -3,6 +3,8 @@
 // Author:      David Bauer
 // Created:     2023
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: a slur with control points set by hand (@bezier) takes them after the endpoint shift,
+// skips the engine's later adjustments and the outer-slur pass.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "adjustslursfunctor.h"
@@ -115,6 +117,8 @@ FunctorCode AdjustSlursFunctor::VisitStaffAlignment(StaffAlignment *staffAlignme
     for (const auto &mapEntry : innerCurveMap) {
         Slur *slur = vrv_cast<Slur *>(mapEntry.first->GetObject());
         assert(slur);
+        // Folio: a curve shaped by hand keeps its shape
+        if (slur->IsShapedByBezier(mapEntry.first->GetSpanningType())) continue;
         m_currentCurve = mapEntry.first;
         m_currentSlur = slur;
 
@@ -174,6 +178,9 @@ void AdjustSlursFunctor::AdjustSlur(int unit) const
     int endPointShiftRight = 0;
     std::tie(endPointShiftLeft, endPointShiftRight) = this->CalcEndPointShift(bezier, flexibility, margin);
     this->ApplyEndPointShift(bezier, endPointShiftLeft, endPointShiftRight);
+
+    // Folio: control points set by hand (@bezier) replace the engine's from here on
+    if (this->AdjustSlurFromBezier(bezier, unit)) return;
 
     // Special handling if bulge is prescribed from here on
     if (m_currentSlur->HasBulge()) {
@@ -483,6 +490,40 @@ void AdjustSlursFunctor::AdjustSlurFromBulge(BezierCurve &bezierCurve, int unit)
 
     // Since we are going to redraw it, reset its bounding box
     m_currentCurve->ResetBoundingBox();
+}
+
+bool AdjustSlursFunctor::AdjustSlurFromBezier(BezierCurve &bezierCurve, int unit) const
+{
+    if (!m_currentSlur->HasBezier()) return false;
+
+    std::array<double, 4> controls;
+    if (!m_currentSlur->GetBezierControls(controls)) {
+        LogWarning("Slur '%s': @bezier \"%s\" is not four numbers \"c1x c1y c2x c2y\" (vu), so it is ignored",
+            m_currentSlur->GetID().c_str(), m_currentSlur->GetBezier().c_str());
+        return false;
+    }
+
+    // c1 shapes the slur's first segment and c2 its last; a middle segment of a slur across systems keeps the
+    // engine's shape and its adjustments
+    const char spanningType = m_currentCurve->GetSpanningType();
+    if (!m_currentSlur->IsShapedByBezier(spanningType)) return false;
+
+    // The control points are relative to their end points, in vu, with y up (as the drawing coordinates)
+    if ((spanningType == SPANNING_START_END) || (spanningType == SPANNING_START)) {
+        bezierCurve.c1.x = bezierCurve.p1.x + (int)std::round(controls[0] * unit);
+        bezierCurve.c1.y = bezierCurve.p1.y + (int)std::round(controls[1] * unit);
+    }
+    if ((spanningType == SPANNING_START_END) || (spanningType == SPANNING_END)) {
+        bezierCurve.c2.x = bezierCurve.p2.x + (int)std::round(controls[2] * unit);
+        bezierCurve.c2.y = bezierCurve.p2.y + (int)std::round(controls[3] * unit);
+    }
+    m_currentCurve->UpdatePoints(bezierCurve);
+
+    // Since we are going to redraw it, reset its bounding box, so that collision avoidance and the vertical layout
+    // see the curve as drawn
+    m_currentCurve->ResetBoundingBox();
+
+    return true;
 }
 
 bool AdjustSlursFunctor::AllowControlOffsetAdjustment(const BezierCurve &bezierCurve, double symmetry, int unit) const
