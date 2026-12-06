@@ -7,6 +7,7 @@
 // Modified for Folio, 2026-12: multimetric input fails the import (LogError, return false) instead of exit(1).
 // Modified for Folio, 2026-12: read relative-x/relative-y as MEI offsets (directions, hairpins, slurs, notes).
 // Modified for Folio, 2026-12: the vgrp key of dir, dynam, hairpin and pedal comes from default-y alone.
+// Modified for Folio, 2026-12: words drawn in both a dynam and a tempo keep their id on one, logged as info.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -630,17 +631,30 @@ void MusicXmlInput::SetIDFromNodes(Object *object, pugi::xpath_node_set nodes)
 
     // A union such as "dynamics|words" is not in document order, and the first child in the document wins
     nodes.sort();
+    pugi::xml_node sharedNode; // the node, when it already gave the first taken id to another element
     std::string takenID;
     for (const pugi::xpath_node &xpathNode : nodes) {
         const std::string id = xpathNode.node().attribute("id").as_string();
         if (id.empty()) continue;
-        if (m_assignedIDs.insert(id).second) {
+        std::map<std::string, pugi::xml_node>::const_iterator assigned = m_assignedIDs.find(id);
+        if (assigned == m_assignedIDs.end()) {
+            m_assignedIDs[id] = xpathNode.node();
             object->SetID(id);
             return;
         }
-        if (takenID.empty()) takenID = id;
+        if (takenID.empty()) {
+            takenID = id;
+            if (assigned->second == xpathNode.node()) sharedNode = xpathNode.node();
+        }
     }
-    if (!takenID.empty()) {
+    if (takenID.empty()) return;
+    if (sharedNode) {
+        // Valid input: Verovio draws this child in two elements (words in both a dynam and a tempo); the first has it
+        LogInfo("MusicXML import: <%s> '%s' is drawn in more than one element and its id goes to the first, so this "
+                "%s keeps a generated id",
+            sharedNode.name(), takenID.c_str(), object->GetClassName().c_str());
+    }
+    else {
         LogWarning("MusicXML import: id '%s' is already used, so a %s keeps a generated id", takenID.c_str(),
             object->GetClassName().c_str());
     }

@@ -5,6 +5,7 @@
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: SetIDFromNode(s) and m_assignedIDs keep MusicXML ids on direction elements.
 // Modified for Folio, 2026-12: offset helpers; slur and hairpin stops keep their node to give their offsets later.
+// Modified for Folio, 2026-12: m_assignedIDs keeps the node that gave each id, to tell a shared child from a repeat.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_IOMUSXML_H__
@@ -534,7 +535,9 @@ private:
     /*
      * @name Helpers for giving an element the id of the MusicXML node(s) it was made from (Folio).
      * Of the nodes, in document order, the first whose id no element has taken yet gives it. If every id on the nodes
-     * is taken, the element keeps its generated id and a warning is logged, so two elements never share an id.
+     * is taken, the element keeps its generated id, so two elements never share an id. A warning is logged, or only
+     * an info message when the same node gave the id to another element (valid input: Verovio draws words in both a
+     * dynam and a tempo).
      */
     ///@{
     void SetIDFromNode(Object *object, const pugi::xml_node node);
@@ -752,8 +755,9 @@ private:
     std::map<int, std::set<data_PITCHNAME>> m_keyAlteredPitches;
     /* A flag indicating we had a clef change */
     int m_clefChanged = 0;
-    /* The ids given to elements by SetIDFromNode(s), so that no id is given twice (Folio) */
-    std::set<std::string> m_assignedIDs;
+    /* The ids given to elements by SetIDFromNode(s), each with the node that gave it, so that no id is given twice
+     * (Folio) */
+    std::map<std::string, pugi::xml_node> m_assignedIDs;
 
 #endif // NO_MUSICXML_SUPPORT
 };

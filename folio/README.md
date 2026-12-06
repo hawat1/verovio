@@ -26,18 +26,20 @@ change log below.
 
 One line per change to upstream files, newest first, with its date.
 
+- 2026-12-06: `src/iomusxml.cpp`, `include/vrv/iomusxml.h`: when Verovio draws one `<words>` in two elements (a
+  `dynam` and a `tempo`), the first takes its id and the importer logs that the second keeps a generated id as
+  information; it logged a warning that the id was "already used", as for MusicXML that repeats an id, which
+  still gets the warning.
 - 2026-12-06: `src/iomusxml.cpp`: the vertical grouping key `vgrp` the MusicXML importer gives a `dir`, `dynam`,
   `hairpin` or `pedal` comes from `default-y` alone; upstream added `relative-y`, so an element moved by hand left
   the group it is lined up with. The moved element is still lined up with its group and then drawn moved by its
   `vo`. No change without `relative-y`.
-
 - 2026-12-06: `src/iomusxml.cpp`, `include/vrv/iomusxml.h`: the MusicXML importer reads `relative-x` and
   `relative-y` (tenths) as MEI offsets (vu, tenths / 5): `ho`/`vo` on the `dir`, `dynam`, `reh` and `tempo` made
   from words, dynamics (in a direction or in notations), rehearsal and metronome marks; `startho` and `vo` from a
   start wedge and `endho` from a stop wedge; `startho`/`startvo` and `endho`/`endvo` from slur starts and stops,
   including a stop that comes before its start; `ho` from a note's `relative-x`. Upstream ignored them. See
   "MusicXML offsets" below.
-
 - 2026-12-06: `src/iomusxml.cpp`: multimetric MusicXML (a measure with `non-controlling="yes"`) fails the
   import with the same logged error, so `loadData` returns false; upstream called `exit(1)`, which ended the
   process, or in WebAssembly threw out of the module in the middle of the import.
@@ -64,19 +66,30 @@ One line per change to upstream files, newest first, with its date.
 Folio finds what it drew by id, so the importer keeps the ids MusicXML 4.0 puts on direction children. How the
 fork's importer (`MusicXmlInput::SetIDFromNode(s)` in `src/iomusxml.cpp`) assigns them:
 
-- **One child, one element.** `<words id>` becomes the `dir`'s id, `<dynamics id>` the `dynam`'s,
-  `<rehearsal id>` the `reh`'s, `<metronome id>` the `tempo`'s and `<wedge id>` the `hairpin`'s (wedge, coda
-  and segno ids, and the ids of `<notations><dynamics>`, were already kept upstream; they now go through the same
-  duplicate check).
+- **Which children keep their ids.** Exactly these direction children: `<words id>` becomes the `dir`'s id,
+  `<dynamics id>` the `dynam`'s, `<rehearsal id>` the `reh`'s, `<metronome id>` the `tempo`'s, the `id` of a
+  start `<wedge>` (`crescendo` or `diminuendo`) the `hairpin`'s, and `<coda id>` or `<segno id>` the `repeatMark`'s
+  (when the direction has no words). A `<symbol>`, `<coda>` or `<segno>` drawn in a `dir` together with words
+  can give the `dir` its id under the merged-children rule below. Outside directions, `<notations><dynamics id>`
+  becomes its `dynam`'s id. Wedge, coda, segno and notation dynamics ids were already kept upstream; they now go
+  through the same duplicate check. (Notes, rests, slurs, ties, fermatas and accidentals keep their ids as
+  upstream.)
+- **Other direction children do not keep their ids yet.** `<pedal>`, `<octave-shift>`, `<bracket>` and
+  `<principal-voice>` make elements with generated ids; `<dashes>` (an extender line on a `dir` or `dynam`) and a
+  stop `<wedge>` make no element of their own. Every other direction child is either not imported or drawn
+  without its id.
 - **Merged children: the first child wins.** Verovio draws some directions with several `<direction-type>`
   children as one element: words and dynamics become one `dynam` (and words starting "cresc", "dim" or "decresc"
   become a `dynam` too); words and a metronome become one `tempo`. That element takes the id of the first of
   those children, in document order, that has an id. The other children's ids are not used, so nothing in the
   drawing carries them. Children that Verovio draws as separate elements (words and a wedge, for example) each
   keep their own id.
-- **No id twice.** An id is given to one element only. When a child's id is already taken (invalid MusicXML that
-  repeats an id, or words that Verovio puts both in a `dynam` and a `tempo`), the next child with an unused id
-  gives the id; if there is none, the element keeps a generated id and the importer logs a warning.
+- **No id twice.** An id is given to one element only. When a child's id is already taken, the next child with
+  an unused id gives the id; if there is none, the element keeps a generated id. If the id was taken by another
+  child (invalid MusicXML that repeats an id), the importer logs a warning. If it was taken by the same child,
+  drawn in two elements (words with dynamics and a metronome, which Verovio puts both in a `dynam` and in a
+  `tempo`), the input is valid: the `dynam`, made first, has the id, and the importer only logs it as
+  information.
 - **The `<direction>`'s own id is not used.** One direction can produce several elements, so its id would be
   ambiguous. Put the id on the child.
 - **Only the first `<direction-type>` is read for rehearsal, pedal, coda, segno and octave shift.** Upstream
