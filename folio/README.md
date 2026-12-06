@@ -26,6 +26,13 @@ change log below.
 
 One line per change to upstream files, newest first, with its date.
 
+- 2026-12-06: `src/iomusxml.cpp`, `include/vrv/iomusxml.h`: the MusicXML importer reads `relative-x` and
+  `relative-y` (tenths) as MEI offsets (vu, tenths / 5): `ho`/`vo` on the `dir`, `dynam`, `reh` and `tempo` made
+  from words, dynamics (in a direction or in notations), rehearsal and metronome marks; `startho` and `vo` from a
+  start wedge and `endho` from a stop wedge; `startho`/`startvo` and `endho`/`endvo` from slur starts and stops,
+  including a stop that comes before its start; `ho` from a note's `relative-x`. Upstream ignored them. See
+  "MusicXML offsets" below.
+
 - 2026-12-06: `src/iomusxml.cpp`: multimetric MusicXML (a measure with `non-controlling="yes"`) fails the
   import with the same logged error, so `loadData` returns false; upstream called `exit(1)`, which ended the
   process, or in WebAssembly threw out of the module in the middle of the import.
@@ -72,6 +79,72 @@ fork's importer (`MusicXmlInput::SetIDFromNode(s)` in `src/iomusxml.cpp`) assign
   a later `<direction-type>` is not imported at all, so neither it nor its id appears. Words, dynamics, metronome
   and wedge are read from every `<direction-type>`. The fork does not change this: Folio writes one
   `<direction>` per drawn object, with the object's id on its child.
+
+## MusicXML offsets
+
+Folio stores a hand adjustment as MusicXML `relative-x`/`relative-y`: a distance in tenths (10 tenths = 1 staff
+space) from where the engraver would put the object. The fork's importer reads them as the MEI offsets Verovio
+already draws, in vu (half a staff space, so vu = tenths / 5); y is up in both. The helpers are
+`MusicXmlInput::ReadTenths`, `SetOffsetsFromNode(s)`, `SetSlurStartOffsets`/`SetSlurEndOffsets` and
+`SetHairpinStartOffsets`/`SetHairpinEndOffsets` in `src/iomusxml.cpp`.
+
+| MusicXML | MEI element | relative-x | relative-y |
+|---|---|---|---|
+| `<words>` (a direction drawn as a `dir`) | `dir` | `ho` | `vo` |
+| `<dynamics>`, in a `<direction>` or in `<notations>` | `dynam` | `ho` | `vo` |
+| `<rehearsal>` | `reh` | `ho` | `vo` (its box or circle moves with it) |
+| `<metronome>` (and words drawn in the same `tempo`) | `tempo` | `ho` | `vo` |
+| `<wedge>` that starts a hairpin | `hairpin` | `startho` (the start end moves) | `vo` (the whole hairpin moves) |
+| `<wedge type="stop">` | the same `hairpin` | `endho` (the stop end moves) | not read |
+| `<slur type="start">` | `slur` | `startho` | `startvo` |
+| `<slur type="stop">` | the same `slur` | `endho` | `endvo` |
+| `<note>` (not a rest) | `note` | `ho` (head, stem and accidentals move) | not read |
+
+- **Only `relative-x`/`relative-y`.** `default-x`/`default-y` are positions from the measure or staff, not
+  offsets from the engraver's position, so they are not read as offsets. `default-y` only feeds the key `vgrp`
+  that lines directions up vertically, as upstream.
+- **Hairpins.** Verovio does not draw a hairpin's `ho`, and `startvo`/`endvo` would tilt it, so a start wedge's
+  `relative-y` becomes `vo` and moves the whole hairpin; a stop wedge's `relative-y` is ignored.
+- **Offsets are drawn, not laid out.** Verovio adds them when it draws: nothing makes room for a moved object and
+  its bounding box (`ElementBox`, `getElementsAtTime`) stays where the engraver put it. Beams, ties and slurs do not
+  follow a moved note. A note in a chord moves alone (a chord has no offsets).
+- **Merged directions: for each attribute, the first child that has it wins.** When Verovio draws several
+  `<direction-type>` children as one element (words and dynamics as one `dynam`, words and a metronome as one
+  `tempo`; see "MusicXML ids"), the element takes its `relative-x` from the first of those children, in document
+  order, that has a `relative-x`, and its `relative-y` from the first that has a `relative-y`. The two can come from
+  different children. Words drawn in both a `dynam` and a `tempo` give their offsets to both. Children drawn as
+  separate elements (words and a wedge) each give their own.
+- **Elements not listed keep upstream behaviour.** Rests, pedal, octave-shift, coda, segno, brackets, dashes,
+  fermatas and every other element are drawn without their `relative-x`/`relative-y`.
+
+### How a stop is paired with its start
+
+A stop's offsets go to the slur or hairpin its start made, so the stop must be paired with the right start. The
+importer reads parts one after another, each part's measures in order, and each measure in document order (voices
+after `<backup>` come later). It pairs them as upstream does:
+
+- **Slurs**, keyed by `number` alone (a missing `number`, or one below 1, is 1); neither the staff nor the voice
+  counts. The open and waiting lists are kept for the whole score, not reset per part (valid MusicXML closes every
+  slur in its own part).
+  - A `<slur type="stop">` closes the **most recently opened** slur with that number that is still open (LIFO),
+    whatever its measure. If none is open, the stop **waits**.
+  - A `<slur type="start">` first takes the **earliest waiting** stop (FIFO) with that number **in the same
+    measure** (the measure at the same position, counted from the start of the part). If there is none, the slur
+    opens.
+  - A stop that comes before its start is therefore paired only within one measure; its `relative-x`/`relative-y`
+    are kept with it and become the slur's `endho`/`endvo` when the start takes it. A stop still waiting at the
+    end of the score is dropped with a warning.
+- **Hairpins (wedges)**, keyed by part and `number` (a missing `number`, or one below 1, is 1); neither the staff
+  nor the voice counts.
+  - A `<wedge type="stop">` closes the **earliest opened** hairpin of its part with that number that is still open
+    (FIFO), whatever its measure. If none is open, the stop **waits** until the end of its measure.
+  - A start wedge (`crescendo` or `diminuendo`) first takes the **earliest waiting** stop (FIFO) with that number
+    in the same measure of the same part. If there is none, the hairpin opens.
+  - A stop that comes before its start is therefore paired only within its measure; its `relative-x` is kept with
+    it and becomes the hairpin's `endho` when the start takes it. A stop that no start takes by the end of its
+    measure is dropped without a warning; a hairpin still open at the end of its part is left without an end, with
+    a warning.
+- Within one `<note>` or `<direction>`, slurs and wedges are read in document order.
 
 ## Building
 

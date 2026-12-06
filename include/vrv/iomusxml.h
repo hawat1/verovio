@@ -4,6 +4,7 @@
 // Created:     22/09/2015
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: SetIDFromNode(s) and m_assignedIDs keep MusicXML ids on direction elements.
+// Modified for Folio, 2026-12: offset helpers; slur and hairpin stops keep their node to give their offsets later.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_IOMUSXML_H__
@@ -52,6 +53,7 @@ class LayerElement;
 class Measure;
 class MeterSigGrp;
 class Octave;
+class OffsetInterface;
 class Pedal;
 class ScoreDef;
 class Section;
@@ -83,16 +85,19 @@ namespace musicxml {
     };
 
     struct CloseSlur {
-        CloseSlur(int measureCount, short int number, curvature_CURVEDIR curvedir)
+        CloseSlur(int measureCount, short int number, curvature_CURVEDIR curvedir, pugi::xml_node node)
         {
             m_measureCount = measureCount;
             m_number = number;
             m_curvedir = curvedir;
+            m_node = node;
         }
 
         int m_measureCount;
         short int m_number;
         curvature_CURVEDIR m_curvedir;
+        /* The <slur type="stop">, whose offsets go to the slur when a start is matched to it (Folio) */
+        pugi::xml_node m_node;
     };
 
     struct OpenSpanner {
@@ -495,7 +500,8 @@ private:
     void OpenTie(Note *note, Tie *tie, int layerNum);
     void CloseTie(Note *note, int layerNum);
     void OpenSlur(Measure *measure, short int number, Slur *slur, curvature_CURVEDIR dir);
-    void CloseSlur(Measure *measure, short int number, LayerElement *element, curvature_CURVEDIR dir);
+    void CloseSlur(
+        Measure *measure, short int number, LayerElement *element, curvature_CURVEDIR dir, pugi::xml_node slurNode);
     void CloseBeamSpan(Staff *staff, Layer *layer, LayerElement *element);
     void MatchTies(bool matchLayers);
     bool MatchTieNotes(const Note *start, const Note *end) const;
@@ -533,6 +539,26 @@ private:
     ///@{
     void SetIDFromNode(Object *object, const pugi::xml_node node);
     void SetIDFromNodes(Object *object, pugi::xpath_node_set nodes);
+    ///@}
+
+    /*
+     * @name Helpers for drawing an element where MusicXML relative-x and relative-y put it (Folio).
+     * The values are tenths and become MEI offsets in vu (tenths / 5); y is up in both. ReadTenths returns false and
+     * leaves the value as it is when the node has no such attribute.
+     * SetOffsetsFromNode(s): relative-x becomes ho and relative-y vo. Of the nodes, in document order, the first that
+     * has the attribute gives it, so each attribute may come from a different node.
+     * Slurs: the start's relative-x and relative-y become startho and startvo, the stop's endho and endvo.
+     * Hairpins: the start wedge's relative-x becomes startho and its relative-y vo, which moves the whole hairpin; the
+     * stop wedge's relative-x becomes endho, and its relative-y is not read.
+     */
+    ///@{
+    bool ReadTenths(const pugi::xml_node node, const char *attribute, data_MEASUREMENTSIGNED &value) const;
+    void SetOffsetsFromNode(OffsetInterface *element, const pugi::xml_node node) const;
+    void SetOffsetsFromNodes(OffsetInterface *element, pugi::xpath_node_set nodes) const;
+    void SetSlurStartOffsets(Slur *slur, const pugi::xml_node node) const;
+    void SetSlurEndOffsets(Slur *slur, const pugi::xml_node node) const;
+    void SetHairpinStartOffsets(Hairpin *hairpin, const pugi::xml_node node) const;
+    void SetHairpinEndOffsets(Hairpin *hairpin, const pugi::xml_node node) const;
     ///@}
 
     /*
@@ -684,8 +710,8 @@ private:
     /* The stack for hairpins */
     std::vector<std::pair<Hairpin *, musicxml::OpenSpanner>> m_hairpinStack;
     /* The stack for hairpin stops that might occur before a hairpin was started staffNumber, tStamp2, (hairpinNumber,
-     * measureCount) */
-    std::vector<std::tuple<int, double, musicxml::OpenSpanner>> m_hairpinStopStack;
+     * measureCount), and the stop <wedge>, whose offsets go to the hairpin when a start is matched to it (Folio) */
+    std::vector<std::tuple<int, double, musicxml::OpenSpanner, pugi::xml_node>> m_hairpinStopStack;
     /* The stack for the beamspans with numbers of staff/layer where starting element is located*/
     std::vector<std::pair<BeamSpan *, std::pair<int, int>>> m_beamspanStack;
     std::vector<std::pair<BracketSpan *, musicxml::OpenSpanner>> m_bracketStack;

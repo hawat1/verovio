@@ -5,6 +5,7 @@
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: keep the ids of direction children (words, dynamics, rehearsal, metronome, wedge).
 // Modified for Folio, 2026-12: multimetric input fails the import (LogError, return false) instead of exit(1).
+// Modified for Folio, 2026-12: read relative-x/relative-y as MEI offsets (directions, hairpins, slurs, notes).
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -62,6 +63,7 @@
 #include "multirest.h"
 #include "note.h"
 #include "octave.h"
+#include "offsetinterface.h"
 #include "pb.h"
 #include "pedal.h"
 #include "pgfoot.h"
@@ -643,6 +645,70 @@ void MusicXmlInput::SetIDFromNodes(Object *object, pugi::xpath_node_set nodes)
     }
 }
 
+bool MusicXmlInput::ReadTenths(const pugi::xml_node node, const char *attribute, data_MEASUREMENTSIGNED &value) const
+{
+    const pugi::xml_attribute tenths = node.attribute(attribute);
+    if (!tenths) return false;
+    value.SetVu(tenths.as_double() / 5.0);
+    return true;
+}
+
+void MusicXmlInput::SetOffsetsFromNode(OffsetInterface *element, const pugi::xml_node node) const
+{
+    const pugi::xpath_node xpathNode(node);
+    this->SetOffsetsFromNodes(element, pugi::xpath_node_set(&xpathNode, &xpathNode + 1));
+}
+
+void MusicXmlInput::SetOffsetsFromNodes(OffsetInterface *element, pugi::xpath_node_set nodes) const
+{
+    assert(element);
+
+    // As for ids, the first node in the document that has the attribute gives it
+    nodes.sort();
+    data_MEASUREMENTSIGNED value;
+    for (const pugi::xpath_node &xpathNode : nodes) {
+        if (!element->HasHo() && this->ReadTenths(xpathNode.node(), "relative-x", value)) element->SetHo(value);
+        if (!element->HasVo() && this->ReadTenths(xpathNode.node(), "relative-y", value)) element->SetVo(value);
+    }
+}
+
+void MusicXmlInput::SetSlurStartOffsets(Slur *slur, const pugi::xml_node node) const
+{
+    assert(slur);
+
+    data_MEASUREMENTSIGNED value;
+    if (this->ReadTenths(node, "relative-x", value)) slur->SetStartho(value);
+    if (this->ReadTenths(node, "relative-y", value)) slur->SetStartvo(value);
+}
+
+void MusicXmlInput::SetSlurEndOffsets(Slur *slur, const pugi::xml_node node) const
+{
+    assert(slur);
+
+    data_MEASUREMENTSIGNED value;
+    if (this->ReadTenths(node, "relative-x", value)) slur->SetEndho(value);
+    if (this->ReadTenths(node, "relative-y", value)) slur->SetEndvo(value);
+}
+
+void MusicXmlInput::SetHairpinStartOffsets(Hairpin *hairpin, const pugi::xml_node node) const
+{
+    assert(hairpin);
+
+    // Verovio does not draw a hairpin's ho, and startvo would tilt it: the start's relative-y moves it all (vo)
+    data_MEASUREMENTSIGNED value;
+    if (this->ReadTenths(node, "relative-x", value)) hairpin->SetStartho(value);
+    if (this->ReadTenths(node, "relative-y", value)) hairpin->SetVo(value);
+}
+
+void MusicXmlInput::SetHairpinEndOffsets(Hairpin *hairpin, const pugi::xml_node node) const
+{
+    assert(hairpin);
+
+    // The stop's relative-y is not read: the start's relative-y already places the whole hairpin
+    data_MEASUREMENTSIGNED value;
+    if (this->ReadTenths(node, "relative-x", value)) hairpin->SetEndho(value);
+}
+
 //////////////////////////////////////////////////////////////////////////////
 // Tie and slurs stack management
 
@@ -679,6 +745,7 @@ void MusicXmlInput::OpenSlur(Measure *measure, short int number, Slur *slur, cur
         if ((iter->second.m_number == number) && (iter->second.m_measureCount == m_measureCounts.at(measure))) {
             slur->SetEndid("#" + iter->first->GetID());
             slur->SetCurvedir(CombineCurvedir(dir, iter->second.m_curvedir));
+            this->SetSlurEndOffsets(slur, iter->second.m_node);
             m_slurStopStack.erase(iter);
             return;
         }
@@ -688,7 +755,8 @@ void MusicXmlInput::OpenSlur(Measure *measure, short int number, Slur *slur, cur
     m_slurStack.push_back({ slur, openSlur });
 }
 
-void MusicXmlInput::CloseSlur(Measure *measure, short int number, LayerElement *element, curvature_CURVEDIR dir)
+void MusicXmlInput::CloseSlur(
+    Measure *measure, short int number, LayerElement *element, curvature_CURVEDIR dir, pugi::xml_node slurNode)
 {
     // try to match slur stop to open slurs by slur number
     std::vector<std::pair<Slur *, musicxml::OpenSlur>>::reverse_iterator riter;
@@ -696,12 +764,13 @@ void MusicXmlInput::CloseSlur(Measure *measure, short int number, LayerElement *
         if (riter->second.m_number == number) {
             riter->first->SetEndid("#" + element->GetID());
             riter->first->SetCurvedir(CombineCurvedir(riter->second.m_curvedir, dir));
+            this->SetSlurEndOffsets(riter->first, slurNode);
             m_slurStack.erase(std::next(riter).base());
             return;
         }
     }
     // add to m_slurStopStack, if not able to be closed
-    musicxml::CloseSlur closeSlur(m_measureCounts.at(measure), number, dir);
+    musicxml::CloseSlur closeSlur(m_measureCounts.at(measure), number, dir, slurNode);
     m_slurStopStack.push_back({ element, closeSlur });
 }
 
@@ -2455,6 +2524,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
         else {
             Dir *dir = new Dir();
             this->SetIDFromNodes(dir, words);
+            this->SetOffsetsFromNodes(dir, words);
             if (words.size() == 1) {
                 dir->SetLang(words.first().node().attribute("xml:lang").as_string());
             }
@@ -2526,6 +2596,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
 
         Dynam *dynam = new Dynam();
         this->SetIDFromNodes(dynam, dynamics);
+        this->SetOffsetsFromNodes(dynam, dynamics);
         dynam->SetPlace(dynam->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str()));
         dynam->SetTstamp(timeStamp);
         if (staffNode) {
@@ -2604,14 +2675,15 @@ void MusicXmlInput::ReadMusicXmlDirection(
                             iter->first->SetOpening(opening);
                         }
                     }
+                    this->SetHairpinEndOffsets(iter->first, wedge->node());
                     matchedWedge = true;
                     m_hairpinStack.erase(iter);
                     break;
                 }
             }
             if (!matchedWedge) {
-                m_hairpinStopStack.push_back(std::tuple<int, double, musicxml::OpenSpanner>(
-                    0, timeStamp, musicxml::OpenSpanner(hairpinNumber, m_measureCounts.at(measure))));
+                m_hairpinStopStack.push_back(std::tuple<int, double, musicxml::OpenSpanner, pugi::xml_node>(
+                    0, timeStamp, musicxml::OpenSpanner(hairpinNumber, m_measureCounts.at(measure)), wedge->node()));
             }
         }
         else {
@@ -2641,6 +2713,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
             hairpin->SetPlace(hairpin->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str()));
             hairpin->SetTstamp(timeStamp);
             this->SetIDFromNode(hairpin, wedge->node());
+            this->SetHairpinStartOffsets(hairpin, wedge->node());
             if (staffNode) {
                 hairpin->SetStaff(hairpin->AttStaffIdent::StrToXsdPositiveIntegerList(
                     std::to_string(staffNode.text().as_int() + staffOffset)));
@@ -2665,6 +2738,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
                         hairpin->SetTstamp2(std::pair<int, double>(measureDifference, std::get<1>(*iter)));
                         m_controlElements.push_back({ m_measureCounts.at(measure), hairpin });
                     }
+                    this->SetHairpinEndOffsets(hairpin, std::get<3>(*iter));
                     matchedWedge = true;
                     m_hairpinStopStack.erase(iter);
                     break;
@@ -2799,6 +2873,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
     if (rehearsal) {
         Reh *reh = new Reh();
         this->SetIDFromNode(reh, rehearsal);
+        this->SetOffsetsFromNode(reh, rehearsal);
         reh->SetPlace(reh->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str()));
         const std::string halign = rehearsal.attribute("halign").as_string();
         const std::string lang = rehearsal.attribute("xml:lang") ? rehearsal.attribute("xml:lang").as_string() : "it";
@@ -2823,7 +2898,9 @@ void MusicXmlInput::ReadMusicXmlDirection(
     // Tempo
     if (containsTempo) {
         Tempo *tempo = new Tempo();
-        this->SetIDFromNodes(tempo, node.select_nodes("direction-type/words|direction-type/metronome"));
+        const pugi::xpath_node_set tempoNodes = node.select_nodes("direction-type/words|direction-type/metronome");
+        this->SetIDFromNodes(tempo, tempoNodes);
+        this->SetOffsetsFromNodes(tempo, tempoNodes);
         if (!words.empty()) {
             const std::string lang = words.first().node().attribute("xml:lang")
                 ? words.first().node().attribute("xml:lang").as_string()
@@ -3194,6 +3271,9 @@ void MusicXmlInput::ReadMusicXmlNote(
         if (!noteID.empty()) {
             note->SetID(noteID);
         }
+        // Folio: relative-x moves the note (head, stem, accidentals) sideways; relative-y would move it off its pitch
+        data_MEASUREMENTSIGNED noteHo;
+        if (this->ReadTenths(node, "relative-x", noteHo)) note->SetHo(noteHo);
         note->SetScoreTimeOnset(onset); // remember the MIDI onset within that measure
         // set @staff attribute, if existing and different from parent staff number
         if (noteStaffNum > 0 && noteStaffNum + staffOffset != staff->GetN())
@@ -3611,7 +3691,7 @@ void MusicXmlInput::ReadMusicXmlNote(
             slurNumber = (slurNumber < 1) ? 1 : slurNumber;
             const curvature_CURVEDIR dir = InferCurvedir(slur);
             if (HasAttributeWithValue(slur, "type", "stop")) {
-                this->CloseSlur(measure, slurNumber, note, dir);
+                this->CloseSlur(measure, slurNumber, note, dir, slur);
             }
             else if (HasAttributeWithValue(slur, "type", "start")) {
                 Slur *meiSlur = new Slur();
@@ -3620,6 +3700,7 @@ void MusicXmlInput::ReadMusicXmlNote(
                 // lineform
                 meiSlur->SetLform(meiSlur->AttLineRendBase::StrToLineform(slur.attribute("line-type").as_string()));
                 if (slur.attribute("id")) meiSlur->SetID(slur.attribute("id").as_string());
+                this->SetSlurStartOffsets(meiSlur, slur);
                 meiSlur->SetStartid("#" + note->GetID());
                 // add it to the stack
                 m_controlElements.push_back({ m_measureCounts.at(measure), meiSlur });
@@ -3801,6 +3882,7 @@ void MusicXmlInput::ReadMusicXmlNote(
         dynam->SetStaff(staff->AttNInteger::StrToXsdPositiveIntegerList(std::to_string(notationStaffN)));
         dynam->SetStartid(m_ID);
         this->SetIDFromNode(dynam, xmlDynam);
+        this->SetOffsetsFromNode(dynam, xmlDynam);
         // place
         dynam->SetPlace(dynam->AttPlacementRelStaff::StrToStaffrel(xmlDynam.attribute("placement").as_string()));
         int defaultY = xmlDynam.attribute("default-y").as_int();
