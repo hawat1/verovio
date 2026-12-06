@@ -144,7 +144,10 @@ fork's importer (`MusicXmlInput::SetIDFromNode(s)` in `src/iomusxml.cpp`) assign
   those children, in document order, that has an id. The other children's ids are not used, so nothing in the
   drawing carries them. Children that Verovio draws as separate elements (words and a wedge, for example) each
   keep their own id.
-- **No id twice.** An id is given to one element only. When a child's id is already taken, the next child with
+- **No direction-child id twice.** Among the elements made from direction children, an id is given to one element
+  only. The check does not compare against ids on notes, slurs, measures or other elements, so invalid MusicXML that
+  repeats one of those ids on a direction child still gives two elements that id; Folio's own files never repeat an
+  id. When a child's id is already taken, the next child with
   an unused id gives the id; if there is none, the element keeps a generated id. If the id was taken by another
   child (invalid MusicXML that repeats an id), the importer logs a warning. If it was taken by the same child,
   drawn in two elements (words with dynamics and a metronome, which Verovio puts both in a `dynam` and in a
