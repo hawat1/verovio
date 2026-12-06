@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2015
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: DrawTextEnclosure moves an enclosure with its element's ho/vo offset.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "view.h"
@@ -3283,6 +3284,10 @@ void View::DrawTextEnclosure(DeviceContext *dc, const TextDrawingParams &params,
         int x2 = rend->GetContentRight() + margin;
         int y1 = rend->GetContentBottom() - margin / 2;
         int y2 = rend->GetContentTop() + margin;
+        // Folio: the content box comes from the bounding-box pass, which applies no offsets, while the text was
+        // drawn moved by the element's ho/vo. Move the enclosure by the same offsets so it stays around the text.
+        this->CalcOffset(dc, x1, y1);
+        this->CalcOffset(dc, x2, y2);
         const int width = std::abs(x2 - x1);
         const int height = std::abs(y2 - y1);
 

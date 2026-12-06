@@ -26,7 +26,9 @@ change log below.
 
 One line per change to upstream files, newest first, with its date.
 
-- (none yet: the source outside `folio/` is identical to upstream `version-6.4.1`)
+- 2026-12-06: `src/view_control.cpp`: `View::DrawTextEnclosure` moves a text enclosure (the box or circle around
+  a rehearsal mark, dynamic, tempo, direction, fingering or harmony) by its element's `ho`/`vo`, as the text
+  already was; upstream drew the enclosure at the un-moved position. No change without an offset.
 
 ## Files
 
