@@ -6,6 +6,7 @@
 // Modified for Folio, 2026-12: keep the ids of direction children (words, dynamics, rehearsal, metronome, wedge).
 // Modified for Folio, 2026-12: multimetric input fails the import (LogError, return false) instead of exit(1).
 // Modified for Folio, 2026-12: read relative-x/relative-y as MEI offsets (directions, hairpins, slurs, notes).
+// Modified for Folio, 2026-12: the vgrp key of dir, dynam, hairpin and pedal comes from default-y alone.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -2516,7 +2517,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
         pugi::xpath_node_set words
             = node.select_nodes("direction-type/*[self::words or self::symbol or self::coda or self::segno]");
         defaultY = words.first().node().attribute("default-y").as_int();
-        defaultY = (defaultY * 10) + words.first().node().attribute("relative-y").as_int();
+        defaultY = defaultY * 10; // Folio: relative-y is an offset (vo), so it is left out of the vgrp key
         std::string wordStr = words.first().node().text().as_string();
         if (wordStr.rfind("cresc", 0) == 0 || wordStr.rfind("dim", 0) == 0 || wordStr.rfind("decresc", 0) == 0) {
             containsDynamics = true;
@@ -2621,7 +2622,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
         this->TextRendition(dynamics, dynam);
         if (defaultY == 0) {
             defaultY = dynamics.first().node().attribute("default-y").as_int();
-            defaultY = (defaultY * 10) + dynamics.first().node().attribute("relative-y").as_int();
+            defaultY = defaultY * 10; // Folio: relative-y is an offset (vo), not part of the vgrp key
         }
         // parse the default_y attribute and transform to vgrp value, to vertically align dynamics and directives
         defaultY = (defaultY < 0) ? std::abs(defaultY) : defaultY + 2000;
@@ -2726,7 +2727,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
                 hairpin->SetStaff(hairpin->AttStaffIdent::StrToXsdPositiveIntegerList(std::to_string(1 + staffOffset)));
             }
             int defaultY = wedge->node().attribute("default-y").as_int();
-            defaultY = (defaultY * 10) + wedge->node().attribute("relative-y").as_int();
+            defaultY = defaultY * 10; // Folio: relative-y is an offset (vo), not part of the vgrp key
             // parse the default_y attribute and transform to vgrp value, to vertically align hairpins
             defaultY = (defaultY < 0) ? std::abs(defaultY) : defaultY + 2000;
             hairpin->SetVgrp(defaultY);
@@ -2831,7 +2832,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
             pedal->SetTstamp(timeStamp);
             if (pedalType == "stop") pedal->SetTstamp(timeStamp - 0.1);
             int defaultY = xmlPedal.attribute("default-y").as_int();
-            defaultY = (defaultY * 10) + xmlPedal.attribute("relative-y").as_int();
+            defaultY = defaultY * 10; // Folio: relative-y is not part of the vgrp key, as for dynamics
             // parse the default_y attribute and transform to vgrp value, to vertically align pedal starts and stops
             defaultY = (defaultY < 0) ? std::abs(defaultY) : defaultY + 2000;
             pedal->SetVgrp(defaultY);
@@ -3886,7 +3887,7 @@ void MusicXmlInput::ReadMusicXmlNote(
         // place
         dynam->SetPlace(dynam->AttPlacementRelStaff::StrToStaffrel(xmlDynam.attribute("placement").as_string()));
         int defaultY = xmlDynam.attribute("default-y").as_int();
-        defaultY = (defaultY * 10) + xmlDynam.attribute("relative-y").as_int();
+        defaultY = defaultY * 10; // Folio: relative-y is an offset (vo), not part of the vgrp key
         defaultY = (defaultY < 0) ? std::abs(defaultY) : defaultY + 2000;
         dynam->SetVgrp(defaultY);
         std::string dynamStr;

@@ -26,6 +26,11 @@ change log below.
 
 One line per change to upstream files, newest first, with its date.
 
+- 2026-12-06: `src/iomusxml.cpp`: the vertical grouping key `vgrp` the MusicXML importer gives a `dir`, `dynam`,
+  `hairpin` or `pedal` comes from `default-y` alone; upstream added `relative-y`, so an element moved by hand left
+  the group it is lined up with. The moved element is still lined up with its group and then drawn moved by its
+  `vo`. No change without `relative-y`.
+
 - 2026-12-06: `src/iomusxml.cpp`, `include/vrv/iomusxml.h`: the MusicXML importer reads `relative-x` and
   `relative-y` (tenths) as MEI offsets (vu, tenths / 5): `ho`/`vo` on the `dir`, `dynam`, `reh` and `tempo` made
   from words, dynamics (in a direction or in notations), rehearsal and metronome marks; `startho` and `vo` from a
@@ -102,7 +107,8 @@ already draws, in vu (half a staff space, so vu = tenths / 5); y is up in both. 
 
 - **Only `relative-x`/`relative-y`.** `default-x`/`default-y` are positions from the measure or staff, not
   offsets from the engraver's position, so they are not read as offsets. `default-y` only feeds the key `vgrp`
-  that lines directions up vertically, as upstream.
+  that lines directions up vertically, and since `relative-y` no longer feeds it (see the change log), moving a
+  direction by hand keeps it in its group: Verovio lines the group up, then draws the moved element by its `vo`.
 - **Hairpins.** Verovio does not draw a hairpin's `ho`, and `startvo`/`endvo` would tilt it, so a start wedge's
   `relative-y` becomes `vo` and moves the whole hairpin; a stop wedge's `relative-y` is ignored.
 - **Offsets are drawn, not laid out.** Verovio adds them when it draws: nothing makes room for a moved object and
