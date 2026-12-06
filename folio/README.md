@@ -26,6 +26,10 @@ change log below.
 
 One line per change to upstream files, newest first, with its date.
 
+- 2026-12-06: `src/iomusxml.cpp`, `include/vrv/iomusxml.h`: the MusicXML importer gives the `dir`, `dynam`,
+  `reh` and `tempo` it makes from a `<direction>` the `id` of the `<words>`, `<dynamics>`, `<rehearsal>` or
+  `<metronome>` they come from (upstream dropped those ids), and never gives one id to two elements; see
+  "MusicXML ids" below.
 - 2026-12-06: `src/view_control.cpp`: `View::DrawTextEnclosure` moves a text enclosure (the box or circle around
   a rehearsal mark, dynamic, tempo, direction, fingering or harmony) by its element's `ho`/`vo`, as the text
   already was; upstream drew the enclosure at the un-moved position. No change without an offset.
@@ -39,6 +43,32 @@ One line per change to upstream files, newest first, with its date.
 | `folio/npm-package-lock.json` | Exact versions of the npm build tools (rollup, TypeScript) for `emscripten/npm`. |
 | `folio/.gitattributes` | Keeps `*.sh` files LF on every checkout. |
 | `folio/.gitignore` | Ignores `folio/dist/`, the build output. |
+
+## MusicXML ids
+
+Folio finds what it drew by id, so the importer keeps the ids MusicXML 4.0 puts on direction children. How the
+fork's importer (`MusicXmlInput::SetIDFromNode(s)` in `src/iomusxml.cpp`) assigns them:
+
+- **One child, one element.** `<words id>` becomes the `dir`'s id, `<dynamics id>` the `dynam`'s,
+  `<rehearsal id>` the `reh`'s, `<metronome id>` the `tempo`'s and `<wedge id>` the `hairpin`'s (wedge, coda
+  and segno ids, and the ids of `<notations><dynamics>`, were already kept upstream; they now go through the same
+  duplicate check).
+- **Merged children: the first child wins.** Verovio draws some directions with several `<direction-type>`
+  children as one element: words and dynamics become one `dynam` (and words starting "cresc", "dim" or "decresc"
+  become a `dynam` too); words and a metronome become one `tempo`. That element takes the id of the first of
+  those children, in document order, that has an id. The other children's ids are not used, so nothing in the
+  drawing carries them. Children that Verovio draws as separate elements (words and a wedge, for example) each
+  keep their own id.
+- **No id twice.** An id is given to one element only. When a child's id is already taken (invalid MusicXML that
+  repeats an id, or words that Verovio puts both in a `dynam` and a `tempo`), the next child with an unused id
+  gives the id; if there is none, the element keeps a generated id and the importer logs a warning.
+- **The `<direction>`'s own id is not used.** One direction can produce several elements, so its id would be
+  ambiguous. Put the id on the child.
+- **Only the first `<direction-type>` is read for rehearsal, pedal, coda, segno and octave shift.** Upstream
+  reads these (and brackets and principal-voice lines) from the direction's first `<direction-type>` only; one in
+  a later `<direction-type>` is not imported at all, so neither it nor its id appears. Words, dynamics, metronome
+  and wedge are read from every `<direction-type>`. The fork does not change this: Folio writes one
+  `<direction>` per drawn object, with the object's id on its child.
 
 ## Building
 
@@ -140,7 +170,10 @@ was published and work backwards.
 Folio's `npm run parity:verovio` loads every MusicXML fixture in Folio's tests, Folio's own MusicXML export
 of its notation fixtures, and generated solo, piano, choir and band scores in both this build and upstream
 `verovio@6.4.1`. Every SVG page and the MIDI must be identical; only the "Engraved by Verovio <version>" line
-may differ. Run it for every build of an unchanged upstream release.
+may differ, and element ids are compared after renumbering them in order of first appearance, because the fork
+keeps ids that upstream replaces with generated ones (see "MusicXML ids"). It skips Folio's engraving-catalogue
+fixtures (`tests/fixtures/catalogue/`), which exercise exactly what the fork changes. Run it for every build:
+a score that uses none of the fork's changes must engrave as upstream does.
 
 ## Releasing
 

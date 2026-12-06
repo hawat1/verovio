@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin and Klaus Rettinghaus
 // Created:     22/09/2015
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: SetIDFromNode(s) and m_assignedIDs keep MusicXML ids on direction elements.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_IOMUSXML_H__
@@ -525,6 +526,16 @@ private:
     ///@}
 
     /*
+     * @name Helpers for giving an element the id of the MusicXML node(s) it was made from (Folio).
+     * Of the nodes, in document order, the first whose id no element has taken yet gives it. If every id on the nodes
+     * is taken, the element keeps its generated id and a warning is logged, so two elements never share an id.
+     */
+    ///@{
+    void SetIDFromNode(Object *object, const pugi::xml_node node);
+    void SetIDFromNodes(Object *object, pugi::xpath_node_set nodes);
+    ///@}
+
+    /*
      * @name Helper method for meterSigGrp. Separates beat/beat-type into MeterSig and adds them to the MeterSigGrp.
      * Returns total meterCount and meterUnit for the group
      */
@@ -715,6 +726,8 @@ private:
     std::map<int, std::set<data_PITCHNAME>> m_keyAlteredPitches;
     /* A flag indicating we had a clef change */
     int m_clefChanged = 0;
+    /* The ids given to elements by SetIDFromNode(s), so that no id is given twice (Folio) */
+    std::set<std::string> m_assignedIDs;
 
 #endif // NO_MUSICXML_SUPPORT
 };

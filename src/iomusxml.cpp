@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin and Klaus Rettinghaus
 // Created:     22/09/2015
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: keep the ids of direction children (words, dynamics, rehearsal, metronome, wedge).
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -611,6 +612,34 @@ void MusicXmlInput::GenerateID(pugi::xml_node node)
 {
     std::string id = std::string(node.name()).at(0) + Object::GenerateHashID();
     node.append_attribute("xml:id").set_value(id.c_str());
+}
+
+void MusicXmlInput::SetIDFromNode(Object *object, const pugi::xml_node node)
+{
+    const pugi::xpath_node xpathNode(node);
+    this->SetIDFromNodes(object, pugi::xpath_node_set(&xpathNode, &xpathNode + 1));
+}
+
+void MusicXmlInput::SetIDFromNodes(Object *object, pugi::xpath_node_set nodes)
+{
+    assert(object);
+
+    // A union such as "dynamics|words" is not in document order, and the first child in the document wins
+    nodes.sort();
+    std::string takenID;
+    for (const pugi::xpath_node &xpathNode : nodes) {
+        const std::string id = xpathNode.node().attribute("id").as_string();
+        if (id.empty()) continue;
+        if (m_assignedIDs.insert(id).second) {
+            object->SetID(id);
+            return;
+        }
+        if (takenID.empty()) takenID = id;
+    }
+    if (!takenID.empty()) {
+        LogWarning("MusicXML import: id '%s' is already used, so a %s keeps a generated id", takenID.c_str(),
+            object->GetClassName().c_str());
+    }
 }
 
 //////////////////////////////////////////////////////////////////////////////
@@ -2423,6 +2452,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
         }
         else {
             Dir *dir = new Dir();
+            this->SetIDFromNodes(dir, words);
             if (words.size() == 1) {
                 dir->SetLang(words.first().node().attribute("xml:lang").as_string());
             }
@@ -2481,7 +2511,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
             mark->SetGlyphAuth("smufl");
             mark->SetGlyphName(xmlJump.node().attribute("smufl").as_string());
         }
-        if (xmlJump.node().attribute("id")) mark->SetID(xmlJump.node().attribute("id").as_string());
+        this->SetIDFromNode(mark, xmlJump.node());
         m_controlElements.push_back({ m_measureCounts.at(measure), mark });
     }
 
@@ -2493,6 +2523,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
         dynamics.sort();
 
         Dynam *dynam = new Dynam();
+        this->SetIDFromNodes(dynam, dynamics);
         dynam->SetPlace(dynam->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str()));
         dynam->SetTstamp(timeStamp);
         if (staffNode) {
@@ -2607,7 +2638,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
             hairpin->SetColor(wedge->node().attribute("color").as_string());
             hairpin->SetPlace(hairpin->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str()));
             hairpin->SetTstamp(timeStamp);
-            if (wedge->node().attribute("id")) hairpin->SetID(wedge->node().attribute("id").as_string());
+            this->SetIDFromNode(hairpin, wedge->node());
             if (staffNode) {
                 hairpin->SetStaff(hairpin->AttStaffIdent::StrToXsdPositiveIntegerList(
                     std::to_string(staffNode.text().as_int() + staffOffset)));
@@ -2765,6 +2796,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
     pugi::xml_node rehearsal = typeNode.child("rehearsal");
     if (rehearsal) {
         Reh *reh = new Reh();
+        this->SetIDFromNode(reh, rehearsal);
         reh->SetPlace(reh->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str()));
         const std::string halign = rehearsal.attribute("halign").as_string();
         const std::string lang = rehearsal.attribute("xml:lang") ? rehearsal.attribute("xml:lang").as_string() : "it";
@@ -2789,6 +2821,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
     // Tempo
     if (containsTempo) {
         Tempo *tempo = new Tempo();
+        this->SetIDFromNodes(tempo, node.select_nodes("direction-type/words|direction-type/metronome"));
         if (!words.empty()) {
             const std::string lang = words.first().node().attribute("xml:lang")
                 ? words.first().node().attribute("xml:lang").as_string()
@@ -3765,7 +3798,7 @@ void MusicXmlInput::ReadMusicXmlNote(
         m_controlElements.push_back({ m_measureCounts.at(measure), dynam });
         dynam->SetStaff(staff->AttNInteger::StrToXsdPositiveIntegerList(std::to_string(notationStaffN)));
         dynam->SetStartid(m_ID);
-        if (xmlDynam.attribute("id")) dynam->SetID(xmlDynam.attribute("id").as_string());
+        this->SetIDFromNode(dynam, xmlDynam);
         // place
         dynam->SetPlace(dynam->AttPlacementRelStaff::StrToStaffrel(xmlDynam.attribute("placement").as_string()));
         int defaultY = xmlDynam.attribute("default-y").as_int();
