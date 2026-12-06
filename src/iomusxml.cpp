@@ -4,6 +4,7 @@
 // Created:     22/09/2015
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: keep the ids of direction children (words, dynamics, rehearsal, metronome, wedge).
+// Modified for Folio, 2026-12: multimetric input fails the import (LogError, return false) instead of exit(1).
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -939,7 +940,8 @@ bool MusicXmlInput::ReadMusicXml(pugi::xml_node root)
     bool multiMetric = root.select_node("/score-partwise/part/measure[@non-controlling='yes']");
     if (multiMetric) {
         LogError("MusicXML import: Multimetric music detected. Import cancelled.");
-        exit(1);
+        // Folio: fail the import instead of calling exit(1), which ends the whole process or WebAssembly module
+        return false;
     }
 
     this->ReadMusicXmlTitle(root);

@@ -26,6 +26,9 @@ change log below.
 
 One line per change to upstream files, newest first, with its date.
 
+- 2026-12-06: `src/iomusxml.cpp`: multimetric MusicXML (a measure with `non-controlling="yes"`) fails the
+  import with the same logged error, so `loadData` returns false; upstream called `exit(1)`, which ended the
+  process, or in WebAssembly threw out of the module in the middle of the import.
 - 2026-12-06: `src/iomusxml.cpp`, `include/vrv/iomusxml.h`: the MusicXML importer gives the `dir`, `dynam`,
   `reh` and `tempo` it makes from a `<direction>` the `id` of the `<words>`, `<dynamics>`, `<rehearsal>` or
   `<metronome>` they come from (upstream dropped those ids), and never gives one id to two elements; see
