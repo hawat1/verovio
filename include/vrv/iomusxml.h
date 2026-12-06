@@ -6,6 +6,7 @@
 // Modified for Folio, 2026-12: SetIDFromNode(s) and m_assignedIDs keep MusicXML ids on direction elements.
 // Modified for Folio, 2026-12: offset helpers; slur and hairpin stops keep their node to give their offsets later.
 // Modified for Folio, 2026-12: m_assignedIDs keeps the node that gave each id, to tell a shared child from a repeat.
+// Modified for Folio, 2026-12: SetChordStemLen gives a chord the stem length its MusicXML default-y values set.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_IOMUSXML_H__
@@ -607,6 +608,17 @@ private:
      */
     ///@{
     void SetChordStaff(Layer *layer);
+    ///@}
+
+    /*
+     * @name Helper for a chord's stem length from MusicXML default-y (Folio), called when the chord is complete.
+     * lastNote is the chord's last <note>; the chord's notes are it and the notes before it back to the first, which
+     * has no <chord/>. When every note has default-y and is on the same staff, the chord's stem is up or down and a
+     * note has <stem default-y>, the length is |stem default-y - tip default-y| / 5 vu, where the tip note is the
+     * highest for stem up and the lowest for stem down: Verovio measures a chord's stem.len from its tip note.
+     */
+    ///@{
+    void SetChordStemLen(Layer *layer, const pugi::xml_node lastNote);
     ///@}
 
     /**

@@ -8,6 +8,7 @@
 // Modified for Folio, 2026-12: read relative-x/relative-y as MEI offsets (directions, hairpins, slurs, notes).
 // Modified for Folio, 2026-12: the vgrp key of dir, dynam, hairpin and pedal comes from default-y alone.
 // Modified for Folio, 2026-12: words drawn in both a dynam and a tempo keep their id on one, logged as info.
+// Modified for Folio, 2026-12: a chord's stem length comes from its notes' default-y and its <stem default-y>.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -3854,6 +3855,8 @@ void MusicXmlInput::ReadMusicXmlNote(
             const ClassId classId = isTablature ? TABGRP : CHORD;
             if (!m_elementStackMap.at(layer).empty() && m_elementStackMap.at(layer).back()->Is(classId)) {
                 this->SetChordStaff(layer);
+                // Folio: the chord is complete, so its stem length can be read from all its notes
+                if (classId == CHORD) this->SetChordStemLen(layer, node);
 
                 this->RemoveLastFromStack(classId, layer);
             }
@@ -5582,6 +5585,40 @@ void MusicXmlInput::SetChordStaff(Layer *layer)
         Note *note = vrv_cast<Note *>(object);
         note->ResetStaffIdent();
     });
+}
+
+void MusicXmlInput::SetChordStemLen(Layer *layer, const pugi::xml_node lastNote)
+{
+    Chord *chord = vrv_cast<Chord *>(m_elementStackMap.at(layer).back());
+    if (!chord) return;
+    const data_STEMDIRECTION stemDir = chord->GetStemDir();
+    if ((stemDir != STEMDIRECTION_up) && (stemDir != STEMDIRECTION_down)) return;
+
+    // The chord's notes, last first: as the chord was built, this note and the notes before it back to the first,
+    // which has no <chord/>
+    std::vector<pugi::xml_node> notes;
+    for (pugi::xml_node note = lastNote; note; note = note.previous_sibling("note")) {
+        notes.push_back(note);
+        if (!note.child("chord")) break;
+    }
+
+    // Every note needs its default-y, measured from the top line of the same staff (a missing <staff> is 1). The stem
+    // end comes from the first note, in document order, with a <stem default-y>.
+    const int staffN = lastNote.child("staff").text().as_int(1);
+    float tipY = 0;
+    pugi::xml_attribute stemY;
+    for (auto iter = notes.rbegin(); iter != notes.rend(); ++iter) {
+        const pugi::xml_attribute noteY = iter->attribute("default-y");
+        if (!noteY || (iter->child("staff").text().as_int(1) != staffN)) return;
+        const float y = noteY.as_float();
+        if ((iter == notes.rbegin()) || ((stemDir == STEMDIRECTION_up) ? (y > tipY) : (y < tipY))) tipY = y;
+        if (!stemY) stemY = iter->child("stem").attribute("default-y");
+    }
+    if (!stemY) return;
+
+    // stem.len is in vu (tenths / 5) from the tip note: the highest for stem up, the lowest for stem down. Verovio
+    // adds the chord's span itself, so the stem runs from the other end of the chord to the stem end.
+    chord->SetStemLen(std::abs(stemY.as_float() - tipY) / 5);
 }
 
 int MusicXmlInput::PitchToMidi(const std::string &step, int alter, int octave)

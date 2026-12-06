@@ -26,6 +26,10 @@ change log below.
 
 One line per change to upstream files, newest first, with its date.
 
+- 2026-12-06: `src/iomusxml.cpp`, `include/vrv/iomusxml.h`: the MusicXML importer gives a chord the stem length
+  set by its notes' `default-y` and its `<stem default-y>` (`stem.len`, measured from the chord's tip note) when
+  the chord is complete; upstream read a stem length for a single note only, so a chord kept the engraver's
+  length. See "MusicXML stem length" below.
 - 2026-12-06: `src/iomusxml.cpp`, `include/vrv/iomusxml.h`: when Verovio draws one `<words>` in two elements (a
   `dynam` and a `tempo`), the first takes its id and the importer logs that the second keeps a generated id as
   information; it logged a warning that the id was "already used", as for MusicXML that repeats an id, which
@@ -164,6 +168,36 @@ after `<backup>` come later). It pairs them as upstream does:
     measure is dropped without a warning; a hairpin still open at the end of its part is left without an end, with
     a warning.
 - Within one `<note>` or `<direction>`, slurs and wedges are read in document order.
+
+## MusicXML stem length
+
+Folio stores a stem length set by hand as `<note default-y="Y">` with `<stem default-y="S">`. `Y` is the
+notehead's staff position in tenths from the top staff line (0 is the top line, −5 the first space below it) and
+`S` is where the stem ends, on the same scale. `|S − Y| / 10` is the length in staff spaces, measured from the
+centre of the head; MEI's `stem.len` takes it in vu, `|S − Y| / 5`.
+
+- **Single notes.** Upstream already reads this in `ReadMusicXmlNote`, when the note has both `default-y` values.
+- **Chords (Folio).** Every note of the chord carries its `default-y`, and the stem is on the chord's first note.
+  The length is measured from the **tip note**: the highest note for stem up, the lowest for stem down, so
+  `stem.len = |S − Y_tip| / 5`. Verovio adds the chord's span itself: the stem runs from the head at the other end
+  of the chord to `|S − Y_tip| / 10` staff spaces beyond the tip note's head, whatever the chord's span, and is
+  longer than that in total. `MusicXmlInput::SetChordStemLen` applies it when the chord is complete, at its last
+  note. It sets the length only when
+  - the chord's stem is `up` or `down` (the chord takes its direction from its first note's `<stem>`),
+  - every note of the chord has `default-y` and all are on the same staff (`<staff>`, 1 when missing; a note's
+    `default-y` is measured from the top line of its own staff, so a chord across two staves has no tip position),
+    and
+  - a note of the chord has `<stem default-y>`; the first such note in document order gives `S` (in Folio's files,
+    the chord's first note).
+
+  Otherwise the chord keeps the engraver's length, as upstream.
+- **Length 0** (`S` equal to the head's or the tip note's `Y`) draws no flag, and Verovio draws no stem for
+  `stem.len` 0: for a chord, not even between its notes.
+- **Beamed notes and chords are out of scope.** The importer passes their lengths on as `stem.len`, but the beam
+  sets its stems and Verovio ignores `stem.len` under a beam, so a beamed note or chord draws as without it.
+- The drawn stem starts at the notehead's stem attachment point, not at its centre (0.168 staff spaces from the
+  centre in Bravura), so the stroke Verovio draws for a single note is that much shorter than the length; its end
+  is where the length puts it.
 
 ## Building
 
