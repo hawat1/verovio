@@ -26,6 +26,10 @@ change log below.
 
 One line per change to upstream files, newest first, with its date.
 
+- 2026-12-06: `src/iomusxml.cpp`: a beamed chord gets no stem length from its `default-y` values. The beam sets
+  its stems, and with a `stem.len` Verovio skipped the chord's tremolo-slash adjustment (`Stem::AdjustSlashes`),
+  so the beam of beamed chords with tremolo slashes was drawn too close to the heads. See "MusicXML stem length"
+  below.
 - 2026-12-06: `src/iomusxml.cpp`, `include/vrv/iomusxml.h`: the MusicXML importer gives a chord the stem length
   set by its notes' `default-y` and its `<stem default-y>` (`stem.len`, measured from the chord's tip note) when
   the chord is complete; upstream read a stem length for a single note only, so a chord kept the engraver's
@@ -201,10 +205,14 @@ centre of the head; MEI's `stem.len` takes it in vu, `|S − Y| / 5`.
     the chord's first note).
 
   Otherwise the chord keeps the engraver's length, as upstream.
-- **Length 0** (`S` equal to the head's or the tip note's `Y`) draws no flag, and Verovio draws no stem for
-  `stem.len` 0: for a chord, not even between its notes.
-- **Beamed notes and chords are out of scope.** The importer passes their lengths on as `stem.len`, but the beam
-  sets its stems and Verovio ignores `stem.len` under a beam, so a beamed note or chord draws as without it.
+- **Length 0** (`S` equal to the head's or the tip note's `Y`) draws no flag, and Verovio draws the stem with no
+  length (its two ends at the same point): for a chord, not even between its notes.
+- **Beamed notes and chords are out of scope.** The beam sets their stems.
+  - A beamed chord (a note of the chord with `<beam>` `begin`, `continue` or `end`) gets no `stem.len`, so it
+    draws as without its `default-y` values, tremolo slashes included.
+  - A beamed single note keeps the `stem.len` upstream reads. Verovio ignores it under a beam, except that a stem
+    with a length skips the tremolo-slash adjustment (`Stem::AdjustSlashes`), as upstream: a beamed single note
+    with a stem length and tremolo slashes is drawn as upstream draws it.
 - The drawn stem starts at the notehead's stem attachment point, not at its centre (0.168 staff spaces from the
   centre in Bravura), so the stroke Verovio draws for a single note is that much shorter than the length; its end
   is where the length puts it.

@@ -9,6 +9,7 @@
 // Modified for Folio, 2026-12: the vgrp key of dir, dynam, hairpin and pedal comes from default-y alone.
 // Modified for Folio, 2026-12: words drawn in both a dynam and a tempo keep their id on one, logged as info.
 // Modified for Folio, 2026-12: a chord's stem length comes from its notes' default-y and its <stem default-y>.
+// Modified for Folio, 2026-12: a beamed chord gets no stem length (the beam sets its stems).
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -5604,10 +5605,13 @@ void MusicXmlInput::SetChordStemLen(Layer *layer, const pugi::xml_node lastNote)
 
     // Every note needs its default-y, measured from the top line of the same staff (a missing <staff> is 1). The stem
     // end comes from the first note, in document order, with a <stem default-y>.
+    // A beamed chord (a note with <beam> begin, continue or end, in a beam or a beamSpan) gets no length: the beam
+    // sets its stems, and a stem with a length would lose the tremolo-slash adjustment (Stem::AdjustSlashes).
     const int staffN = lastNote.child("staff").text().as_int(1);
     float tipY = 0;
     pugi::xml_attribute stemY;
     for (auto iter = notes.rbegin(); iter != notes.rend(); ++iter) {
+        if (iter->select_node("beam[text()='begin' or text()='continue' or text()='end']")) return;
         const pugi::xml_attribute noteY = iter->attribute("default-y");
         if (!noteY || (iter->child("staff").text().as_int(1) != staffN)) return;
         const float y = noteY.as_float();
