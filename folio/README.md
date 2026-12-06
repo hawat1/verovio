@@ -16,9 +16,11 @@ build never compiles C++.
 Verovio is licensed under the GNU Lesser General Public License, version 3 only (LGPL-3.0-only). This branch
 does not change the license. `COPYING` and `COPYING.LESSER` at the repository root are the license texts.
 
-Every file Folio adds lives under `folio/` and starts with a note naming Folio's addition and its date, where
-the file format allows a comment. Every upstream file Folio changes gets a modification note in the file and a
-line in the change log below.
+Every file Folio adds lives under `folio/`. Each starts with a note naming Folio's addition and its date where
+its format allows a comment; `folio/emsdk.version` (one line, read by the build) and
+`folio/npm-package-lock.json` (JSON) cannot hold one and are covered by this paragraph: both were added by
+Folio on 2026-12-05. Every upstream file Folio changes gets a modification note in the file and a line in the
+change log below.
 
 ## Change log
 
@@ -26,18 +28,132 @@ One line per change to upstream files, newest first, with its date.
 
 - (none yet: the source outside `folio/` is identical to upstream `version-6.4.1`)
 
+## Files
+
+| File | Purpose |
+|---|---|
+| `folio/build.sh` | Builds the npm package in Docker. |
+| `folio/emsdk.version` | The Emscripten Docker image, pinned by version tag and digest. |
+| `folio/npm-package-lock.json` | Exact versions of the npm build tools (rollup, TypeScript) for `emscripten/npm`. |
+| `folio/.gitattributes` | Keeps `*.sh` files LF on every checkout. |
+| `folio/.gitignore` | Ignores `folio/dist/`, the build output. |
+
 ## Building
 
-Run `bash folio/build.sh <N>` from the repository root, where `<N>` is the Folio build number. It needs Docker
-and Git only; it runs Verovio's own `emscripten/buildNpmPackage` inside a pinned Emscripten image and writes the
-npm package `folio/dist/verovio-<upstreamVersion>-folio.<N>.tgz`. See "How the build works" below.
+Needs Docker (Linux containers) and Git; nothing else is installed on the host. From the repository root:
+
+```sh
+bash folio/build.sh <N>
+```
+
+`<N>` is the Folio build number. The script writes
+
+- `folio/dist/verovio-<upstreamVersion>-folio.<N>.tgz`, the npm package `verovio` at version
+  `<upstreamVersion>-folio.<N>`, with the same files and `exports` as the upstream npm package, and
+- `folio/dist/verovio-<upstreamVersion>-folio.<N>.build.txt`, a record of the source commit, the Emscripten
+  image, the version the WebAssembly reports, and the tarball's sha512 and npm `integrity` value.
+
+It builds the **committed** source at `HEAD` and refuses to run with uncommitted changes to tracked files, so a
+tarball always names exactly one commit. Commit a change before building it. A full build takes about four
+minutes on a 32-core machine.
+
+### How the build works
+
+1. On the host, the script checks the work tree is clean and reads the image from `folio/emsdk.version`.
+2. It starts the pinned image with `docker run --rm --platform linux/amd64`. The repository's `.git` directory
+   is mounted read-only (with `pwd -W` under Git Bash, so Docker Desktop gets a Windows path) and `folio/dist/`
+   is mounted for the output.
+3. Inside the container it copies `.git` to `/build` and checks out `HEAD` there with `core.autocrlf=false`.
+4. It copies `folio/npm-package-lock.json` to `emscripten/npm/package-lock.json`, sets `SOURCE_DATE_EPOCH` to
+   the commit time, and runs upstream's `emscripten/buildNpmPackage` unchanged.
+5. It checks every expected output exists, that the build log has no failure, and that the WebAssembly loads
+   in Node and reports `<upstreamVersion>-<commit>`.
+6. It sets the package version with `npm pkg set version=<upstreamVersion>-folio.<N>`, runs
+   `npm pack --pack-destination /out`, and prints the image reference and the tarball's sha512.
+
+### Decisions and workarounds
+
+No upstream file is patched for the build. Each workaround lives in `folio/build.sh`:
+
+- **Build from a container-side checkout, not the bind mount.** Git for Windows checks files out with CRLF line
+  endings by default (`core.autocrlf=true`); upstream's `buildNpmPackage` then fails in Linux, and the embedded
+  resources (fonts, CSS) would carry CRLF into the library. Compiling over a Windows bind mount is also several
+  times slower. Checking `HEAD` out inside the container from a copy of `.git` avoids both and keeps the
+  Windows checkout untouched.
+- **Build only committed source.** Follows from the point above, and it means a tarball's version string names
+  the commit that produced it: the WebAssembly reports `6.4.1-<abbreviated commit>`, as upstream's reports
+  `6.4.1-fbe8f46`.
+- **Read the build log.** `emscripten/buildToolkit` exits with 0 even when compiling or linking fails, and each
+  of its three runs overwrites `emscripten/build/verovio.js`, so a failed link would silently package another
+  variant. The script fails on `Failed.` or `make: ***` lines in the log and checks the two modules differ.
+- **Pin the npm build tools.** `emscripten/npm` has no lockfile upstream (it is gitignored), so `npm install`
+  takes whatever rollup and TypeScript are newest. `folio/npm-package-lock.json` was resolved with
+  `npm install --package-lock-only --before=2026-11-03T18:34:16Z`, the time verovio 6.4.1 was published to npm.
+  With it, `dist/verovio.mjs`, `dist/verovio.cjs` and every file under `dist/types/` are byte-identical to the
+  published 6.4.1 package.
+- **`SOURCE_DATE_EPOCH`.** The Humdrum library prints `__DATE__`; clang reads the date from
+  `SOURCE_DATE_EPOCH`, set to the commit time, so rebuilding a commit gives the same bytes.
+- **`--platform linux/amd64`.** The image tag is multi-platform; the build always uses the amd64 toolchain so a
+  rebuild on an ARM machine uses the same compiler binaries (under emulation).
+- **The Humdrum module stays in.** Folio does not use `verovio/wasm-hum`, but upstream's `buildNpmPackage`
+  builds it unconditionally and the package's `exports` name it. Leaving it out would mean patching the upstream
+  script and shipping an `exports` entry that points at nothing, so the package keeps it.
+
+### Choosing the Emscripten image
+
+`folio/emsdk.version` holds `emscripten/emsdk:<version>@sha256:<digest>`; Docker uses the digest, and the tag
+says which release it is. The digest is the multi-platform index digest from Docker Hub.
+
+For 6.4.1 the image is **`emscripten/emsdk:6.0.9`**. How it was chosen, on 2026-12-05:
+
+- Upstream's CI (`.github/workflows/ci_build.yml` at `version-6.4.1`) uses `EM_VERSION: latest`, which names
+  no version. At the tag (2026-11-03) the latest emsdk was 6.0.13. But CI does not publish the npm package:
+  the WebAssembly in `verovio@6.4.1` embeds paths from the maintainer's machine
+  (`/Users/…/projects/verovio_develop/…`, `/Users/…/tools/emsdk/…`), so it was built locally with
+  `buildNpmPackage`.
+- So the version was found by building the modularized module with candidate images and comparing the result
+  with the published `dist/verovio-module.mjs` (the JavaScript glue, and the WebAssembly unpacked from it):
+  - 6.0.13 and 6.0.12: the glue differs (6.0.13 adds a JavaScript compression pass; 6.0.11 changed the
+    stdin and file-system code), and most function bodies differ.
+  - 6.0.10, 6.0.8 and 6.0.7: the glue nearly matches, but the function count or most function bodies differ.
+  - **6.0.9**: the glue is identical apart from five `EM_ASM` addresses, all shifted by the same 80 bytes;
+    the type, import and function sections are identical; 5,088 of 8,441 function bodies are byte-identical,
+    3,351 differ only in data addresses, and the remaining 2 are exactly the two functions that copy the
+    default resource path, whose text depends on where emsdk is installed. Every difference comes from the
+    build machine's file paths.
+- Folio's parity check passes with both 6.0.13 and 6.0.9; 6.0.9 is pinned because it is the toolchain the
+  published package was built with.
+
+The image's amd64 manifest is `sha256:3ba391c5b1554e06f9af0a69652ff20919dff14e771619339dba988bd62574b5`
+(emcc 6.0.9, commit `4e4223852a0835923411059a3929907d7df1232e`; Node 24.19.0, npm 11.17.0). For a new
+upstream release, repeat the comparison: start from the emsdk release that was current when the npm package
+was published and work backwards.
+
+## Checking a build against upstream
+
+Folio's `npm run parity:verovio` loads every MusicXML fixture in Folio's tests, Folio's own MusicXML export
+of its notation fixtures, and generated solo, piano, choir and band scores in both this build and upstream
+`verovio@6.4.1`. Every SVG page and the MIDI must be identical; only the "Engraved by Verovio <version>" line
+may differ. Run it for every build of an unchanged upstream release.
+
+## Releasing
+
+1. Build: `bash folio/build.sh <N>` on a clean, pushed commit.
+2. Tag the commit `folio-<upstreamVersion>.<N>` and push the tag.
+3. `gh release create folio-<upstreamVersion>.<N> folio/dist/verovio-<upstreamVersion>-folio.<N>.tgz
+   --repo hawat1/verovio`, with the `.build.txt` record in the notes.
+4. In Folio, install the release asset URL (`npm install <url>`); `package-lock.json` then holds its
+   `integrity`, so `npm ci` fails loudly if the asset ever changes or disappears.
+
+Builds are never published to the npm registry.
 
 ## Updating to a new upstream release
 
 1. Fetch upstream tags: `git fetch https://github.com/rism-digital/verovio.git 'refs/tags/*:refs/tags/*'`.
 2. Rebase this branch onto the new release tag: `git rebase --onto version-X.Y.Z version-6.4.1 folio`.
    Resolve conflicts in any changed upstream files and keep their modification notes.
-3. Check which Emscripten version the new release was built with (see "Choosing the Emscripten image") and
-   update `folio/emsdk.version` if it changed.
-4. Build with `bash folio/build.sh 1`, run Folio's parity check (`npm run parity:verovio` in Folio) if the
-   release has no Folio changes yet, then tag and release as described in "Releasing".
+3. Choose the Emscripten image for the new release as described above and update `folio/emsdk.version`.
+4. Regenerate `folio/npm-package-lock.json` from the new `emscripten/npm/package.json` with
+   `npm install --package-lock-only --before=<the release's npm publish time>`, run in the pinned image.
+5. Build with `bash folio/build.sh 1`. If the release has no Folio changes yet, run Folio's parity check
+   against it. Then tag and release as above.
