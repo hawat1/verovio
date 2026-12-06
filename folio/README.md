@@ -40,8 +40,10 @@ One line per change to upstream files, newest first, with its date.
   `AlignSystemsFunctor` places a system that has a system distance (`scoreDef@spacing.system` in the system, else
   the score's, unless the `spacingSystem` option is set) so that the bottom line of the previous system's last
   staff and the top line of its first staff are that far apart, or further where content would overlap. Upstream
-  read the score's `scoreDef@spacing.system` as the least room between the systems' content. No change for a score
-  without `spacing.system`. See "MusicXML system and staff distances" below.
+  never read `scoreDef@spacing.system` in the layout (`System::GetMinimumSystemSpacing`, which reads it, has no
+  caller): it spaced systems by the `spacingSystem` option alone. So the fork gives `spacing.system` a meaning; it
+  does not change an existing one. No change for a score without `spacing.system`. See "MusicXML system and staff
+  distances" below.
 - 2026-12-06: `include/vrv/scoredef.h`, `src/scoredef.cpp`, `src/castofffunctor.cpp`: a scoreDef that sets only
   system and staff distances (`ScoreDef::SetsDistancesOnly`) leaves the width the cast-off keeps for the next
   system's header as it was. No change for other scoreDefs.
@@ -405,6 +407,12 @@ staff `n` of the part. The fork's importer (`ReadMusicXmlDefaultsLayout`, `ReadM
   system (`StaffAlignment::GetJustificationFactor`, `JustifyYFunctor::VisitSystem`), so it stays as set; the
   other spaces grow as upstream. Folio does not justify vertically.
 - **Without distances** a score is laid out as upstream: every new path runs only when a distance is set.
+- **Known limit: a hidden top staff.** When `condense` hides a system's top staff (an empty staff in a condensed
+  score), the staff below it becomes the system's first. If that staff has a staff distance from `<defaults>` (its
+  `staffDef@spacing`), the layout takes it as room above the system, as upstream takes a `staffDef@spacing` on a
+  system's first staff, so the system sits lower than the engraver's gap would put it. A system distance for that
+  system (from `<defaults>` or a `<print>`) still places it as set. This is to be fixed in a later build, the next
+  one that changes the vertical layout.
 
 ## Building
 
