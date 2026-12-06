@@ -3,6 +3,7 @@
 // Author:      David Bauer
 // Created:     2023
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: with breaksSmartPb, an encoded pb ends the system and starts a new page in smart mode.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_CASTOFFFUNCTOR_H__
@@ -55,6 +56,7 @@ public:
     FunctorCode VisitMeasure(Measure *measure) override;
     FunctorCode VisitPageElement(PageElement *pageElement) override;
     FunctorCode VisitPageMilestone(PageMilestoneEnd *pageMilestoneEnd) override;
+    FunctorCode VisitPb(Pb *pb) override;
     FunctorCode VisitSb(Sb *sb) override;
     FunctorCode VisitScoreDef(ScoreDef *scoreDef) override;
     FunctorCode VisitSystem(System *system) override;
@@ -88,6 +90,8 @@ private:
     bool m_smart;
     // The leftover system (last system with only one measure)
     System *m_leftoverSystem;
+    // Folio: an encoded pb ends the current system, so the next measure starts a new one (smart mode, breaksSmartPb)
+    bool m_pbBreak;
 };
 
 //----------------------------------------------------------------------------
@@ -123,6 +127,11 @@ public:
     void SetPageHeight(int height) { m_pageHeight = height; }
 
     /*
+     * Folio: start a new page with every system that an encoded pb leads (smart mode with breaksSmartPb)
+     */
+    void SetBreakAtPb(bool breakAtPb) { m_breakAtPb = breakAtPb; }
+
+    /*
      * Functor interface
      */
     ///@{
@@ -140,6 +149,11 @@ private:
      * Returns the available height for system drawing on the current page
      */
     int GetAvailableDrawingHeight() const;
+
+    /*
+     * Folio: whether an encoded pb comes before the first measure of the system
+     */
+    bool IsLedByPb(const System *system) const;
 
 public:
     //
@@ -162,6 +176,8 @@ private:
     System *m_leftoverSystem;
     // The pending elements (Mdiv, ScoreOrPart) to be placed at the beginning of a page
     ArrayOfObjects m_pendingPageElements;
+    // Folio: start a new page with every system that an encoded pb leads (smart mode, breaksSmartPb)
+    bool m_breakAtPb;
 };
 
 //----------------------------------------------------------------------------

@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2005
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: CastOffDocBase tells CastOffPagesFunctor to break pages at pbs (smart, breaksSmartPb).
 /////////////////////////////////////////////////////////////////////////////
 
 #include "doc.h"
@@ -1139,6 +1140,8 @@ void Doc::CastOffDocBase(bool useSb, bool usePb, bool smart)
     CastOffPagesFunctor castOffPages(castOffSinglePage, this, castOffFirstPage);
     castOffPages.SetPageHeight(m_drawingPageContentHeight);
     castOffPages.SetLeftoverSystem(leftoverSystem);
+    // Folio: with breaksSmartPb, smart breaks start a new page at every encoded pb
+    castOffPages.SetBreakAtPb(smart && m_options->m_breaksSmartPb.GetValue());
 
     pages->AddChild(castOffFirstPage);
     castOffSinglePage->Process(castOffPages);

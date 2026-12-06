@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2015
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: option breaksSmartPb.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "options.h"
@@ -1005,6 +1006,12 @@ Options::Options()
         "In smart breaks mode, the portion of system width usage at which an encoded sb will be used");
     m_breaksSmartSb.Init(0.66, 0.0, 1.0);
     this->Register(&m_breaksSmartSb, "breaksSmartSb", &m_general);
+
+    // Folio
+    m_breaksSmartPb.SetInfo("Smart breaks pb usage",
+        "In smart breaks mode, end the system and start a new page at every encoded pb (Folio)");
+    m_breaksSmartPb.Init(false);
+    this->Register(&m_breaksSmartPb, "breaksSmartPb", &m_general);
 
     m_condense.SetInfo("Condense", "Control condensed score layout");
     m_condense.Init(CONDENSE_auto, &Option::s_condense);

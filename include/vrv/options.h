@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2005
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: option breaksSmartPb.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_OPTIONS_H__
@@ -638,6 +639,7 @@ public:
     OptionBool m_adjustPageWidth;
     OptionIntMap m_breaks;
     OptionDbl m_breaksSmartSb;
+    OptionBool m_breaksSmartPb;
     OptionIntMap m_condense;
     OptionBool m_condenseFirstPage;
     OptionBool m_condenseNotLastSystem;

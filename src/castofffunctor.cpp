@@ -3,6 +3,7 @@
 // Author:      David Bauer
 // Created:     2023
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: with breaksSmartPb, an encoded pb ends the system and starts a new page in smart mode.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "castofffunctor.h"
@@ -58,6 +59,7 @@ CastOffSystemsFunctor::CastOffSystemsFunctor(Page *page, Doc *doc, bool smart) :
     m_systemWidth = 0;
     m_currentScoreDefWidth = 0;
     m_smart = smart;
+    m_pbBreak = false;
 }
 
 FunctorCode CastOffSystemsFunctor::VisitEditorialElement(EditorialElement *editorialElement)
@@ -103,9 +105,19 @@ FunctorCode CastOffSystemsFunctor::VisitMeasure(Measure *measure)
     Object *nextMeasure = m_contentSystem->GetNext(measure, MEASURE);
     const bool isLeftoverMeasure = ((NULL == nextMeasure) && m_doc->GetOptions()->m_breaksNoWidow.GetValue()
         && (m_doc->GetOptions()->m_breaks.GetValue() != BREAKS_encoded));
+    // Folio: an encoded pb before this measure ended the system (see VisitPb)
+    const bool pbBreak = m_pbBreak;
+    m_pbBreak = false;
     if (m_currentSystem->GetChildCount() > 0) {
+        // Folio: start the new system with this measure, whatever its width or overflow. It is never a leftover
+        // system, which CastOffPagesFunctor could move back to the previous page.
+        if (pbBreak) {
+            m_currentSystem = new System();
+            m_page->AddChild(m_currentSystem);
+            m_shift = drawingXRel;
+        }
         // We have overflowing content (dir, dynam, tempo) larger than 5 units, keep it as pending
-        if (overflow > (m_doc->GetDrawingUnit(100) * 5)) {
+        else if (overflow > (m_doc->GetDrawingUnit(100) * 5)) {
             measure = dynamic_cast<Measure *>(m_contentSystem->Relinquish(measure->GetIdx()));
             assert(measure);
             // move as pending since we want it not to be broken with the next measure
@@ -165,8 +177,50 @@ FunctorCode CastOffSystemsFunctor::VisitPageMilestone(PageMilestoneEnd *pageMile
     return FUNCTOR_SIBLINGS;
 }
 
+FunctorCode CastOffSystemsFunctor::VisitPb(Pb *pb)
+{
+    // Folio: in smart mode with breaksSmartPb, an encoded page break ends the current system, and CastOffPagesFunctor
+    // starts a new page with the system it leads. Otherwise it is kept like any other system element, as upstream.
+    if (!m_smart || !m_doc->GetOptions()->m_breaksSmartPb.GetValue()) return this->VisitSystemElement(pb);
+
+    // Measures kept pending for their overflowing content are placed with the measure that follows them. The page
+    // break comes first, so place them now, on this system if the last of them fits, as VisitMeasure does.
+    Measure *firstPendingMeasure = NULL;
+    Measure *lastPendingMeasure = NULL;
+    for (Object *pendingElement : m_pendingElements) {
+        if (!pendingElement->Is(MEASURE)) continue;
+        lastPendingMeasure = vrv_cast<Measure *>(pendingElement);
+        if (!firstPendingMeasure) firstPendingMeasure = lastPendingMeasure;
+    }
+    if (lastPendingMeasure) {
+        const int width = lastPendingMeasure->HasCachedHorizontalLayout() ? lastPendingMeasure->GetCachedWidth()
+                                                                         : lastPendingMeasure->GetWidth();
+        if (lastPendingMeasure->GetDrawingXRel() + width + m_currentScoreDefWidth - m_shift > m_systemWidth) {
+            m_currentSystem = new System();
+            m_page->AddChild(m_currentSystem);
+            m_shift = firstPendingMeasure->GetCachedXRel();
+        }
+        for (Object *pendingElement : m_pendingElements) {
+            m_currentSystem->AddChild(pendingElement);
+        }
+        m_pendingElements.clear();
+    }
+
+    // The next measure starts a new system, unless this one has no measure yet (a page break at the start). The pb
+    // waits, with what follows it, to lead that system.
+    if (m_currentSystem->GetChildCount(MEASURE) > 0) m_pbBreak = true;
+    pb = vrv_cast<Pb *>(m_contentSystem->Relinquish(pb->GetIdx()));
+    assert(pb);
+    m_pendingElements.push_back(pb);
+
+    return FUNCTOR_SIBLINGS;
+}
+
 FunctorCode CastOffSystemsFunctor::VisitSb(Sb *sb)
 {
+    // Folio: after a pb that ends the system (breaksSmartPb), the sb waits with it to lead the next system
+    if (m_pbBreak) return this->VisitSystemElement(sb);
+
     if (m_smart) {
         // Get the last measure of the currentSystem
         Measure *measure = dynamic_cast<Measure *>(m_currentSystem->GetChild(m_currentSystem->GetChildCount() - 1));
@@ -218,6 +272,7 @@ FunctorCode CastOffSystemsFunctor::VisitSystem(System *system)
 
     m_shift = -system->GetDrawingLabelsWidth();
     m_currentScoreDefWidth = m_page->m_drawingScoreDef.GetDrawingWidth() + system->GetDrawingAbbrLabelsWidth();
+    m_pbBreak = false;
 
     return FUNCTOR_CONTINUE;
 }
@@ -286,6 +341,7 @@ CastOffPagesFunctor::CastOffPagesFunctor(Page *contentPage, Doc *doc, Page *curr
     m_pgHead2Height = 0;
     m_pgFoot2Height = 0;
     m_leftoverSystem = NULL;
+    m_breakAtPb = false;
 }
 
 FunctorCode CastOffPagesFunctor::VisitPageEnd(Page *page)
@@ -349,14 +405,16 @@ FunctorCode CastOffPagesFunctor::VisitSystem(System *system)
 
     const int systemMaxPerPage = m_doc->GetOptions()->m_systemMaxPerPage.GetValue();
     const int systemChildCount = m_currentPage->GetChildCount(SYSTEM);
-    if ((systemMaxPerPage && (systemMaxPerPage == systemChildCount))
+    // Folio: a system led by an encoded pb starts a new page, unless it is the first on the page
+    const bool pbBreak = m_breakAtPb && (systemChildCount > 0) && this->IsLedByPb(system);
+    if (pbBreak || (systemMaxPerPage && (systemMaxPerPage == systemChildCount))
         || ((systemChildCount > 0)
             && (m_shift - system->GetDrawingYRel() + system->GetHeight() > this->GetAvailableDrawingHeight()))) {
         // If this is the last system in the list, it doesn't fit the page and it's a leftover system (has just one
         // measure) => add the system content to the previous system
         Object *nextSystem = m_contentPage->GetNext(system, SYSTEM);
         Object *lastSystem = m_currentPage->GetLast(SYSTEM);
-        if (!nextSystem && lastSystem && (system == m_leftoverSystem)) {
+        if (!pbBreak && !nextSystem && lastSystem && (system == m_leftoverSystem)) {
             ArrayOfObjects &children = system->GetChildrenForModification();
             for (Object *child : children) {
                 child->MoveItselfTo(lastSystem);
@@ -393,6 +451,16 @@ int CastOffPagesFunctor::GetAvailableDrawingHeight() const
     const int pageHeadAndFootHeight
         = m_firstCastOffPage ? (m_pgHeadHeight + m_pgFootHeight) : (m_pgHead2Height + m_pgFoot2Height);
     return m_pageHeight - pageHeadAndFootHeight;
+}
+
+bool CastOffPagesFunctor::IsLedByPb(const System *system) const
+{
+    for (const Object *child : system->GetChildren()) {
+        if (child->Is(PB)) return true;
+        // An ending or an editorial element can hold measures
+        if (child->Is(MEASURE) || child->FindDescendantByType(MEASURE)) return false;
+    }
+    return false;
 }
 
 //----------------------------------------------------------------------------
