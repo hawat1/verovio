@@ -57,6 +57,10 @@ It builds the **committed** source at `HEAD` and refuses to run with uncommitted
 tarball always names exactly one commit. Commit a change before building it. A full build takes about four
 minutes on a 32-core machine.
 
+Run it from a normal clone, not from a linked worktree (`git worktree add`). The script mounts the repository's
+git directory into the container and checks the commit out from a copy of it; a linked worktree's git directory
+holds only that worktree's `HEAD` and index, not the objects, so the checkout inside the container fails.
+
 ### How the build works
 
 1. On the host, the script checks the work tree is clean and reads the image from `folio/emsdk.version`.
@@ -147,11 +151,18 @@ may differ. Run it for every build of an unchanged upstream release.
 
 Builds are never published to the npm registry.
 
+**Every `folio-*` tag and release is kept forever.** Each Folio release ships a notice
+(`public/vendor/verovio/NOTICE.txt`) that points at one release here, its tarball and its source commit: that is
+how Folio meets the LGPL's requirement to make the corresponding source available. Never delete or move a
+`folio-*` tag, its GitHub release or the release's asset, even when a later build replaces it.
+
 ## Updating to a new upstream release
 
 1. Fetch upstream tags: `git fetch https://github.com/rism-digital/verovio.git 'refs/tags/*:refs/tags/*'`.
 2. Rebase this branch onto the new release tag: `git rebase --onto version-X.Y.Z version-6.4.1 folio`.
-   Resolve conflicts in any changed upstream files and keep their modification notes.
+   Resolve conflicts in any changed upstream files and keep their modification notes. Rebasing rewrites the
+   branch but never deletes the existing `folio-*` tags and releases: the tags keep the commits that shipped
+   reachable, and they stay published (see "Releasing").
 3. Choose the Emscripten image for the new release as described above and update `folio/emsdk.version`.
 4. Regenerate `folio/npm-package-lock.json` from the new `emscripten/npm/package.json` with
    `npm install --package-lock-only --before=<the release's npm publish time>`, run in the pinned image.
