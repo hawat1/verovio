@@ -4,6 +4,7 @@
 // Created:     2015
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: DrawTextEnclosure moves an enclosure with its element's ho/vo offset.
+// Modified for Folio, 2026-12: DrawHairpin moves an end placed at a linked dynamic or hairpin by startho/endho.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "view.h"
@@ -692,6 +693,10 @@ void View::DrawHairpin(
     if ((adjustedX2 - adjustedX1) >= unit * 2) {
         x1 = adjustedX1;
         x2 = adjustedX2;
+        // Folio: an end placed at a linked element's edge replaced the x that @startho or @endho had moved, so move it
+        // again (only drawn, as every offset: the bounding box device context applies none)
+        if (leftLink && hairpin->HasStartho()) this->CalcOffsetSpanningStartX(dc, x1, spanningType);
+        if (rightLink && hairpin->HasEndho()) this->CalcOffsetSpanningEndX(dc, x2, spanningType);
     }
 
     // Store the full drawing length
