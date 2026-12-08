@@ -557,7 +557,7 @@ FunctorCode AlignMeasuresFunctor::VisitMeasure(Measure *measure)
     // cached redoLayout it aligns measures that the previous layout already justified.
     const bool recordWidths = !m_storeCastOffSystemWidths;
     if (recordWidths) {
-        measure->SetNaturalJustifiableWidth(measure->GetRightBarLineXRel() - measure->GetLeftBarLineXRel());
+        measure->SetSpacedJustifiableWidth(measure->GetRightBarLineXRel() - measure->GetLeftBarLineXRel());
     }
     const int encodedWidth = measure->GetEncodedJustifiableWidth(m_doc);
     if (encodedWidth != VRV_UNSET) measure->m_measureAligner.SetJustifiableWidth(encodedWidth);

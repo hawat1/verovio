@@ -5,7 +5,7 @@
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: @width (AttWidth) is the measure's justifiable width (GetEncodedJustifiableWidth).
 // Modified for Folio, 2026-12: a measure can be kept on the same system as the one before it (IsKeptWithPrevious).
-// Modified for Folio, 2026-12: the widths the horizontal layout gave the measure (GetNaturalJustifiableWidth etc.).
+// Modified for Folio, 2026-12: the widths the horizontal layout gave the measure (GetSpacedJustifiableWidth etc.).
 // Modified for Folio, 2026-12: ResetCachedWidth also resets the cached natural width (svgLayoutData).
 /////////////////////////////////////////////////////////////////////////////
 
@@ -321,17 +321,17 @@ public:
     /**
      * @name Setters and getters of the widths the horizontal layout gave the measure, before justification
      * Folio: in drawing units, recorded by AlignMeasuresFunctor on every pass that lays the alignments out afresh
-     * and written to the SVG with the svgLayoutData option. The natural justifiable width is the distance from the
+     * and written to the SVG with the svgLayoutData option. The spaced justifiable width is the distance from the
      * left to the right barline alignment before an encoded @width replaced it, with the duration spaces scaled by
      * the system's estimated justification ratio (CalcAlignmentXPosFunctor); the non-justifiable width is the rest of
      * the measure's width, once the encoded @width is applied (the scoreDef elements in front of the left barline,
-     * and the right barline and what follows it). The cached natural justifiable width is the natural justifiable
-     * width of the layout CacheXRel stores, the one the cast-off fills systems from (estimated ratio 1); it is kept
-     * and reset with the cached width.
+     * and the right barline and what follows it). The cached natural justifiable width is the spaced justifiable
+     * width of the layout CacheXRel stores, the one the cast-off fills systems from: its estimated ratio is 1, so
+     * there the spaced width is the natural one. It is kept and reset with the cached width.
      */
     ///@{
-    void SetNaturalJustifiableWidth(int width) { m_naturalJustifiableWidth = width; }
-    int GetNaturalJustifiableWidth() const { return m_naturalJustifiableWidth; }
+    void SetSpacedJustifiableWidth(int width) { m_spacedJustifiableWidth = width; }
+    int GetSpacedJustifiableWidth() const { return m_spacedJustifiableWidth; }
     int GetCachedNaturalJustifiableWidth() const { return m_cachedNaturalJustifiableWidth; }
     void SetNonJustifiableWidth(int width) { m_nonJustifiableWidth = width; }
     int GetNonJustifiableWidth() const { return m_nonJustifiableWidth; }
@@ -512,7 +512,7 @@ private:
      * @name Folio: the widths the horizontal layout gave the measure, before justification (drawing units)
      */
     ///@{
-    int m_naturalJustifiableWidth;
+    int m_spacedJustifiableWidth;
     int m_nonJustifiableWidth;
     ///@}
 

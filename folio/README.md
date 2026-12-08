@@ -513,8 +513,8 @@ these attributes. The option changes no layout.
   - A measure is drawn (its staff lines, from its `x` to `x + width`) `drawn = header + r · spaced + fixed` wide.
     Justification scales what lies between the barlines from the left barline and moves the right barline and what
     follows it by one amount, so `header` and `fixed` stay as laid out. Justification rounds positions up to whole
-    drawing units and the values are rounded to three decimals, so the relation holds to within a hundredth of a
-    staff space.
+    drawing units and the values are rounded to three decimals, so the relation holds to within a few hundredths of
+    a staff space (the ratio's three decimals scale with the measure's width).
   - On a new load, `estimate = min(limit, max(0.8, 0.95 · estimate-room / Σ layout))`, the sum over the system's
     measures (no `min` without a limit; `1` without a room). After a cached `redoLayout` (`resetCache: false`)
     upstream computes the estimate from cast-off widths that were already justified, so this relation is stated for
@@ -523,7 +523,7 @@ these attributes. The option changes no layout.
     without `resetCache`.
 - **When the widths are recorded.** `AlignMeasuresFunctor::VisitMeasure` (`src/alignfunctor.cpp`) records the
   justifiable width just before it gives the measure its stored width, and the non-justifiable width just after
-  (`Measure::GetNaturalJustifiableWidth`, `Measure::GetNonJustifiableWidth`), on every horizontal layout
+  (`Measure::GetSpacedJustifiableWidth`, `Measure::GetNonJustifiableWidth`), on every horizontal layout
   (`Page::LayOutHorizontally`), which lays the alignments out afresh. The cast-off's own pass
   (`StoreCastOffSystemWidths`) records nothing: in a cached `redoLayout` it sees alignments that a previous layout
   already justified. On the page, that recorded width is the spaced width. `Measure::CacheXRel`, when it stores the

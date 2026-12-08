@@ -163,7 +163,7 @@ void Measure::Reset()
     m_drawingEnding = NULL;
     m_hasAlignmentRefWithMultipleLayers = false;
     m_keptWithPrevious = false;
-    m_naturalJustifiableWidth = 0;
+    m_spacedJustifiableWidth = 0;
     m_nonJustifiableWidth = 0;
 
     m_scoreTimeOnset.clear();
@@ -266,8 +266,9 @@ void Measure::CacheXRel(bool restore)
         m_cachedWidth = this->GetWidth();
         m_cachedOverflow = this->GetDrawingOverflow();
         m_cachedXRel = m_drawingXRel;
-        // Folio: the natural justifiable width of the layout the cast-off fills systems from (svgLayoutData)
-        m_cachedNaturalJustifiableWidth = m_naturalJustifiableWidth;
+        // Folio: the natural justifiable width of the layout the cast-off fills systems from, whose estimated ratio
+        // is 1, so its spaced width is the natural one (svgLayoutData)
+        m_cachedNaturalJustifiableWidth = m_spacedJustifiableWidth;
     }
 }
 

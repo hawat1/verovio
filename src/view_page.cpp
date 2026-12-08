@@ -1033,7 +1033,7 @@ void View::DrawMeasure(DeviceContext *dc, Measure *measure, System *system)
             const auto staffSpaces = [staffSpace](int width) { return StringFormat("%.3f", width / staffSpace); };
             // The natural width is that of the layout the cast-off fills systems from (estimated ratio 1), when
             // there is one; the spaced width that of the page layout, after the system's estimated ratio
-            const int spacedWidth = measure->GetNaturalJustifiableWidth();
+            const int spacedWidth = measure->GetSpacedJustifiableWidth();
             const int naturalWidth
                 = measure->HasCachedHorizontalLayout() ? measure->GetCachedNaturalJustifiableWidth() : spacedWidth;
             const int encodedWidth = measure->GetEncodedJustifiableWidth(m_doc);
