@@ -24,8 +24,11 @@ change log below.
 
 ## Change log
 
-One line per change to upstream files, newest first, with its date.
+One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
+each release, above the changes new in it.
 
+- 2026-12-08: release `folio-6.4.1.8`, built with `bash folio/build.sh 8` from the commit that adds this line. New
+  in it: the changes dated 2026-12-08 below; those dated 2026-12-06 shipped in `folio-6.4.1.7` and earlier releases.
 - 2026-12-08: `include/vrv/options.h`, `src/options.cpp`, `include/vrv/measure.h`, `src/measure.cpp`,
   `include/vrv/system.h`, `src/system.cpp`, `src/alignfunctor.cpp`, `src/calcalignmentxposfunctor.cpp`,
   `src/justifyfunctor.cpp`, `src/view_page.cpp`: new option `svgLayoutData` (default false). With it on, the SVG
@@ -652,7 +655,8 @@ a score that uses none of the fork's changes must engrave as upstream does.
 
 ## Releasing
 
-1. Build: `bash folio/build.sh <N>` on a clean, pushed commit.
+1. Add the release line at the top of the change log and commit it. Build: `bash folio/build.sh <N>` on that clean,
+   pushed commit.
 2. Tag the commit `folio-<upstreamVersion>.<N>` and push the tag.
 3. `gh release create folio-<upstreamVersion>.<N> folio/dist/verovio-<upstreamVersion>-folio.<N>.tgz
    --repo hawat1/verovio`, with the `.build.txt` record in the notes.
