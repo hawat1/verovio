@@ -5,6 +5,7 @@
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: @width (AttWidth) is the measure's justifiable width (GetEncodedJustifiableWidth).
 // Modified for Folio, 2026-12: a measure can be kept on the same system as the one before it (IsKeptWithPrevious).
+// Modified for Folio, 2026-12: the widths the horizontal layout gave the measure (GetNaturalJustifiableWidth etc.).
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_MEASURE_H__
@@ -311,6 +312,21 @@ public:
     bool IsKeptWithPrevious() const { return m_keptWithPrevious; }
     ///@}
 
+    /**
+     * @name Setters and getters of the widths the horizontal layout gave the measure, before justification
+     * Folio: in drawing units, recorded by AlignMeasuresFunctor on every pass that lays the alignments out afresh
+     * and written to the SVG with the svgLayoutData option. The natural justifiable width is the distance from the
+     * left to the right barline alignment before an encoded @width replaced it; the non-justifiable width is the
+     * rest of the measure's width, once the encoded @width is applied (the scoreDef elements in front of the left
+     * barline, and the right barline and what follows it).
+     */
+    ///@{
+    void SetNaturalJustifiableWidth(int width) { m_naturalJustifiableWidth = width; }
+    int GetNaturalJustifiableWidth() const { return m_naturalJustifiableWidth; }
+    void SetNonJustifiableWidth(int width) { m_nonJustifiableWidth = width; }
+    int GetNonJustifiableWidth() const { return m_nonJustifiableWidth; }
+    ///@}
+
     /*
      * Return the first staff of each staffGrp according to the scoreDef
      */
@@ -479,6 +495,14 @@ private:
      * Folio: kept on the same system as the measure before it (MusicXML <print new-system="no">)
      */
     bool m_keptWithPrevious;
+
+    /**
+     * @name Folio: the widths the horizontal layout gave the measure, before justification (drawing units)
+     */
+    ///@{
+    int m_naturalJustifiableWidth;
+    int m_nonJustifiableWidth;
+    ///@}
 
     /**
      * Start and end time state variables.

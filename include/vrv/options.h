@@ -4,6 +4,7 @@
 // Created:     2005
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: option breaksSmartPb.
+// Modified for Folio, 2026-12: option svgLayoutData.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_OPTIONS_H__
@@ -679,6 +680,7 @@ public:
     OptionIntMap m_smuflTextFont;
     OptionBool m_staccatoCenter;
     OptionBool m_svgBoundingBoxes;
+    OptionBool m_svgLayoutData;
     OptionBool m_svgContentBoundingBoxes;
     OptionString m_svgCss;
     OptionBool m_svgViewBox;

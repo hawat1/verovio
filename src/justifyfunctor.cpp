@@ -4,6 +4,7 @@
 // Created:     2023
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: vertical justification leaves a distance set for one system as set.
+// Modified for Folio, 2026-12: horizontal justification records the ratio it applies to a system (svgLayoutData).
 /////////////////////////////////////////////////////////////////////////////
 
 #include "justifyfunctor.h"
@@ -131,6 +132,9 @@ FunctorCode JustifyXFunctor::VisitSystem(System *system)
             return FUNCTOR_SIBLINGS;
         }
     }
+
+    // Folio: the ratio this system is justified by (svgLayoutData)
+    system->SetDrawingJustification(m_justifiableRatio, true);
 
     return FUNCTOR_CONTINUE;
 }

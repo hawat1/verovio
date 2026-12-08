@@ -26,6 +26,13 @@ change log below.
 
 One line per change to upstream files, newest first, with its date.
 
+- 2026-12-08: `include/vrv/options.h`, `src/options.cpp`, `include/vrv/measure.h`, `src/measure.cpp`,
+  `include/vrv/system.h`, `src/system.cpp`, `src/alignfunctor.cpp`, `src/justifyfunctor.cpp`, `src/view_page.cpp`:
+  new option `svgLayoutData` (default false). With it on, the SVG gives each measure its natural, layout, fixed and
+  header widths and each system its justification ratio and whether it was justified, as `data-*` attributes:
+  `AlignMeasuresFunctor` records the measure's widths before justification, `JustifyXFunctor` the ratio it applies,
+  and `DrawMeasure` and `DrawSystem` write them; upstream wrote none of these. With the option off, the SVG is as
+  upstream. See "SVG layout data (`svgLayoutData`)" below.
 - 2026-12-08: `include/vrv/castofffunctor.h`, `src/castofffunctor.cpp`: with `breaks` `smart`,
   `CastOffSystemsFunctor` starts no system inside a run of kept measures: a run that would overflow its system moves,
   whole, to a new system, and a run that already starts a system stays on it and is compressed; upstream had no
@@ -463,6 +470,46 @@ staff `n` of the part. The fork's importer (`ReadMusicXmlDefaultsLayout`, `ReadM
   system's first staff, so the system sits lower than the engraver's gap would put it. A system distance for that
   system (from `<defaults>` or a `<print>`) still places it as set. This is to be fixed in a later build, the next
   one that changes the vertical layout.
+
+## SVG layout data (`svgLayoutData`)
+
+Folio's Composer reads the widths the layout gave each measure, and the ratio it justified each system by, from the
+drawn SVG rather than computing them. With the fork's option `svgLayoutData` (a bool, default false) on, the SVG
+carries them as `data-*` attributes: four on each `g.measure` of measured music and two on each `g.system`. With
+the option off, nothing is written and the SVG is as upstream; with it on, the SVG differs only by these
+attributes.
+
+| Attribute | On | Value |
+|---|---|---|
+| `data-natural-width` | `g.measure` | the justifiable width (left to right barline) the horizontal layout gave the measure before a stored width (`measure@width`) replaced it |
+| `data-layout-width` | `g.measure` | the justifiable width the cast-off and the layout used: the stored width (`Measure::GetEncodedJustifiableWidth`) when set, else the natural width |
+| `data-fixed-width` | `g.measure` | the measure's laid-out width less its justifiable width less its header width: a key, meter or clef change in front of its left barline, courtesy signatures after its right barline |
+| `data-header-width` | `g.measure` | the width in front of the left barline of a system's first measure (the system header); `0` for every other measure |
+| `data-justification` | `g.system` | the ratio `JustifyXFunctor` applied to the system's justifiable widths; `1` when it applied none |
+| `data-justified` | `g.system` | `true` when it applied one, else `false` |
+
+- **Units.** Widths are in staff spaces at staff size 100 (drawing units / `2 · GetDrawingUnit(100)`), with three
+  decimals: at the default `unit` (9) a staff space is 180 drawing units, 18 px at scale 100. The ratio has three
+  decimals too.
+- **Drawn width.** A measure is drawn (its staff lines, from its `x` to `x + width`)
+  `drawn = header + r · layout + fixed` wide, where `r` is its system's `data-justification`. Justification
+  scales what lies between the barlines from the left barline and moves the right barline and what follows it by
+  one amount, so `header` and `fixed` stay as laid out. Justification rounds positions up to whole drawing units
+  and the values are rounded to three decimals, so the relation holds to within a hundredth of a staff space.
+- **When the widths are recorded.** `AlignMeasuresFunctor::VisitMeasure` (`src/alignfunctor.cpp`) records them
+  (`Measure::GetNaturalJustifiableWidth`, `Measure::GetNonJustifiableWidth`) on each horizontal layout of a page
+  (`Page::LayOutHorizontally`), which lays the alignments out afresh: the natural width before it gives the measure
+  its stored width, the non-justifiable width after. The cast-off's own pass (`StoreCastOffSystemWidths`) records
+  nothing, since in a cached `redoLayout` (`resetCache: false`) it sees alignments that a previous layout already
+  justified. So the natural width is the same after a new load and after `redoLayout`, with or without
+  `resetCache`. `Measure::Reset` clears both. The header width is the measure's left barline position in its
+  system; the fixed width is the non-justifiable width less the header width.
+- **When the ratio is recorded.** `AlignMeasuresFunctor::VisitSystem` sets every system to ratio 1, not justified,
+  on each horizontal layout; `JustifyXFunctor::VisitSystem` (`src/justifyfunctor.cpp`) then records the ratio it
+  applies (`System::GetDrawingJustificationRatio`, `System::IsDrawingJustified`). A system it leaves alone keeps 1
+  and false: with `noJustification` or `adjustPageWidth`, with `breaks` `none`, and a last system that
+  `minLastJustification` leaves unjustified. A system compressed below a ratio of 1 is justified, with its ratio.
+- **Not written** for unmeasured music, whose measures are drawn without a `g.measure`.
 
 ## Building
 

@@ -4,6 +4,7 @@
 // Created:     2011
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: the system and staff distances set for one system (GetEncodedSystemDistance etc.).
+// Modified for Folio, 2026-12: the horizontal justification applied to the system (GetDrawingJustificationRatio).
 /////////////////////////////////////////////////////////////////////////////
 
 #include "system.h"
@@ -87,6 +88,7 @@ void System::Reset()
     m_castOffJustifiableWidth = 0;
     m_drawingAbbrLabelsWidth = 0;
     m_drawingIsOptimized = false;
+    this->ResetDrawingJustification();
 }
 
 bool System::IsSupportedChild(ClassId classId)
@@ -230,6 +232,12 @@ int System::GetEncodedStaffDistance(const Doc *doc, int staffN) const
         if (staffDef && staffDef->HasSpacing()) return DistanceInDrawingUnits(doc, staffDef->GetSpacing());
     }
     return VRV_UNSET;
+}
+
+void System::SetDrawingJustification(double ratio, bool justified)
+{
+    m_drawingJustificationRatio = ratio;
+    m_drawingJustified = justified;
 }
 
 int System::GetDrawingLabelsWidth() const

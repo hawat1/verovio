@@ -4,6 +4,7 @@
 // Created:     2015
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: option breaksSmartPb.
+// Modified for Folio, 2026-12: option svgLayoutData.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "options.h"
@@ -1176,6 +1177,12 @@ Options::Options()
     m_svgBoundingBoxes.SetInfo("Svg bounding boxes viewbox on svg root", "Include bounding boxes in SVG output");
     m_svgBoundingBoxes.Init(false);
     this->Register(&m_svgBoundingBoxes, "svgBoundingBoxes", &m_general);
+
+    // Folio
+    m_svgLayoutData.SetInfo("Svg layout data",
+        "Write each measure's widths and each system's justification ratio as data-* attributes in SVG (Folio)");
+    m_svgLayoutData.Init(false);
+    this->Register(&m_svgLayoutData, "svgLayoutData", &m_general);
 
     m_svgContentBoundingBoxes.SetInfo("Svg content bounding boxes", "Include content bounding boxes in SVG output");
     m_svgContentBoundingBoxes.Init(false);

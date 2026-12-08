@@ -5,6 +5,7 @@
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: AlignMeasuresFunctor gives a measure its encoded @width as its justifiable width.
 // Modified for Folio, 2026-12: AlignSystemsFunctor places a system at its system distance (scoreDef@spacing.system).
+// Modified for Folio, 2026-12: AlignMeasuresFunctor records the widths before justification (svgLayoutData).
 /////////////////////////////////////////////////////////////////////////////
 
 #include "alignfunctor.h"
@@ -551,8 +552,19 @@ FunctorCode AlignMeasuresFunctor::VisitMeasure(Measure *measure)
     // cautionary signatures), so a width means the same in every system. It runs on every alignment pass: alignments
     // laid out afresh are scaled to the width, and alignments it already scaled (whose justifiable width already
     // equals it) are left as they are.
+    // Folio: the widths before justification, for svgLayoutData, are recorded on the passes that lay the alignments
+    // out afresh (Page::LayOutHorizontally). The cast-off's pass (m_storeCastOffSystemWidths) records nothing: in a
+    // cached redoLayout it aligns measures that the previous layout already justified.
+    const bool recordWidths = !m_storeCastOffSystemWidths;
+    if (recordWidths) {
+        measure->SetNaturalJustifiableWidth(measure->GetRightBarLineXRel() - measure->GetLeftBarLineXRel());
+    }
     const int encodedWidth = measure->GetEncodedJustifiableWidth(m_doc);
     if (encodedWidth != VRV_UNSET) measure->m_measureAligner.SetJustifiableWidth(encodedWidth);
+    if (recordWidths) {
+        measure->SetNonJustifiableWidth(
+            measure->GetWidth() - (measure->GetRightBarLineXRel() - measure->GetLeftBarLineXRel()));
+    }
 
     measure->SetDrawingXRel(m_shift);
 
@@ -590,6 +602,8 @@ FunctorCode AlignMeasuresFunctor::VisitSystem(System *system)
     system->SetDrawingXRel(system->m_systemLeftMar + system->GetDrawingLabelsWidth());
     m_shift = 0;
     m_justifiableWidth = 0;
+    // Folio: not justified until JustifyXFunctor justifies it
+    system->ResetDrawingJustification();
 
     return FUNCTOR_CONTINUE;
 }

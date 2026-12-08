@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin and Chris Niven
 // Created:     2011
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: with svgLayoutData, measures and systems carry their widths and justification.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "view.h"
@@ -200,6 +201,12 @@ void View::DrawSystem(DeviceContext *dc, System *system)
     assert(system);
 
     dc->StartGraphic(system, "", system->GetID());
+
+    // Folio: the horizontal justification applied to the system (svgLayoutData)
+    if (m_options->m_svgLayoutData.GetValue()) {
+        dc->SetCustomGraphicAttributes("justification", StringFormat("%.3f", system->GetDrawingJustificationRatio()));
+        dc->SetCustomGraphicAttributes("justified", system->IsDrawingJustified() ? "true" : "false");
+    }
 
     Measure *firstMeasure = vrv_cast<Measure *>(system->FindDescendantByType(MEASURE, 1));
 
@@ -1009,6 +1016,21 @@ void View::DrawMeasure(DeviceContext *dc, Measure *measure, System *system)
     // This is a special case where we do not draw (SVG, Bounding boxes, etc.) the measure for unmeasured music
     if (measure->IsMeasuredMusic()) {
         dc->StartGraphic(measure, "", measure->GetID());
+        // Folio: the widths the horizontal layout gave the measure, before justification (svgLayoutData)
+        if (m_options->m_svgLayoutData.GetValue()) {
+            // In staff spaces at staff size 100, with three decimals
+            const double staffSpace = 2.0 * m_doc->GetDrawingUnit(100);
+            const auto staffSpaces = [staffSpace](int width) { return StringFormat("%.3f", width / staffSpace); };
+            const int naturalWidth = measure->GetNaturalJustifiableWidth();
+            const int encodedWidth = measure->GetEncodedJustifiableWidth(m_doc);
+            // The system header is in front of the left barline of the system's first measure
+            const int headerWidth = measure->IsFirstInSystem() ? measure->GetLeftBarLineXRel() : 0;
+            dc->SetCustomGraphicAttributes("natural-width", staffSpaces(naturalWidth));
+            dc->SetCustomGraphicAttributes(
+                "layout-width", staffSpaces((encodedWidth != VRV_UNSET) ? encodedWidth : naturalWidth));
+            dc->SetCustomGraphicAttributes("fixed-width", staffSpaces(measure->GetNonJustifiableWidth() - headerWidth));
+            dc->SetCustomGraphicAttributes("header-width", staffSpaces(headerWidth));
+        }
     }
 
     if (m_drawingScoreDef.GetMnumVisible() != BOOLEAN_false) {

@@ -4,6 +4,7 @@
 // Created:     2011
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: the system and staff distances set for one system (GetEncodedSystemDistance etc.).
+// Modified for Folio, 2026-12: the horizontal justification applied to the system (GetDrawingJustificationRatio).
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_SYSTEM_H__
@@ -117,6 +118,20 @@ public:
     int GetSystemDistance(const Doc *doc) const;
     bool HasOwnSystemDistance(const Doc *doc) const;
     int GetEncodedStaffDistance(const Doc *doc, int staffN) const;
+    ///@}
+
+    /**
+     * @name The horizontal justification applied to the system (Folio)
+     * The ratio by which JustifyXFunctor scaled the system's justifiable widths, and whether it scaled them: 1 and
+     * false when it did not (noJustification, adjustPageWidth, or a last system minLastJustification leaves as it is).
+     * AlignMeasuresFunctor, which every horizontal layout runs before justification, resets them. Written to the SVG
+     * with the svgLayoutData option.
+     */
+    ///@{
+    void SetDrawingJustification(double ratio, bool justified);
+    void ResetDrawingJustification() { this->SetDrawingJustification(1.0, false); }
+    double GetDrawingJustificationRatio() const { return m_drawingJustificationRatio; }
+    bool IsDrawingJustified() const { return m_drawingJustified; }
     ///@}
 
     /**
@@ -264,6 +279,14 @@ private:
      * This does not mean that a staff is hidden, but only that it can be optimized.
      */
     bool m_drawingIsOptimized;
+
+    /**
+     * @name Folio: the horizontal justification applied to the system
+     */
+    ///@{
+    double m_drawingJustificationRatio;
+    bool m_drawingJustified;
+    ///@}
 };
 
 } // namespace vrv
