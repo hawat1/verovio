@@ -4,6 +4,7 @@
 // Created:     2012
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: @width (AttWidth) is the measure's justifiable width (GetEncodedJustifiableWidth).
+// Modified for Folio, 2026-12: a measure can be kept on the same system as the one before it (IsKeptWithPrevious).
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_MEASURE_H__
@@ -300,6 +301,16 @@ public:
     void HasAlignmentRefWithMultipleLayers(bool hasRef) { m_hasAlignmentRefWithMultipleLayers = hasRef; }
     ///@}
 
+    /**
+     * @name Setter and getter of the flag that keeps the measure on the same system as the measure before it
+     * Folio: set by the MusicXML importer from <print new-system="no"> and read by the smart cast-off. Not an MEI
+     * attribute: the MEI output does not carry it.
+     */
+    ///@{
+    void SetKeptWithPrevious(bool kept) { m_keptWithPrevious = kept; }
+    bool IsKeptWithPrevious() const { return m_keptWithPrevious; }
+    ///@}
+
     /*
      * Return the first staff of each staffGrp according to the scoreDef
      */
@@ -463,6 +474,11 @@ private:
      * A flag indicating if the measure has AlignmentReference with multiple layers
      */
     bool m_hasAlignmentRefWithMultipleLayers;
+
+    /**
+     * Folio: kept on the same system as the measure before it (MusicXML <print new-system="no">)
+     */
+    bool m_keptWithPrevious;
 
     /**
      * Start and end time state variables.

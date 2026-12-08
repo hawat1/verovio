@@ -5,6 +5,7 @@
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: with breaksSmartPb, an encoded pb ends the system and starts a new page in smart mode.
 // Modified for Folio, 2026-12: a scoreDef that sets only distances keeps the header width of cast-off.
+// Modified for Folio, 2026-12: in smart mode, a system never starts inside a run of kept measures (new-system="no").
 /////////////////////////////////////////////////////////////////////////////
 
 #include "castofffunctor.h"
@@ -61,6 +62,8 @@ CastOffSystemsFunctor::CastOffSystemsFunctor(Page *page, Doc *doc, bool smart) :
     m_currentScoreDefWidth = 0;
     m_smart = smart;
     m_pbBreak = false;
+    m_runFirstMeasure = NULL;
+    m_runFirstElement = NULL;
 }
 
 FunctorCode CastOffSystemsFunctor::VisitEditorialElement(EditorialElement *editorialElement)
@@ -127,7 +130,9 @@ FunctorCode CastOffSystemsFunctor::VisitMeasure(Measure *measure)
             return FUNCTOR_SIBLINGS;
         }
         // Break it if necessary
-        else if (drawingXRel + width + m_currentScoreDefWidth - m_shift > m_systemWidth) {
+        // Folio: but not inside a run of kept measures (smart mode); BreakOutsideRun places that break itself
+        else if ((drawingXRel + width + m_currentScoreDefWidth - m_shift > m_systemWidth)
+            && !this->BreakOutsideRun(measure, isLeftoverMeasure)) {
             m_currentSystem = new System();
             m_page->AddChild(m_currentSystem);
             m_shift = drawingXRel;
@@ -147,6 +152,9 @@ FunctorCode CastOffSystemsFunctor::VisitMeasure(Measure *measure)
             }
         }
     }
+
+    // Folio: the pending objects and the measure are placed together, and may start a run
+    this->UpdateRun(measure);
 
     // First add all pending objects
     for (Object *pendingElement : m_pendingElements) {
@@ -196,11 +204,14 @@ FunctorCode CastOffSystemsFunctor::VisitPb(Pb *pb)
     if (lastPendingMeasure) {
         const int width = lastPendingMeasure->HasCachedHorizontalLayout() ? lastPendingMeasure->GetCachedWidth()
                                                                          : lastPendingMeasure->GetWidth();
-        if (lastPendingMeasure->GetDrawingXRel() + width + m_currentScoreDefWidth - m_shift > m_systemWidth) {
+        // Folio: not inside a run of kept measures; BreakOutsideRun places that break itself
+        if ((lastPendingMeasure->GetDrawingXRel() + width + m_currentScoreDefWidth - m_shift > m_systemWidth)
+            && !this->BreakOutsideRun(NULL, false)) {
             m_currentSystem = new System();
             m_page->AddChild(m_currentSystem);
             m_shift = firstPendingMeasure->GetCachedXRel();
         }
+        this->UpdateRun(NULL);
         for (Object *pendingElement : m_pendingElements) {
             m_currentSystem->AddChild(pendingElement);
         }
@@ -277,6 +288,8 @@ FunctorCode CastOffSystemsFunctor::VisitSystem(System *system)
     m_shift = -system->GetDrawingLabelsWidth();
     m_currentScoreDefWidth = m_page->m_drawingScoreDef.GetDrawingWidth() + system->GetDrawingAbbrLabelsWidth();
     m_pbBreak = false;
+    m_runFirstMeasure = NULL;
+    m_runFirstElement = NULL;
 
     return FUNCTOR_CONTINUE;
 }
@@ -327,6 +340,118 @@ FunctorCode CastOffSystemsFunctor::VisitSystemMilestone(SystemMilestoneEnd *syst
     }
 
     return FUNCTOR_SIBLINGS;
+}
+
+bool CastOffSystemsFunctor::IsKeptInRun(const Measure *measure) const
+{
+    assert(measure);
+
+    if (!m_smart || !measure->IsKeptWithPrevious()) {
+        return false;
+    }
+    // An ending's measures are placed one by one, like any others, but an ending is not part of a run: neither a
+    // measure in one nor the measure right after one is kept (PrepareMilestonesFunctor sets the drawing ending)
+    if (measure->GetDrawingEnding()) return false;
+    // The content system still lists the measures already relinquished, so the previous one is found
+    const Measure *previous = vrv_cast<const Measure *>(m_contentSystem->GetPrevious(measure, MEASURE));
+    return (previous && !previous->GetDrawingEnding());
+}
+
+bool CastOffSystemsFunctor::BreakOutsideRun(Measure *measure, bool isLeftoverMeasure)
+{
+    if (!m_smart) return false;
+
+    // The measures that would start the new system, in order: the pending ones (each tied to the next), then this one
+    std::vector<Measure *> measures;
+    for (Object *pendingElement : m_pendingElements) {
+        if (pendingElement->Is(MEASURE)) measures.push_back(vrv_cast<Measure *>(pendingElement));
+    }
+    if (measure) measures.push_back(measure);
+    // An ordinary break, unless the first of them is kept with the measure before it
+    if (measures.empty() || !this->IsKeptInRun(measures.front())) {
+        return false;
+    }
+
+    // The run starts on the current system, after its first measure: move it to a new system, from what was placed
+    // with its first measure (a pending measure tied to it must not be left behind), with every element after it.
+    // The current system keeps the measures before the run, and the pending elements follow the run.
+    if (m_runFirstMeasure && (m_runFirstMeasure->GetParent() == m_currentSystem)
+        && (m_currentSystem->GetFirst(MEASURE) != m_runFirstMeasure)) {
+        int idx = m_currentSystem->GetChildIndex(m_runFirstElement);
+        if (idx < 0) idx = m_currentSystem->GetChildIndex(m_runFirstMeasure);
+        System *system = new System();
+        m_page->AddChild(system);
+        while (m_currentSystem->GetChildCount() > idx) {
+            system->AddChild(m_currentSystem->DetachChild(idx));
+        }
+        m_currentSystem = system;
+        m_shift = this->GetCastOffXRel(m_runFirstMeasure);
+        // The moved run holds at least two measures, so it is never a leftover system
+        m_leftoverSystem = NULL;
+        return true;
+    }
+
+    // Otherwise the run already starts the current system (or an encoded break inside the run started it): its kept
+    // measures stay on it, and justification compresses the system. The first measure after them that is not kept,
+    // if any, starts the new system.
+    Measure *next = NULL;
+    for (int i = 1; i < (int)measures.size(); ++i) {
+        if (!this->IsKeptInRun(measures.at(i))) {
+            next = measures.at(i);
+            break;
+        }
+    }
+    if (!next) return true;
+
+    // The pending elements up to the last measure before it, with the milestone ends right after that measure, stay
+    // on the current system; the others (a scoreDef, an ending) lead the new system with it
+    int stay = 0;
+    for (int i = 0; i < (int)m_pendingElements.size(); ++i) {
+        Object *pendingElement = m_pendingElements.at(i);
+        if (pendingElement == next) break;
+        if (pendingElement->Is(MEASURE) || (pendingElement->Is(SYSTEM_MILESTONE_END) && (stay == i))) {
+            stay = i + 1;
+        }
+    }
+    for (int i = 0; i < stay; ++i) {
+        m_currentSystem->AddChild(m_pendingElements.at(i));
+    }
+    m_pendingElements.erase(m_pendingElements.begin(), m_pendingElements.begin() + stay);
+
+    m_currentSystem = new System();
+    m_page->AddChild(m_currentSystem);
+    m_shift = this->GetCastOffXRel(next);
+    // As for an ordinary break: the last measure alone on a new system is a leftover
+    m_leftoverSystem = ((next == measure) && isLeftoverMeasure) ? m_currentSystem : NULL;
+    return true;
+}
+
+void CastOffSystemsFunctor::UpdateRun(Measure *measure)
+{
+    if (!m_smart) return;
+
+    Measure *firstMeasure = measure;
+    for (Object *pendingElement : m_pendingElements) {
+        if (pendingElement->Is(MEASURE)) {
+            firstMeasure = vrv_cast<Measure *>(pendingElement);
+            break;
+        }
+    }
+    // Pending measures are tied to the measure after them, so what is placed together stays together: a kept first
+    // measure joins it to the current run, and otherwise it starts a run
+    if (!firstMeasure || this->IsKeptInRun(firstMeasure)) {
+        return;
+    }
+
+    m_runFirstMeasure = firstMeasure;
+    m_runFirstElement = m_pendingElements.empty() ? firstMeasure : m_pendingElements.front();
+}
+
+int CastOffSystemsFunctor::GetCastOffXRel(const Measure *measure) const
+{
+    assert(measure);
+
+    return measure->HasCachedHorizontalLayout() ? measure->GetCachedXRel() : measure->GetDrawingXRel();
 }
 
 //----------------------------------------------------------------------------

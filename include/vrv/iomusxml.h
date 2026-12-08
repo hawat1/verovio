@@ -9,6 +9,7 @@
 // Modified for Folio, 2026-12: SetChordStemLen gives a chord the stem length its MusicXML default-y values set.
 // Modified for Folio, 2026-12: slur starts keep their node; SetSlurBezier reads bezier-x/-y as slur@bezier.
 // Modified for Folio, 2026-12: system and staff distances from <defaults> and from <print> in every part.
+// Modified for Folio, 2026-12: ReadMusicXmlPrint takes the measure, to keep it with the one before it.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_IOMUSXML_H__
@@ -386,7 +387,7 @@ private:
     void ReadMusicXmlForward(pugi::xml_node, Measure *measure, const std::string &measureNum);
     void ReadMusicXmlHarmony(pugi::xml_node, Measure *measure);
     void ReadMusicXmlNote(pugi::xml_node, Measure *measure, const short int staffOffset, Section *section);
-    void ReadMusicXmlPrint(pugi::xml_node, Section *section);
+    void ReadMusicXmlPrint(pugi::xml_node, Section *section, Measure *measure);
     void ReadMusicXmlPrintLayout(pugi::xml_node, int index, short int nbStaves, const short int staffOffset);
     void ReadMusicXmlSound(pugi::xml_node, Measure *measure, Section *section);
     bool ReadMusicXmlBeamsAndTuplets(const pugi::xml_node &node, Layer *layer, bool isChord);

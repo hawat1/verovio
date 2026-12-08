@@ -4,6 +4,7 @@
 // Created:     2012
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: @width (AttWidth) is the measure's justifiable width (GetEncodedJustifiableWidth).
+// Modified for Folio, 2026-12: Reset clears the flag that keeps the measure with the one before it.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "measure.h"
@@ -158,6 +159,7 @@ void Measure::Reset()
 
     m_drawingEnding = NULL;
     m_hasAlignmentRefWithMultipleLayers = false;
+    m_keptWithPrevious = false;
 
     m_scoreTimeOnset.clear();
     m_realTimeOnsetMilliseconds.clear();

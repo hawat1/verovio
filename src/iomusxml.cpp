@@ -13,6 +13,7 @@
 // Modified for Folio, 2026-12: a beamed chord gets no stem length (the beam sets its stems).
 // Modified for Folio, 2026-12: the start and stop slurs' bezier-x/-y (tenths) become slur@bezier (vu).
 // Modified for Folio, 2026-12: system and staff distances from <defaults> and from <print> in every part (vu).
+// Modified for Folio, 2026-12: <print> breaks come from the first part read; new-system="no" keeps the measure.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -2165,9 +2166,10 @@ bool MusicXmlInput::ReadMusicXmlMeasure(
             this->ReadMusicXmlNote(child, measure, staffOffset, section);
         }
         else if (IsElement(child, "print")) {
-            // for now only check first part
-            if (node.select_node("parent::part[not(preceding-sibling::part)]")) {
-                this->ReadMusicXmlPrint(child, section);
+            // Folio: breaks and keeps come from the first part read (part-list order), whose measures make the
+            // section's; upstream read the first <part> in the document, wherever it is in the part list
+            if (staffOffset == 0) {
+                this->ReadMusicXmlPrint(child, section, measure);
             }
             // Folio: system and staff distances are read from every part
             this->ReadMusicXmlPrintLayout(child, index, nbStaves, staffOffset);
@@ -4356,10 +4358,17 @@ void MusicXmlInput::AddAccidental(pugi::xml_node accidental, Note *note)
     note->AddChild(accid);
 }
 
-void MusicXmlInput::ReadMusicXmlPrint(pugi::xml_node node, Section *section)
+void MusicXmlInput::ReadMusicXmlPrint(pugi::xml_node node, Section *section, Measure *measure)
 {
     assert(node);
     assert(section);
+    assert(measure);
+
+    // Folio: new-system="no" keeps the measure on the same system as the measure before it (in smart breaks). A page
+    // break on the same print wins.
+    if (this->HasAttributeWithValue(node, "new-system", "no") && !node.attribute("new-page").as_bool()) {
+        measure->SetKeptWithPrevious(true);
+    }
 
     if (node.attribute("new-page").as_bool()) {
         const int pageBreaks = node.attribute("blank-page").as_int() + 1;

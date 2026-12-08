@@ -26,6 +26,17 @@ change log below.
 
 One line per change to upstream files, newest first, with its date.
 
+- 2026-12-08: `include/vrv/castofffunctor.h`, `src/castofffunctor.cpp`: with `breaks` `smart`,
+  `CastOffSystemsFunctor` starts no system inside a run of kept measures: a run that would overflow its system moves,
+  whole, to a new system, and a run that already starts a system stays on it and is compressed; upstream had no
+  kept measures. No change for a score without them, or with another `breaks`. See "Keep together
+  (`new-system="no"`)" below.
+- 2026-12-08: `src/iomusxml.cpp`, `include/vrv/iomusxml.h`, `include/vrv/measure.h`, `src/measure.cpp`: the
+  MusicXML importer reads a `<print>`'s `new-system`, `new-page` and `measure-numbering` from the first part it
+  reads (the first in the part list), and `<print new-system="no">` without `new-page="yes"` keeps the measure on
+  the same system as the measure before it (`Measure::IsKeptWithPrevious`, not an MEI attribute); upstream read
+  `<print>` from the first `<part>` in the document and ignored `new-system="no"`. See "Keep together
+  (`new-system="no"`)" below.
 - 2026-12-06: `include/vrv/slur.h`, `src/slur.cpp`, `src/adjustslursfunctor.cpp`, `src/resetfunctor.cpp`: a slur
   parses its `@bezier` once and keeps the result until its data is reset (`Slur::ResetBezierControls`, from
   `Slur::Reset` and `ResetDataFunctor`), or `@bezier` changes, so a malformed `@bezier` is reported once per load,
@@ -375,6 +386,42 @@ and adds the others the score needs.
   if the score has encoded breaks (MusicXML with a `<print new-system>` or `<print new-page>`); for one without,
   it lays the score out as `auto` with a warning, as upstream.
 - **`redoLayout`** keeps the `pb`s, with or without `resetCache`.
+
+## Keep together (`new-system="no"`)
+
+Folio keeps a measure on the same system as the measure before it by writing MusicXML `<print new-system="no">` at
+the start of the measure. With `breaks` `smart`, the fork's cast-off never starts a system there.
+
+- **What is kept.** The importer (`MusicXmlInput::ReadMusicXmlPrint` in `src/iomusxml.cpp`) marks a measure whose
+  `<print>` has `new-system` exactly `no` as kept with the measure before it (`Measure::SetKeptWithPrevious`). The
+  mark lives on the `Measure` only: it is not an MEI attribute, `getMEI` does not write it, and MEI input cannot set
+  it. A `<print>` that also has `new-page="yes"` starts the new page and keeps nothing.
+- **Runs.** A measure that is not kept and the kept measures after it make a run. `CastOffSystemsFunctor`
+  (`src/castofffunctor.cpp`) starts no system inside a run; a run's first measure can start one as before.
+- **A run that would overflow its system moves, whole.** Where a kept measure would start a new system, the system
+  ends before the run's first measure instead; the run goes to the new system with what follows it, and the cast-off
+  fills on from there. A measure the cast-off holds back because a direction, dynamic or tempo overflows its right
+  edge (by more than 5 drawing units) is placed with the measure after it, as upstream, so it moves with that
+  measure's run; a kept measure held back stays with its run, also when an encoded page break (`breaksSmartPb`)
+  comes after it.
+- **A run that already starts a system stays on it, compressed.** The system is overfull, and justification
+  compresses it to the system's width, however much that takes (Verovio warns below a ratio of 0.8). The next
+  measure that is not kept starts the next system.
+- **Which part.** MusicXML has a `<print>` in each part. The importer reads `new-system`, `new-page` (with
+  `blank-page`), `measure-numbering` and the keep from the first part it reads: the first in `<part-list>`, whose
+  measures make the score's. A break or a keep in another part only is ignored. Upstream read them from the first
+  `<part>` in the document, which is another part only when the `<part>` elements are not in part-list order; there
+  upstream's breaks landed after the last measure. Two things still look at the document as upstream: a score has
+  encoded layout when a `<print>` in any part has `new-system` or `new-page`, and the page break the importer puts
+  before the score when the first `<part>`'s first measure has neither.
+- **Repeat endings.** A measure in a repeat ending, or right after one, is never kept: an ending is not part of a
+  run in this build. Each ending's measures are cast off as upstream.
+- **Other modes.** `breaks` `auto` (`CastOffDoc`, never in smart mode), `encoded` and `line` (which break only at
+  encoded breaks) ignore keeps. A keep is encoded layout for the importer, so a score whose only `<print>` is a keep
+  is still laid out with smart breaks.
+- **`breaksNoWidow`.** A moved run holds at least two measures, so it is never the one-measure last system that
+  `CastOffPagesFunctor` can move back to the previous page.
+- **`redoLayout`** keeps the runs, with or without `resetCache`.
 
 ## MusicXML system and staff distances
 

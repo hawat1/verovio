@@ -4,6 +4,7 @@
 // Created:     2023
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: with breaksSmartPb, an encoded pb ends the system and starts a new page in smart mode.
+// Modified for Folio, 2026-12: in smart mode, CastOffSystemsFunctor starts no system inside a run of kept measures.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_CASTOFFFUNCTOR_H__
@@ -68,7 +69,34 @@ public:
 protected:
     //
 private:
-    //
+    /**
+     * @name Folio: runs of kept measures (smart mode)
+     * A run is a measure that is not kept and the measures after it that are kept with the measure before them
+     * (Measure::IsKeptWithPrevious). The cast-off never starts a system inside a run.
+     */
+    ///@{
+    /**
+     * Whether the measure is kept on the same system as the measure before it. Never in a repeat ending, or right
+     * after one: an ending is not part of a run.
+     */
+    bool IsKeptInRun(const Measure *measure) const;
+    /**
+     * Called where a new system is due before the pending elements and the measure (NULL from VisitPb). When the
+     * first measure that would start it is kept, it moves the run to a new system, or keeps it on the current one
+     * and starts the new system at the next measure that is not kept, if any. Returns false for an ordinary break.
+     */
+    bool BreakOutsideRun(Measure *measure, bool isLeftoverMeasure);
+    /**
+     * Called before the pending elements and the measure (NULL from VisitPb) are placed together: unless their first
+     * measure is kept, they start a new run.
+     */
+    void UpdateRun(Measure *measure);
+    /**
+     * The measure's x in the horizontal layout the cast-off reads: the cached one when there is a cache.
+     */
+    int GetCastOffXRel(const Measure *measure) const;
+    ///@}
+
 public:
     //
 private:
@@ -92,6 +120,10 @@ private:
     System *m_leftoverSystem;
     // Folio: an encoded pb ends the current system, so the next measure starts a new one (smart mode, breaksSmartPb)
     bool m_pbBreak;
+    // Folio: the first measure of the current run, and the first element placed with it (a pending measure tied to
+    // it, a scoreDef), from which the run moves (smart mode)
+    Measure *m_runFirstMeasure;
+    Object *m_runFirstElement;
 };
 
 //----------------------------------------------------------------------------
