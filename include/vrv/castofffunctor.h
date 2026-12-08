@@ -120,8 +120,9 @@ private:
     System *m_leftoverSystem;
     // Folio: an encoded pb ends the current system, so the next measure starts a new one (smart mode, breaksSmartPb)
     bool m_pbBreak;
-    // Folio: the first measure of the current run, and the first element placed with it (a pending measure tied to
-    // it, a scoreDef), from which the run moves (smart mode)
+    // Folio: the first measure of the current run, and the first element placed with it, from which the run moves
+    // (smart mode): the measure itself, or the first of the pending elements placed with it (a pending measure tied
+    // to it, a scoreDef, an ending start, a section start or a pb)
     Measure *m_runFirstMeasure;
     Object *m_runFirstElement;
 };
