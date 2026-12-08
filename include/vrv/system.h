@@ -5,6 +5,7 @@
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: the system and staff distances set for one system (GetEncodedSystemDistance etc.).
 // Modified for Folio, 2026-12: the horizontal justification applied to the system (GetDrawingJustificationRatio).
+// Modified for Folio, 2026-12: the estimated justification ratio applied to the system (GetDrawingEstimate).
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_SYSTEM_H__
@@ -135,6 +136,25 @@ public:
     ///@}
 
     /**
+     * @name The estimated justification ratio applied to the system's duration spaces (Folio)
+     * The ratio CalcAlignmentXPosFunctor multiplied the system's duration spaces by (1 when it applied none); the
+     * room it was estimated from (GetEstimateRoom, VRV_UNSET when the system had no cast-off widths); and, for a
+     * system that is last of its mdiv or selection, the value carried into it from the system before, which the
+     * ratio may not exceed. Recorded on every horizontal layout of a page, reset with the system. Written to the SVG
+     * with the svgLayoutData option.
+     */
+    ///@{
+    void SetDrawingEstimate(double estimate, int room);
+    void SetDrawingEstimateLimit(double limit);
+    void ResetDrawingEstimate();
+    double GetDrawingEstimate() const { return m_drawingEstimate; }
+    bool HasDrawingEstimateRoom() const { return (m_drawingEstimateRoom != VRV_UNSET); }
+    int GetDrawingEstimateRoom() const { return m_drawingEstimateRoom; }
+    bool HasDrawingEstimateLimit() const { return m_drawingHasEstimateLimit; }
+    double GetDrawingEstimateLimit() const { return m_drawingEstimateLimit; }
+    ///@}
+
+    /**
      * Return the index position of the system in its page parent
      */
     int GetSystemIdx() const { return Object::GetIdx(); }
@@ -195,6 +215,15 @@ public:
      * Estimate the justification ratio from the castoff system widths and the desired page width
      */
     double EstimateJustificationRatio(const Doc *doc) const;
+
+    /**
+     * @name Folio: whether the system has the cast-off widths EstimateJustificationRatio estimates from, and the
+     * room it divides by the cast-off justifiable width (the same expression)
+     */
+    ///@{
+    bool HasCastOffWidths() const;
+    int GetEstimateRoom(const Doc *doc) const;
+    ///@}
 
     /**
      * Reverse of ConvertToCastOffMensural()
@@ -286,6 +315,16 @@ private:
     ///@{
     double m_drawingJustificationRatio;
     bool m_drawingJustified;
+    ///@}
+
+    /**
+     * @name Folio: the estimated justification ratio applied to the system's duration spaces
+     */
+    ///@{
+    double m_drawingEstimate;
+    int m_drawingEstimateRoom;
+    bool m_drawingHasEstimateLimit;
+    double m_drawingEstimateLimit;
     ///@}
 };
 

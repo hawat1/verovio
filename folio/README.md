@@ -27,12 +27,19 @@ change log below.
 One line per change to upstream files, newest first, with its date.
 
 - 2026-12-08: `include/vrv/options.h`, `src/options.cpp`, `include/vrv/measure.h`, `src/measure.cpp`,
-  `include/vrv/system.h`, `src/system.cpp`, `src/alignfunctor.cpp`, `src/justifyfunctor.cpp`, `src/view_page.cpp`:
-  new option `svgLayoutData` (default false). With it on, the SVG gives each measure its natural, layout, fixed and
-  header widths and each system its justification ratio and whether it was justified, as `data-*` attributes:
-  `AlignMeasuresFunctor` records the measure's widths before justification, `JustifyXFunctor` the ratio it applies,
-  and `DrawMeasure` and `DrawSystem` write them; upstream wrote none of these. With the option off, the SVG is as
-  upstream. See "SVG layout data (`svgLayoutData`)" below.
+  `include/vrv/system.h`, `src/system.cpp`, `src/alignfunctor.cpp`, `src/calcalignmentxposfunctor.cpp`,
+  `src/justifyfunctor.cpp`, `src/view_page.cpp`: new option `svgLayoutData` (default false). With it on, the SVG
+  gives each measure its natural, layout, spaced, fixed and header widths, and each system its justification ratio,
+  whether it was justified, and the estimated ratio applied to its duration spaces with the room and limit it was
+  estimated from, as `data-*` attributes. `AlignMeasuresFunctor` records the measure's widths before justification,
+  `Measure::CacheXRel` keeps the natural width of the layout the cast-off fills systems from (reset with the cached
+  width), `CalcAlignmentXPosFunctor` records the estimate it applies, `JustifyXFunctor` the ratio it applies, and
+  `DrawMeasure` and `DrawSystem` write them; upstream recorded and wrote none of these. Nothing changes the layout:
+  with the option off, the SVG is as upstream. See "SVG layout data (`svgLayoutData`)" below.
+- 2026-12-08: `include/vrv/castofffunctor.h`, `src/castofffunctor.cpp`: comments only. The comment on
+  `CastOffSystemsFunctor::m_runFirstElement` names the pending elements a run's first element can be, and the comment
+  on the moved run says that its `m_leftoverSystem = NULL` is defensive: every path reaches it with no leftover
+  system.
 - 2026-12-08: `include/vrv/castofffunctor.h`, `src/castofffunctor.cpp`: with `breaks` `smart`,
   `CastOffSystemsFunctor` starts no system inside a run of kept measures: a run that would overflow its system moves,
   whole, to a new system, and a run that already starts a system stays on it and is compressed; upstream had no
@@ -473,42 +480,69 @@ staff `n` of the part. The fork's importer (`ReadMusicXmlDefaultsLayout`, `ReadM
 
 ## SVG layout data (`svgLayoutData`)
 
-Folio's Composer reads the widths the layout gave each measure, and the ratio it justified each system by, from the
-drawn SVG rather than computing them. With the fork's option `svgLayoutData` (a bool, default false) on, the SVG
-carries them as `data-*` attributes: four on each `g.measure` of measured music and two on each `g.system`. With
-the option off, nothing is written and the SVG is as upstream; with it on, the SVG differs only by these
-attributes.
+Folio's Composer reads the widths the layout gave each measure, and how it spaced and justified each system, from
+the drawn SVG rather than computing them. With the fork's option `svgLayoutData` (a bool, default false) on, the SVG
+carries them as `data-*` attributes: five on each `g.measure` of measured music and three to five on each
+`g.system`. With the option off, nothing is written and the SVG is as upstream; with it on, the SVG differs only by
+these attributes. The option changes no layout.
 
 | Attribute | On | Value |
 |---|---|---|
-| `data-natural-width` | `g.measure` | the justifiable width (left to right barline) the horizontal layout gave the measure before a stored width (`measure@width`) replaced it |
-| `data-layout-width` | `g.measure` | the justifiable width the cast-off and the layout used: the stored width (`Measure::GetEncodedJustifiableWidth`) when set, else the natural width |
+| `data-natural-width` | `g.measure` | `b`: the justifiable width (left to right barline) of the measure in the layout the cast-off fills systems from, whose estimate is 1, before a stored width (`measure@width`) replaces it. The same in every system and whatever is stored anywhere. Where no cast-off stores a layout (`breaks` `none` or `encoded`) it is the page layout's own width, whose estimate is also 1 |
+| `data-layout-width` | `g.measure` | the justifiable width the cast-off used: the stored width (`Measure::GetEncodedJustifiableWidth`) when set, else `b` |
+| `data-spaced-width` | `g.measure` | `p`: the justifiable width the page layout gave the measure before justification: the stored width when set, else the width after the system's estimate scaled its duration spaces |
 | `data-fixed-width` | `g.measure` | the measure's laid-out width less its justifiable width less its header width: a key, meter or clef change in front of its left barline, courtesy signatures after its right barline |
 | `data-header-width` | `g.measure` | the width in front of the left barline of a system's first measure (the system header); `0` for every other measure |
-| `data-justification` | `g.system` | the ratio `JustifyXFunctor` applied to the system's justifiable widths; `1` when it applied none |
+| `data-justification` | `g.system` | `r`: the ratio `JustifyXFunctor` applied to the system's justifiable widths; `1` when it applied none |
 | `data-justified` | `g.system` | `true` when it applied one, else `false` |
+| `data-estimate` | `g.system` | `e`: the factor `CalcAlignmentXPosFunctor` multiplied the system's duration spaces by; `1` when it applied none |
+| `data-estimate-room` | `g.system` | the numerator of upstream's estimate (`System::EstimateJustificationRatio`): the page's content width less the system's margins and the cast-off's non-justifiable width. Written only when the system has cast-off widths |
+| `data-estimate-limit` | `g.system` | for a system that is last of its mdiv or selection, the value carried into it from the system before, which its estimate may not exceed. Written only for such a system |
 
 - **Units.** Widths are in staff spaces at staff size 100 (drawing units / `2 · GetDrawingUnit(100)`), with three
-  decimals: at the default `unit` (9) a staff space is 180 drawing units, 18 px at scale 100. The ratio has three
-  decimals too.
-- **Drawn width.** A measure is drawn (its staff lines, from its `x` to `x + width`)
-  `drawn = header + r · layout + fixed` wide, where `r` is its system's `data-justification`. Justification
-  scales what lies between the barlines from the left barline and moves the right barline and what follows it by
-  one amount, so `header` and `fixed` stay as laid out. Justification rounds positions up to whole drawing units
-  and the values are rounded to three decimals, so the relation holds to within a hundredth of a staff space.
-- **When the widths are recorded.** `AlignMeasuresFunctor::VisitMeasure` (`src/alignfunctor.cpp`) records them
-  (`Measure::GetNaturalJustifiableWidth`, `Measure::GetNonJustifiableWidth`) on each horizontal layout of a page
-  (`Page::LayOutHorizontally`), which lays the alignments out afresh: the natural width before it gives the measure
-  its stored width, the non-justifiable width after. The cast-off's own pass (`StoreCastOffSystemWidths`) records
-  nothing, since in a cached `redoLayout` (`resetCache: false`) it sees alignments that a previous layout already
-  justified. So the natural width is the same after a new load and after `redoLayout`, with or without
-  `resetCache`. `Measure::Reset` clears both. The header width is the measure's left barline position in its
+  decimals: at the default `unit` (9) a staff space is 180 drawing units, 18 px at scale 100. `data-justification`
+  has three decimals, `data-estimate` and `data-estimate-limit` four.
+- **Why three widths.** Before it justifies a system, upstream's page layout already stretches or squeezes it: it
+  multiplies every duration space in the system by an estimate of the justification ratio,
+  `e = max(0.8, 0.95 · room / Σ layout)`, computed from the widths the cast-off filled the system with; a last
+  system takes the smaller of that and the value carried from the system before (the carry starts at 1 on each
+  page). A stored width is set as it is and not scaled by `e`. So a measure with no stored width is laid out wider
+  or narrower depending on everything on its system, stored widths included; its natural width `b` does not move,
+  its spaced width `p` does. The cast-off fills systems with `b` (or the stored width), justification scales `p`.
+- **Relations.**
+  - A measure is drawn (its staff lines, from its `x` to `x + width`) `drawn = header + r · spaced + fixed` wide.
+    Justification scales what lies between the barlines from the left barline and moves the right barline and what
+    follows it by one amount, so `header` and `fixed` stay as laid out. Justification rounds positions up to whole
+    drawing units and the values are rounded to three decimals, so the relation holds to within a hundredth of a
+    staff space.
+  - On a new load, `estimate = min(limit, max(0.8, 0.95 · estimate-room / Σ layout))`, the sum over the system's
+    measures (no `min` without a limit; `1` without a room). After a cached `redoLayout` (`resetCache: false`)
+    upstream computes the estimate from cast-off widths that were already justified, so this relation is stated for
+    new loads only.
+  - `natural` is independent of stored widths, of the system the measure lands in, and of `redoLayout`, with or
+    without `resetCache`.
+- **When the widths are recorded.** `AlignMeasuresFunctor::VisitMeasure` (`src/alignfunctor.cpp`) records the
+  justifiable width just before it gives the measure its stored width, and the non-justifiable width just after
+  (`Measure::GetNaturalJustifiableWidth`, `Measure::GetNonJustifiableWidth`), on every horizontal layout
+  (`Page::LayOutHorizontally`), which lays the alignments out afresh. The cast-off's own pass
+  (`StoreCastOffSystemWidths`) records nothing: in a cached `redoLayout` it sees alignments that a previous layout
+  already justified. On the page, that recorded width is the spaced width. `Measure::CacheXRel`, when it stores the
+  layout the cast-off fills systems from (the whole score laid out as one system, with no cast-off widths, so an
+  estimate of 1), copies the recorded width to the cached natural width
+  (`Measure::GetCachedNaturalJustifiableWidth`), which `ResetCachedWidth` and `Measure::Reset` clear with the cached
+  width; `data-natural-width` is the cached value when the measure has a cached layout, else the recorded one.
+  `Measure::Reset` clears the recorded widths. The header width is the measure's left barline position in its
   system; the fixed width is the non-justifiable width less the header width.
-- **When the ratio is recorded.** `AlignMeasuresFunctor::VisitSystem` sets every system to ratio 1, not justified,
-  on each horizontal layout; `JustifyXFunctor::VisitSystem` (`src/justifyfunctor.cpp`) then records the ratio it
-  applies (`System::GetDrawingJustificationRatio`, `System::IsDrawingJustified`). A system it leaves alone keeps 1
-  and false: with `noJustification` or `adjustPageWidth`, with `breaks` `none`, and a last system that
+- **When the system's values are recorded.** `CalcAlignmentXPosFunctor::VisitSystem`
+  (`src/calcalignmentxposfunctor.cpp`) records the estimate it applies, the room (`System::GetEstimateRoom`, the
+  expression of `EstimateJustificationRatio`, which is not changed) when the system has cast-off widths, and the
+  limit for a last system; `AlignMeasuresFunctor::VisitSystem` then sets the justification to ratio 1, not
+  justified, and `JustifyXFunctor::VisitSystem` (`src/justifyfunctor.cpp`) records the ratio it applies
+  (`System::GetDrawingJustificationRatio`, `System::IsDrawingJustified`). A system it leaves alone keeps 1 and
+  false: with `noJustification` or `adjustPageWidth`, with `breaks` `none`, and a last system that
   `minLastJustification` leaves unjustified. A system compressed below a ratio of 1 is justified, with its ratio.
+  `System::Reset` sets the estimate to 1 with no room and no limit; with `evenNoteSpacing`, which skips
+  `CalcAlignmentXPosFunctor`, every system keeps those values.
 - **Not written** for unmeasured music, whose measures are drawn without a `g.measure`.
 
 ## Building

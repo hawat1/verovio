@@ -5,6 +5,7 @@
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: the system and staff distances set for one system (GetEncodedSystemDistance etc.).
 // Modified for Folio, 2026-12: the horizontal justification applied to the system (GetDrawingJustificationRatio).
+// Modified for Folio, 2026-12: the estimated justification ratio applied to the system (GetDrawingEstimate).
 /////////////////////////////////////////////////////////////////////////////
 
 #include "system.h"
@@ -89,6 +90,7 @@ void System::Reset()
     m_drawingAbbrLabelsWidth = 0;
     m_drawingIsOptimized = false;
     this->ResetDrawingJustification();
+    this->ResetDrawingEstimate();
 }
 
 bool System::IsSupportedChild(ClassId classId)
@@ -238,6 +240,25 @@ void System::SetDrawingJustification(double ratio, bool justified)
 {
     m_drawingJustificationRatio = ratio;
     m_drawingJustified = justified;
+}
+
+void System::SetDrawingEstimate(double estimate, int room)
+{
+    m_drawingEstimate = estimate;
+    m_drawingEstimateRoom = room;
+}
+
+void System::SetDrawingEstimateLimit(double limit)
+{
+    m_drawingHasEstimateLimit = true;
+    m_drawingEstimateLimit = limit;
+}
+
+void System::ResetDrawingEstimate()
+{
+    this->SetDrawingEstimate(1.0, VRV_UNSET);
+    m_drawingHasEstimateLimit = false;
+    m_drawingEstimateLimit = 1.0;
 }
 
 int System::GetDrawingLabelsWidth() const
@@ -504,6 +525,20 @@ double System::EstimateJustificationRatio(const Doc *doc) const
     estimatedRatio = std::max(estimatedRatio, 0.8);
 
     return estimatedRatio;
+}
+
+bool System::HasCastOffWidths() const
+{
+    return ((m_castOffTotalWidth != 0) && (m_castOffJustifiableWidth != 0));
+}
+
+int System::GetEstimateRoom(const Doc *doc) const
+{
+    assert(doc);
+
+    // As in EstimateJustificationRatio: the page's content width less the cast-off's non-justifiable width
+    return doc->m_drawingPageContentWidth
+        - (m_systemLeftMar + m_systemRightMar + m_castOffTotalWidth - m_castOffJustifiableWidth);
 }
 
 void System::ConvertToUnCastOffMensuralSystem()

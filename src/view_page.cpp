@@ -3,7 +3,7 @@
 // Author:      Laurent Pugin and Chris Niven
 // Created:     2011
 // Copyright (c) Authors and others. All rights reserved.
-// Modified for Folio, 2026-12: with svgLayoutData, measures and systems carry their widths and justification.
+// Modified for Folio, 2026-12: with svgLayoutData, measures and systems carry their widths, justification and estimate.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "view.h"
@@ -202,10 +202,20 @@ void View::DrawSystem(DeviceContext *dc, System *system)
 
     dc->StartGraphic(system, "", system->GetID());
 
-    // Folio: the horizontal justification applied to the system (svgLayoutData)
+    // Folio: the horizontal justification applied to the system, and the estimate applied before it (svgLayoutData)
     if (m_options->m_svgLayoutData.GetValue()) {
         dc->SetCustomGraphicAttributes("justification", StringFormat("%.3f", system->GetDrawingJustificationRatio()));
         dc->SetCustomGraphicAttributes("justified", system->IsDrawingJustified() ? "true" : "false");
+        dc->SetCustomGraphicAttributes("estimate", StringFormat("%.4f", system->GetDrawingEstimate()));
+        if (system->HasDrawingEstimateRoom()) {
+            // In staff spaces at staff size 100, as the measures' widths
+            const double staffSpace = 2.0 * m_doc->GetDrawingUnit(100);
+            dc->SetCustomGraphicAttributes(
+                "estimate-room", StringFormat("%.3f", system->GetDrawingEstimateRoom() / staffSpace));
+        }
+        if (system->HasDrawingEstimateLimit()) {
+            dc->SetCustomGraphicAttributes("estimate-limit", StringFormat("%.4f", system->GetDrawingEstimateLimit()));
+        }
     }
 
     Measure *firstMeasure = vrv_cast<Measure *>(system->FindDescendantByType(MEASURE, 1));
@@ -1021,13 +1031,18 @@ void View::DrawMeasure(DeviceContext *dc, Measure *measure, System *system)
             // In staff spaces at staff size 100, with three decimals
             const double staffSpace = 2.0 * m_doc->GetDrawingUnit(100);
             const auto staffSpaces = [staffSpace](int width) { return StringFormat("%.3f", width / staffSpace); };
-            const int naturalWidth = measure->GetNaturalJustifiableWidth();
+            // The natural width is that of the layout the cast-off fills systems from (estimated ratio 1), when
+            // there is one; the spaced width that of the page layout, after the system's estimated ratio
+            const int spacedWidth = measure->GetNaturalJustifiableWidth();
+            const int naturalWidth
+                = measure->HasCachedHorizontalLayout() ? measure->GetCachedNaturalJustifiableWidth() : spacedWidth;
             const int encodedWidth = measure->GetEncodedJustifiableWidth(m_doc);
+            const bool hasEncodedWidth = (encodedWidth != VRV_UNSET);
             // The system header is in front of the left barline of the system's first measure
             const int headerWidth = measure->IsFirstInSystem() ? measure->GetLeftBarLineXRel() : 0;
             dc->SetCustomGraphicAttributes("natural-width", staffSpaces(naturalWidth));
-            dc->SetCustomGraphicAttributes(
-                "layout-width", staffSpaces((encodedWidth != VRV_UNSET) ? encodedWidth : naturalWidth));
+            dc->SetCustomGraphicAttributes("layout-width", staffSpaces(hasEncodedWidth ? encodedWidth : naturalWidth));
+            dc->SetCustomGraphicAttributes("spaced-width", staffSpaces(hasEncodedWidth ? encodedWidth : spacedWidth));
             dc->SetCustomGraphicAttributes("fixed-width", staffSpaces(measure->GetNonJustifiableWidth() - headerWidth));
             dc->SetCustomGraphicAttributes("header-width", staffSpaces(headerWidth));
         }

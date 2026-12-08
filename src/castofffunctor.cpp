@@ -386,7 +386,8 @@ bool CastOffSystemsFunctor::BreakOutsideRun(Measure *measure, bool isLeftoverMea
         }
         m_currentSystem = system;
         m_shift = this->GetCastOffXRel(m_runFirstMeasure);
-        // The moved run holds at least two measures, so it is never a leftover system
+        // The moved run holds at least two measures, so it is never a leftover system. Defensive: every path that
+        // reaches this point arrives with m_leftoverSystem already NULL, so no score depends on this assignment.
         m_leftoverSystem = NULL;
         return true;
     }

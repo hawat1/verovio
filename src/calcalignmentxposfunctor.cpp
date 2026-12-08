@@ -3,6 +3,7 @@
 // Author:      David Bauer
 // Created:     2023
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: VisitSystem records on the system the estimated ratio it applies (svgLayoutData).
 /////////////////////////////////////////////////////////////////////////////
 
 #include "calcalignmentxposfunctor.h"
@@ -118,9 +119,17 @@ FunctorCode CalcAlignmentXPosFunctor::VisitMeasureAligner(MeasureAligner *measur
 FunctorCode CalcAlignmentXPosFunctor::VisitSystem(System *system)
 {
     const double ratio = system->EstimateJustificationRatio(m_doc);
+    // Folio: a last system's ratio may not exceed the value carried into it (svgLayoutData)
+    system->ResetDrawingEstimate();
+    if (system->IsLastOfMdiv() || system->IsLastOfSelection()) {
+        system->SetDrawingEstimateLimit(m_estimatedJustificationRatio);
+    }
     if ((!system->IsLastOfMdiv() && !system->IsLastOfSelection()) || (ratio < m_estimatedJustificationRatio)) {
         m_estimatedJustificationRatio = ratio;
     }
+    // Folio: the ratio applied to the system's duration spaces, and the room it was estimated from (svgLayoutData)
+    system->SetDrawingEstimate(
+        m_estimatedJustificationRatio, system->HasCastOffWidths() ? system->GetEstimateRoom(m_doc) : VRV_UNSET);
 
     return FUNCTOR_CONTINUE;
 }
