@@ -14,6 +14,7 @@
 // Modified for Folio, 2026-12: the start and stop slurs' bezier-x/-y (tenths) become slur@bezier (vu).
 // Modified for Folio, 2026-12: system and staff distances from <defaults> and from <print> in every part (vu).
 // Modified for Folio, 2026-12: <print> breaks come from the first part read; new-system="no" keeps the measure.
+// Modified for Folio, 2026-12: credit-words keep their id and font-size (points) and break into lines; footer is first.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -1101,8 +1102,8 @@ bool MusicXmlInput::ReadMusicXml(pugi::xml_node root)
         for (pugi::xpath_node_set::const_iterator it = credits.begin(); it != credits.end(); ++it) {
             pugi::xpath_node words = *it;
             Rend *rend = new Rend();
-            Text *text = new Text();
-            text->SetText(UTF8to32(words.node().text().as_string()));
+            // Folio: the credit-words id becomes the rend's, unless an element already has it
+            this->SetIDFromNode(rend, words.node());
             std::string lang = words.node().attribute("xml:lang").as_string();
             rend->SetColor(words.node().attribute("color").as_string());
             rend->SetHalign(
@@ -1110,13 +1111,46 @@ bool MusicXmlInput::ReadMusicXml(pugi::xml_node root)
             rend->SetValign(
                 rend->AttVerticalAlign::StrToVerticalalignment(words.node().attribute("valign").as_string()));
             rend->SetFontstyle(rend->AttTypography::StrToFontstyle(words.node().attribute("font-style").as_string()));
-            // rend->SetFontsize(rend->AttTypography::StrToFontsize(words.node().attribute("font-size").as_string()+std::string("pt")));
+            // Folio: a font-size that is a decimal number above 0 is the size in points. Any other value (a CSS
+            // keyword, a number with a unit, nothing) is ignored, and the credit keeps the running element's size.
+            const std::string fontSize = words.node().attribute("font-size").as_string();
+            static const std::regex decimal("[+-]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+)");
+            if (std::regex_match(fontSize, decimal)) {
+                const double points = std::strtod(fontSize.c_str(), NULL);
+                if (std::isfinite(points) && (points > 0.0)) {
+                    data_FONTSIZE size;
+                    size.SetFontSizeNumeric(points, FONTSIZENUMERIC_pt);
+                    rend->SetFontsize(size);
+                }
+            }
             rend->SetFontweight(
                 rend->AttTypography::StrToFontweight(words.node().attribute("font-weight").as_string()));
-            rend->AddChild(text);
+            // Folio: whitespace line breaks are significant in MusicXML => split into lines, as for <words>; a
+            // carriage return ending a line (a Windows line end) is dropped
+            std::stringstream sstream(words.node().text().as_string());
+            std::string line;
+            bool firstLine = true;
+            while (std::getline(sstream, line)) {
+                if (!line.empty() && (line.back() == '\r')) {
+                    line.pop_back();
+                }
+                if (!firstLine) {
+                    rend->AddChild(new Lb());
+                }
+                Text *text = new Text();
+                text->SetText(UTF8to32(line));
+                rend->AddChild(text);
+                firstLine = false;
+            }
+            // An empty credit keeps its one empty text, as upstream
+            if (firstLine) {
+                rend->AddChild(new Text());
+            }
             if (words.node().attribute("default-y").as_float() < 2 * bottom) {
                 if (!foot) {
                     foot = new PgFoot();
+                    // Folio: the footer made from page-1 credits is page 1's
+                    foot->SetFunc(PGFUNC_first);
                 }
                 foot->AddChild(rend);
             }

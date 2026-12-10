@@ -27,6 +27,12 @@ change log below.
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-09: `src/iomusxml.cpp`: the MusicXML importer gives the `rend` it makes from a page-1 `<credit-words>` that
+  element's `font-size` as its size in points when it is a decimal number above 0, and its `id` (through the
+  duplicate check of "MusicXML ids"); it splits the text at line breaks into lines with an `lb` between them, dropping
+  a carriage return that ends a line; and it gives the page footer made from credits `func="first"`, so page 1 draws
+  it. Upstream ignored `font-size` and the id, drew the text as one line, and made the footer with no `func`, which no
+  page draws unless `usePgFooterForAll` is set (and then every page does). See "Credits (`<credit>`)" below.
 - 2026-12-08: release `folio-6.4.1.8`, built with `bash folio/build.sh 8` from the commit that adds this line. New
   in it: the changes dated 2026-12-08 below; those dated 2026-12-06 shipped in `folio-6.4.1.7` and earlier releases.
 - 2026-12-08: `include/vrv/options.h`, `src/options.cpp`, `include/vrv/measure.h`, `src/measure.cpp`,
@@ -547,6 +553,50 @@ these attributes. The option changes no layout.
   `System::Reset` sets the estimate to 1 with no room and no limit; with `evenNoteSpacing`, which skips
   `CalcAlignmentXPosFunctor`, every system keeps those values.
 - **Not written** for unmeasured music, whose measures are drawn without a `g.measure`.
+
+## Credits (`<credit>`)
+
+Folio's Composer stores a score's title, composer, copyright and other page-1 text as MusicXML `<credit>` elements,
+and finds each drawn credit by its id. The fork's importer (the credit block of `MusicXmlInput::ReadMusicXml` in
+`src/iomusxml.cpp`) reads four things from them that upstream did not.
+
+- **What upstream does.** Each `<credit page="1">`'s `<credit-words>` becomes a `rend` in a running element: its
+  `justify` gives the `rend`'s `halign` and its `valign` the `valign`; `color`, `font-style` and `font-weight` are
+  kept. A credit whose `default-y` is below twice the first `<page-layout>`'s bottom margin goes to the page footer
+  (`pgFoot`), every other one to the page header (`pgHead`, `func="first"`). A credit with no `default-y` reads as 0,
+  so in a score whose page layout has a bottom margin it is a footer credit. A running element lays its `rend`s out in
+  3 × 3 cells by `halign` (none is left) and `valign` (none is middle), and is drawn as a `g.pgHead` or `g.pgFoot`
+  with each `rend` a `tspan.rend`. Upstream ignores `font-size` (the line that would read it is commented out), gives
+  each `rend` a generated id, makes it one text whatever line breaks it holds, and makes the footer with no `func`.
+  Credits on later pages and `<credit-image>` are not imported. The fork keeps all of this but for the four changes
+  below.
+- **Size.** A `font-size` that is a decimal number above 0 (MusicXML's `xs:decimal`, such as `12` or `12.5`, with no
+  unit) becomes the `rend`'s `fontsize` in points, drawn at that absolute size whatever the staff size: a point is
+  25.4 / 72 mm, so 14 pt is 494 drawing units at any `unit`. Any other value is ignored, and the credit is drawn at
+  the running element's own size, as upstream draws every credit: a CSS keyword such as `large`, a number with a unit
+  such as `12px`, an empty value, `0` and a negative number. That size ("Automatic") is the lyric font at staff size
+  100, which follows `unit`: 405 drawing units (about 11.5 pt) at the default `unit` 9, 393 at 8.75.
+- **Ids.** The `credit-words` `id` becomes the `rend`'s, so the drawn `tspan.rend` carries it. It goes through the
+  importer's id check (`SetIDFromNode`, see "MusicXML ids"): of two `credit-words` with one id, the first in the
+  document keeps it and the other keeps a generated id, with a warning. Credits are read before the parts, so a
+  direction child with a credit's id keeps a generated id; a note, rest, slur or measure is not checked, so one with a
+  credit's id has it too (invalid MusicXML; Folio's own files never repeat an id). A `credit-words` with no id has a
+  generated one, as upstream. With `svgBoundingBoxes`, the `tspan.rend`'s own bounding-box group is empty, as
+  upstream draws it: the box is in its `tspan.text`.
+- **The footer is page 1's.** The page footer made from credits gets `func="first"`. `Page::GetFooter` draws the
+  `first` footer on page 1, or the `all` one when there is none, and the `all` footer on later pages, so a copyright
+  line from a credit is drawn at the foot of page 1 only: under `footer` `encoded`, and also under `auto` and
+  `always`, where a score with any `pgFoot` gets no generated Verovio footer (`Doc::GenerateFooter`), as upstream.
+  `footer` `none` draws no footer, as upstream. Upstream's credit footer had no `func`, which `GetFooter` draws only
+  under `usePgFooterForAll`, and then on every page. **With `usePgFooterForAll` the credit footer is now drawn on no
+  page**: that option draws only a footer with no `func`, else the `all` one. Folio never sets it.
+- **Line breaks.** The text is split at each line break into lines, with an `lb` between them, as the importer
+  already splits `<words>`. The running element draws each line below the one before, in the same cell, at the same
+  x and alignment. A carriage return that ends a line (a Windows line end written `&#13;`; a literal one is already
+  read as a plain line break) is dropped. Other white space is kept: text that starts with a line break (an indented
+  `credit-words` over several lines) has an empty first line, while a line break at the very end adds none.
+- **No change without them.** A score whose credits have no numeric `font-size`, no id, no line break and no footer
+  credit is drawn as upstream draws it.
 
 ## Building
 
