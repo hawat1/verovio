@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2017
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: AddPageNum returns the rend it adds; AddRunningHead adds a running head.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_RUNNING_ELEMENT_H__
@@ -14,6 +15,7 @@
 namespace vrv {
 
 class Page;
+class Rend;
 class Staff;
 class TextElement;
 
@@ -91,8 +93,15 @@ public:
 
     /**
      * Add page numbering to the running element.
+     * Folio: returns the rend it adds, so that the caller can give it an id.
      */
-    void AddPageNum(data_HORIZONTALALIGNMENT halign, data_VERTICALALIGNMENT valign);
+    Rend *AddPageNum(data_HORIZONTALALIGNMENT halign, data_VERTICALALIGNMENT valign);
+
+    /**
+     * Folio: add a running head holding the text (UTF-8) to the running element, in the top center cell, at the size of
+     * the page number (small) and upright. Returns the rend it adds.
+     */
+    Rend *AddRunningHead(const std::string &text);
 
     //----------//
     // Functors //

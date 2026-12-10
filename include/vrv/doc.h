@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2005
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: GenerateFolioRunningElements (page numbers and the running head).
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_DOC_H__
@@ -108,6 +109,13 @@ public:
      * Generate a document pgHead from the MEI header if none is provided
      */
     void GenerateHeader();
+
+    /**
+     * Folio: add the page number (option pageNumbers) and the running head (runningHead) to an encoded pgHead or
+     * pgFoot with func="all", and the page number to the func="first" one with pageNumbersFirst, creating the elements
+     * that are missing. Called after GenerateHeader.
+     */
+    void GenerateFolioRunningElements();
 
     /**
      * Generate measure numbers from measure attributes

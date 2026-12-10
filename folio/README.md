@@ -27,6 +27,16 @@ change log below.
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-09: `include/vrv/options.h`, `src/options.cpp`, `include/vrv/doc.h`, `src/doc.cpp`, `src/toolkit.cpp`,
+  `include/vrv/runningelement.h`, `src/runningelement.cpp`: new options `pageNumbers` (default `none`),
+  `pageNumbersFirst` (default false) and `runningHead` (default empty). `Doc::GenerateFolioRunningElements`, called
+  by `Toolkit::LoadData` after `GenerateHeader`, adds to the score's encoded header or footer the page number, at one
+  of six places, from page 2 on (and on page 1 too with `pageNumbersFirst`), drawn by upstream's
+  `RunningElement::AddPageNum`, which now returns the `rend` it adds; and the running head (the new
+  `RunningElement::AddRunningHead`) at the top center of the header from page 2 on. Each gets a fixed id, and an area
+  it adds to gets an empty `first` element when it has none, so that page 1 does not draw them. Upstream numbered
+  pages only under `header` `auto`, in a score with no header of its own, and had no running head. With the defaults
+  nothing is added. See "Page numbers and running head (`pageNumbers`, `pageNumbersFirst`, `runningHead`)" below.
 - 2026-12-09: `src/iomusxml.cpp`: the MusicXML importer gives the `rend` it makes from a page-1 `<credit-words>` that
   element's `font-size` as its size in points when it is a decimal number above 0, and its `id` (through the
   duplicate check of "MusicXML ids"); it splits the text at line breaks into lines with an `lb` between them, dropping
@@ -597,6 +607,57 @@ and finds each drawn credit by its id. The fork's importer (the credit block of 
   `credit-words` over several lines) has an empty first line, while a line break at the very end adds none.
 - **No change without them.** A score whose credits have no numeric `font-size`, no id, no line break and no footer
   credit is drawn as upstream draws it.
+
+## Page numbers and running head (`pageNumbers`, `pageNumbersFirst`, `runningHead`)
+
+Folio's Composer numbers pages at the place the user picks, on page 1 or not, beside the score's credits, and can
+draw a running head (a title on the later pages). Upstream numbers pages only under `header` `auto`: at the top
+center from page 2, and only in a score with no header of its own, so never beside credits; it has no running head.
+Three fork options add them to the score's own (encoded) header and footer. `Doc::GenerateFolioRunningElements`
+(`src/doc.cpp`), called in `Toolkit::LoadData` right after `Doc::GenerateHeader`, adds them to the running elements
+of each visible score.
+
+- **`pageNumbers`** (`none`, the default, `top-left`, `top-center`, `top-right`, `bottom-left`, `bottom-center` or
+  `bottom-right`): the page number, drawn from page 2 on in that cell of the page header (`top-…`) or footer
+  (`bottom-…`). Upstream's `RunningElement::AddPageNum` adds it to the `pgHead` or `pgFoot` with `func="all"`: a
+  `rend` at font size `small`, with the column's `halign` and `valign` `top` in the header or `bottom` in the footer,
+  holding `– `, `<num label="page">#</num>` and ` –`. The `#` is replaced by the page's number when the page is drawn,
+  so page 2 reads `– 2 –`. The column gives the text anchor: start, middle or end.
+- **`pageNumbersFirst`** (a bool, default false): with a `pageNumbers` place, the page number is also drawn on page 1,
+  added the same way to the area's `func="first"` element, after what that element holds. In a cell with credits it
+  is drawn below them.
+- **`runningHead`** (a string, default empty): the text, drawn from page 2 on in the top center cell of the page
+  header. `RunningElement::AddRunningHead` adds it to the `func="all"` header as a `rend` at font size `small`,
+  upright, like the page number beside it. It is added before the page number, so a `top-center` number is drawn
+  below it. An empty string draws nothing.
+- **Which element.** The options add to the score's own `pgHead` or `pgFoot` with the `func` they need: an MEI
+  input's, or the credit header and footer the MusicXML importer makes, which are `first` elements (see "Credits").
+  When the score has none, the generator creates it. The elements it creates are marked generated, as
+  `GenerateHeader`'s are, so `getMEI` leaves them out. A `rend` added to an element of the score's own (the credits'
+  `first` header or footer, under `pageNumbersFirst`) cannot be marked, so `getMEI` writes it; Folio does not read it
+  back.
+- **Empty `first` elements.** `Page::GetHeader` and `GetFooter` draw the `first` element on page 1, and the `all` one
+  when there is none. So when the generator adds to an area's `all` element and the area has no `first` one, it adds
+  an empty `first` element (under `pageNumbersFirst`, one holding the number), and page 1 draws nothing that is meant
+  for the later pages. Upstream's generated header pairs its `all` element with a `first` one the same way. An empty
+  running element takes no height (`PgHead::GetTotalHeight`, `PgFoot::GetTotalHeight`), so page 1 is laid out as
+  without it. In an MEI input whose area has an `all` element and no `first` one, page 1 therefore stops drawing that
+  `all` element when an option adds to the area. `usePgHeaderForAll` and `usePgFooterForAll`, which Folio never sets,
+  draw the `all` element on every page, page 1 included, when the score has none with no `func`.
+- **Ids.** The page number's `rend` is `folio-page-number` in the `all` element and `folio-page-number-first` in the
+  `first` element, and the running head's is `folio-running-head`; the drawn `tspan.rend` carries it. A page draws one
+  header and one footer, so its SVG holds each id at most once. The ids are not checked against the score's: Folio's
+  Composer gives any element of the score that has one of them another id.
+- **Only in an encoded area.** Top places and the running head act only under `header` `encoded`, and bottom places
+  only under `footer` `encoded`. Under `none` the area draws nothing, as upstream. Under `header` `auto`, the header
+  `Doc::GenerateHeader` makes (the title and creators of the MEI header on page 1, a top-center page number from page
+  2) is unchanged, and the options add nothing to it, so a page never has two numbers there. For a score with no
+  credits, title or creators, `pageNumbers` `top-center` under `encoded` draws every page as `auto` does. Under
+  `footer` `auto` or `always` the options add nothing to the footer either.
+- **Read at load.** The options are read when the score is loaded (`loadData`). Changing them and calling `redoLayout`
+  neither adds nor removes a number or a head; load the score again.
+- **No change with the defaults.** With `pageNumbers` `none` and `runningHead` empty, nothing is added
+  (`pageNumbersFirst` alone adds nothing) and the SVG is as upstream.
 
 ## Building
 

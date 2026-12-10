@@ -5,6 +5,7 @@
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: option breaksSmartPb.
 // Modified for Folio, 2026-12: option svgLayoutData.
+// Modified for Folio, 2026-12: options pageNumbers, pageNumbersFirst and runningHead.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "options.h"
@@ -54,6 +55,11 @@ const std::map<int, std::string> Option::s_mensuralResponsiveness
 
 const std::map<int, std::string> Option::s_multiRestStyle = { { MULTIRESTSTYLE_auto, "auto" },
     { MULTIRESTSTYLE_default, "default" }, { MULTIRESTSTYLE_block, "block" }, { MULTIRESTSTYLE_symbols, "symbols" } };
+
+const std::map<int, std::string> Option::s_pageNumbers = { { PAGENUMBERS_none, "none" },
+    { PAGENUMBERS_top_left, "top-left" }, { PAGENUMBERS_top_center, "top-center" },
+    { PAGENUMBERS_top_right, "top-right" }, { PAGENUMBERS_bottom_left, "bottom-left" },
+    { PAGENUMBERS_bottom_center, "bottom-center" }, { PAGENUMBERS_bottom_right, "bottom-right" } };
 
 const std::map<int, std::string> Option::s_pedalStyle = { { PEDALSTYLE_NONE, "auto" }, { PEDALSTYLE_line, "line" },
     { PEDALSTYLE_pedstar, "pedstar" }, { PEDALSTYLE_altpedstar, "altpedstar" } };
@@ -1047,6 +1053,23 @@ Options::Options()
     m_header.SetInfo("Header", "Control header layout");
     m_header.Init(HEADER_auto, &Option::s_header);
     this->Register(&m_header, "header", &m_general);
+
+    // Folio
+    m_pageNumbers.SetInfo("Page numbers",
+        "Draw the page number from page 2 on, at this place of the encoded header (top) or footer (bottom) (Folio)");
+    m_pageNumbers.Init(PAGENUMBERS_none, &Option::s_pageNumbers);
+    this->Register(&m_pageNumbers, "pageNumbers", &m_general);
+
+    // Folio
+    m_pageNumbersFirst.SetInfo("Page numbers on page 1", "Also draw the page number of pageNumbers on page 1 (Folio)");
+    m_pageNumbersFirst.Init(false);
+    this->Register(&m_pageNumbersFirst, "pageNumbersFirst", &m_general);
+
+    // Folio
+    m_runningHead.SetInfo("Running head",
+        "Text drawn from page 2 on at the top center of the encoded header, above a page number there (Folio)");
+    m_runningHead.Init("");
+    this->Register(&m_runningHead, "runningHead", &m_general);
 
     m_humType.SetInfo("Humdrum type", "Include type attributes when importing from Humdrum");
     m_humType.Init(false);

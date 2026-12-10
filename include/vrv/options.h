@@ -5,6 +5,7 @@
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: option breaksSmartPb.
 // Modified for Folio, 2026-12: option svgLayoutData.
+// Modified for Folio, 2026-12: options pageNumbers, pageNumbersFirst and runningHead.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_OPTIONS_H__
@@ -89,6 +90,16 @@ enum option_MULTIRESTSTYLE {
     MULTIRESTSTYLE_symbols
 };
 
+enum option_PAGENUMBERS {
+    PAGENUMBERS_none = 0,
+    PAGENUMBERS_top_left,
+    PAGENUMBERS_top_center,
+    PAGENUMBERS_top_right,
+    PAGENUMBERS_bottom_left,
+    PAGENUMBERS_bottom_center,
+    PAGENUMBERS_bottom_right
+};
+
 enum option_SYSTEMDIVIDER { SYSTEMDIVIDER_none = 0, SYSTEMDIVIDER_auto, SYSTEMDIVIDER_left, SYSTEMDIVIDER_left_right };
 
 enum option_SMUFLTEXTFONT { SMUFLTEXTFONT_embedded = 0, SMUFLTEXTFONT_linked, SMUFLTEXTFONT_none };
@@ -158,6 +169,7 @@ public:
     static const std::map<int, std::string> s_ligatureOblique;
     static const std::map<int, std::string> s_mensuralResponsiveness;
     static const std::map<int, std::string> s_multiRestStyle;
+    static const std::map<int, std::string> s_pageNumbers;
     static const std::map<int, std::string> s_pedalStyle;
     static const std::map<int, std::string> s_systemDivider;
     static const std::map<int, std::string> s_smuflTextFont;
@@ -649,6 +661,9 @@ public:
     OptionBool m_evenNoteSpacing;
     OptionIntMap m_footer;
     OptionIntMap m_header;
+    OptionIntMap m_pageNumbers;
+    OptionBool m_pageNumbersFirst;
+    OptionString m_runningHead;
     OptionBool m_humType;
     OptionBool m_incip;
     OptionBool m_justifyVertically;

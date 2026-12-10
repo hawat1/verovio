@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     17/10/2013
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: LoadData calls Doc::GenerateFolioRunningElements after GenerateHeader.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "toolkit.h"
@@ -832,6 +833,9 @@ bool Toolkit::LoadData(const std::string &data, bool resetLogBuffer)
     if (m_options->m_header.GetValue() == HEADER_auto) {
         m_doc.GenerateHeader();
     }
+    // Folio: page numbers and the running head (pageNumbers, pageNumbersFirst, runningHead), in an encoded header or
+    // footer
+    m_doc.GenerateFolioRunningElements();
 
     // generate missing measure numbers
     // TODO better move this to PrepareData()

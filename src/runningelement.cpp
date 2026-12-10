@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2017
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: AddPageNum returns the rend it adds; AddRunningHead adds a running head.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "runningelement.h"
@@ -151,7 +152,7 @@ void RunningElement::LoadFooter(const Doc *doc)
     this->AddChild(fig);
 }
 
-void RunningElement::AddPageNum(data_HORIZONTALALIGNMENT halign, data_VERTICALALIGNMENT valign)
+Rend *RunningElement::AddPageNum(data_HORIZONTALALIGNMENT halign, data_VERTICALALIGNMENT valign)
 {
     Rend *rend = new Rend();
     data_FONTSIZE fs;
@@ -173,6 +174,24 @@ void RunningElement::AddPageNum(data_HORIZONTALALIGNMENT halign, data_VERTICALAL
     rend->AddChild(num);
     rend->AddChild(dash2);
     this->AddChild(rend);
+    return rend;
+}
+
+Rend *RunningElement::AddRunningHead(const std::string &text)
+{
+    Rend *rend = new Rend();
+    // As the page number: small and upright
+    data_FONTSIZE fs;
+    fs.SetTerm(FONTSIZETERM_small);
+    rend->SetFontsize(fs);
+    rend->SetHalign(HORIZONTALALIGNMENT_center);
+    rend->SetValign(VERTICALALIGNMENT_top);
+    Text *headText = new Text();
+    headText->SetText(UTF8to32(text));
+
+    rend->AddChild(headText);
+    this->AddChild(rend);
+    return rend;
 }
 
 //----------------------------------------------------------------------------
