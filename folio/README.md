@@ -27,6 +27,9 @@ change log below.
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-10: release `folio-6.4.1.9`, built with `bash folio/build.sh 9` from the commit that adds this line. New
+  in it: the changes dated 2026-12-09 below; those dated 2026-12-08 and 2026-12-06 shipped in `folio-6.4.1.8` and
+  earlier releases.
 - 2026-12-09: `include/vrv/options.h`, `src/options.cpp`, `include/vrv/doc.h`, `src/doc.cpp`, `src/toolkit.cpp`,
   `include/vrv/runningelement.h`, `src/runningelement.cpp`: new options `pageNumbers` (default `none`),
   `pageNumbersFirst` (default false) and `runningHead` (default empty). `Doc::GenerateFolioRunningElements`, called
