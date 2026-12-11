@@ -27,6 +27,11 @@ modification note in the file and a line in the change log below.
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-11: `src/iomusxml.cpp`, `src/artic.cpp`: with `markFixes`, the MusicXML importer makes an `artic` from each
+  `<stress>` and `<unstress>` (`artic` `stress` or `unstress`); without it, it drops them, as upstream does.
+  `Artic::GetArticGlyph` draws `stress` as E4B6 above and E4B7 below, and `unstress` as E4B8 above and E4B9 below, and
+  both are placed outside the staff, as the accent is (`Artic::s_outStaffArtic`). Upstream drew no glyph for either.
+  On by default: an MEI `<artic artic="stress|unstress">` draws. See "Mark corrections (`markFixes`)" below.
 - 2026-12-10: `data/Bravura.xml`, `data/Petaluma.xml`, `data/Gootville.xml`, and in each of those fonts' folders
   the new files `E4CF.xml` and `E4D0.xml`: the glyphs `breathMarkTick` (E4CF) and `breathMarkUpbow` (E4D0), added by
   hand. Upstream's font data has neither. On by default: a file that names either glyph draws it. See "Mark
@@ -286,7 +291,7 @@ id is not used; a pedal's stop is a `pedal` of its own and keeps its id.
 
 | MusicXML element | Drawn as | Its id |
 |---|---|---|
-| A child of `<articulations>` that Verovio draws as an articulation: `accent`, `strong-accent`, `soft-accent`, `staccato`, `staccatissimo`, `spiccato`, `tenuto`, `doit`, `falloff`, `plop`, `scoop` | `artic`, in the note or rest (or the chord, for a chord's first note) | Kept or derived |
+| A child of `<articulations>` that Verovio draws as an articulation: `accent`, `strong-accent`, `soft-accent`, `staccato`, `staccatissimo`, `spiccato`, `tenuto`, `doit`, `falloff`, `plop`, `scoop`, and with `markFixes` `stress` and `unstress` (see "Mark corrections (`markFixes`)") | `artic`, in the note or rest (or the chord, for a chord's first note) | Kept or derived |
 | `<detached-legato>` | Two `artic`s, a staccato and a tenuto | The staccato's kept or derived; the tenuto's the same plus `.tenuto` |
 | A child of `<technical>` but `<fingering>`, `<string>`, `<fret>` and `<thumb-position>`: `up-bow`, `down-bow`, `harmonic`, `open-string`, `stopped`, `snap-pizzicato`, … | `artic` with `type="technical"`, as for articulations | Kept or derived |
 | `<fingering>` | `fing`, one per element | Kept or derived |
@@ -858,14 +863,31 @@ difference outside its named table. The corrections:
   - `include/vrv/smufl.h`, generated from `fonts/supported.xml` too, has no names for them; the importer writes their
     codes.
   - **Regenerating a font's data with `fonts/generate.py` drops them.** After a font update, add them again.
+- **Stress and unstress.** Upstream's importer drops every `<stress>` and `<unstress>`, and upstream draws no glyph
+  for an `artic` with either value. With `markFixes`, the importer makes an `artic` from each, with `artic` `stress`
+  or `unstress`, its placement, its color and its id (kept or derived, as "Mark ids" says: `n12.stress`). It is drawn
+  outside the staff, as an accent is, with the glyph for its place:
+
+  | MusicXML     | Above                     | Below                     |
+  | ------------ | ------------------------- | ------------------------- |
+  | `<stress>`   | E4B6 `articStressAbove`   | E4B7 `articStressBelow`   |
+  | `<unstress>` | E4B8 `articUnstressAbove` | E4B9 `articUnstressBelow` |
+
+  Bravura, Leipzig, Leland and Petaluma have all four glyphs. Gootville has the stress glyphs only, and takes the
+  unstress glyphs from the fallback font (Leipzig by default). A `<stress>` or `<unstress>` written in `<technical>`,
+  which MusicXML does not allow, is read as the other children of `<technical>` are: without `markFixes`, as upstream
+  reads it (an `artic` with no value, which draws nothing); with it, as that mark.
 
 **On by default:**
 
-- **MEI input:** an MEI `<breath>` with `glyph.num` or `glyph.name` draws that glyph (upstream: a comma).
+- **MEI input:** an MEI `<breath>` with `glyph.num` or `glyph.name` draws that glyph (upstream: a comma), and an MEI
+  `<artic artic="stress|unstress">` draws (upstream: nothing).
 - **Any input that names the tick or up-bow glyph:** the two glyphs added to Bravura, Petaluma and Gootville are
   found wherever a file names them: a MusicXML `<symbol>` or `smufl` attribute, or an MEI `glyph.name` or `glyph.num`
   on any element. Such a mark draws that glyph in those fonts (upstream finds none, and draws nothing or the
   element's usual glyph). Folio writes no such file, and none is in the parity corpus.
+
+These are this release's only changes outside `markFixes`.
 
 ## Building
 

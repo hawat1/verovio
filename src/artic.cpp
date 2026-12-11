@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2014
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: stress and unstress draw their glyphs, outside the staff as the accent does.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "artic.h"
@@ -26,10 +27,11 @@
 
 namespace vrv {
 
+// Folio: stress and unstress (the last two) are accent-family marks, placed outside the staff as the accent is
 const std::vector<data_ARTICULATION> Artic::s_outStaffArtic
     = { ARTICULATION_acc, ARTICULATION_acc_soft, ARTICULATION_dnbow, ARTICULATION_marc, ARTICULATION_upbow,
           ARTICULATION_harm, ARTICULATION_snap, ARTICULATION_fingernail, ARTICULATION_damp, ARTICULATION_dampall,
-          ARTICULATION_lhpizz, ARTICULATION_open, ARTICULATION_stop };
+          ARTICULATION_lhpizz, ARTICULATION_open, ARTICULATION_stop, ARTICULATION_stress, ARTICULATION_unstress };
 
 const std::vector<data_ARTICULATION> Artic::s_aboveStaffArtic = { ARTICULATION_dnbow, ARTICULATION_marc,
     ARTICULATION_upbow, ARTICULATION_harm, ARTICULATION_snap, ARTICULATION_fingernail, ARTICULATION_damp,
@@ -173,6 +175,9 @@ char32_t Artic::GetArticGlyph(data_ARTICULATION artic, data_STAFFREL place) cons
             case ARTICULATION_stacciss: return SMUFL_E4A8_articStaccatissimoWedgeAbove;
             case ARTICULATION_marc: return SMUFL_E4AC_articMarcatoAbove;
             case ARTICULATION_spicc: return SMUFL_E4A6_articStaccatissimoAbove;
+            // Folio: stress and unstress (upstream: none)
+            case ARTICULATION_stress: return SMUFL_E4B6_articStressAbove;
+            case ARTICULATION_unstress: return SMUFL_E4B8_articUnstressAbove;
             // case ARTICULATION_doit;
             // case ARTICULATION_scoop;
             // case ARTICULATION_rip;
@@ -212,6 +217,9 @@ char32_t Artic::GetArticGlyph(data_ARTICULATION artic, data_STAFFREL place) cons
             case ARTICULATION_stacciss: return SMUFL_E4A9_articStaccatissimoWedgeBelow;
             case ARTICULATION_marc: return SMUFL_E4AD_articMarcatoBelow;
             case ARTICULATION_spicc: return SMUFL_E4A7_articStaccatissimoBelow;
+            // Folio: stress and unstress (upstream: none)
+            case ARTICULATION_stress: return SMUFL_E4B7_articStressBelow;
+            case ARTICULATION_unstress: return SMUFL_E4B9_articUnstressBelow;
             case ARTICULATION_dnbow: return SMUFL_E611_stringsDownBowTurned;
             case ARTICULATION_upbow: return SMUFL_E613_stringsUpBowTurned;
             case ARTICULATION_harm: return SMUFL_E614_stringsHarmonic;

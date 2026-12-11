@@ -20,6 +20,7 @@
 // Modified for Folio, 2026-12: arpeggios, tuplets and lyrics (on the verse) keep their id or take a derived one.
 // Modified for Folio, 2026-12: harmony, figured bass, octave-shift, pedal, bracket and principal-voice keep their id.
 // Modified for Folio, 2026-12: with markFixes, breath-mark and caesura values set the glyph.num they are drawn with.
+// Modified for Folio, 2026-12: with markFixes, <stress> and <unstress> become artics (upstream drops them).
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -3883,6 +3884,11 @@ void MusicXmlInput::ReadMusicXmlNote(
             for (pugi::xml_node articulation : articulations.children()) {
                 Artic *artic = new Artic();
                 data_ARTICULATION articVal = ConvertArticulations(articulation.name());
+                // Folio: without markFixes, stress and unstress are dropped, as upstream drops them
+                if (!m_doc->GetOptions()->m_markFixes.GetValue()
+                    && (articVal == ARTICULATION_stress || articVal == ARTICULATION_unstress)) {
+                    articVal = ARTICULATION_NONE;
+                }
                 const bool detachedLegato = !std::strcmp(articulation.name(), "detached-legato");
                 if (detachedLegato) {
                     // we need to split up this one
@@ -3989,6 +3995,12 @@ void MusicXmlInput::ReadMusicXmlNote(
                     pugi::xml_node articulation = technicalChild;
                     Artic *artic = new Artic();
                     data_ARTICULATION articVal = ConvertArticulations(articulation.name());
+                    // Folio: a <stress> or <unstress> misplaced in <technical> stays as upstream reads it without
+                    // markFixes (an artic with no value)
+                    if (!m_doc->GetOptions()->m_markFixes.GetValue()
+                        && (articVal == ARTICULATION_stress || articVal == ARTICULATION_unstress)) {
+                        articVal = ARTICULATION_NONE;
+                    }
                     if (articVal != ARTICULATION_NONE) artic->SetArtic({ articVal });
                     artic->SetColor(articulation.attribute("color").as_string());
                     artic->SetGlyphName(articulation.attribute("smufl").as_string());
@@ -5196,8 +5208,10 @@ data_ARTICULATION MusicXmlInput::ConvertArticulations(const std::string &value)
         { "spiccato", ARTICULATION_spicc }, //
         { "staccatissimo", ARTICULATION_stacciss }, //
         { "staccato", ARTICULATION_stacc }, //
+        { "stress", ARTICULATION_stress }, // Folio: the call sites drop it without markFixes
         { "strong-accent", ARTICULATION_marc }, //
         { "tenuto", ARTICULATION_ten }, //
+        { "unstress", ARTICULATION_unstress }, // Folio: the call sites drop it without markFixes
         // technical
         { "bend", ARTICULATION_bend }, //
         { "double-tongue", ARTICULATION_dbltongue }, //
