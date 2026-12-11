@@ -357,9 +357,9 @@ already draws, in vu (half a staff space, so vu = tenths / 5); y is up in both. 
 
 ### How a stop is paired with its start
 
-A stop's offsets go to the slur or hairpin its start made, so the stop must be paired with the right start. The
-importer reads parts one after another, each part's measures in order, and each measure in document order (voices
-after `<backup>` come later). It pairs them as upstream does:
+A stop's offsets go to the slur or hairpin its start made, and a stop ends the line its start opened, so the stop
+must be paired with the right start. The importer reads parts one after another, each part's measures in order, and
+each measure in document order (voices after `<backup>` come later). It pairs them as upstream does:
 
 - **Slurs**, keyed by `number` alone (a missing `number`, or one below 1, is 1); neither the staff nor the voice
   counts. The open and waiting lists are kept for the whole score, not reset per part (valid MusicXML closes every
@@ -386,6 +386,42 @@ after `<backup>` come later). It pairs them as upstream does:
     it and becomes the hairpin's `endho` when the start takes it. A stop that no start takes by the end of its
     measure is dropped without a warning; a hairpin still open at the end of its part is left without an end, with
     a warning.
+- **Dashes** (`iomusxml.cpp:2591-2657`, `:2706-2722`, `:2784-2802`; per part, cleared at `:2115-2121`). Keyed by
+  `number` (missing or below 1 is 1) and a staff key; neither the voice nor the placement counts.
+  - A `<dashes>` or `<bracket>` that is the first child of the `<direction-type>` right after the words' or
+    dynamics' opens an extender on the `dir` or `dynam` made from them. Its staff key is the direction's `<staff>`
+    plus the staves of earlier parts, or, without `<staff>`, the staves of earlier parts (1 in the first part).
+  - A `<dashes type="stop">`, or a `<bracket type="stop">`, in a direction's **first** `<direction-type>` closes
+    **every** open extender of its part with its number and staff key, ending it at the stop. Its key is its
+    `<staff>` plus the staves of earlier parts, or 1 without one. A bracket stop also closes the earliest open
+    bracket (`:2559-2572`). An extender still open at the end of its part is left without an end, with a warning.
+  - So in any part after the first, a start with `<staff>` and a stop without it do not pair; and once the earlier
+    parts hold two or more staves in all (the third of single-staff parts, or any part after a piano), neither do a
+    start and a stop both without `<staff>`. Write `<staff>` on both, as Composer does.
+  - A `<dashes type="start">` in a direction's first `<direction-type>`, not after words, extends instead the latest
+    `dir` or `dynam` of the same measure and placement whose staff equals the key plus the staves of earlier parts
+    again (upstream adds them twice, `:2628`, `:2639`).
+- **Pedal lines** (`preparedatafunctor.cpp:977-1018`, after import). Every `<pedal>` but `continue` in a direction's
+  first `<direction-type>` makes a `pedal` (`iomusxml.cpp:2951-2997`), unless the `<direction>` also holds a
+  `<wedge type="continue">` (see Hairpins); `number` is not read. A stop's timestamp is a tenth of a beat before its
+  place (`:2988`).
+  - Pedals drawn as lines (`line="yes"`) are listed in score order; at the end of each measure, each start (`down`)
+    still listed is ended by the first listed pedal on the same staff that is not a start, and both leave the list.
+  - A `change` ends the line it meets and opens none: nothing is drawn from the change to the stop (F10-10).
+  - A pedal that is not a start and that no start takes, such as the stop after a change, stays listed. It ends the
+    next line that starts on its staff, before that line's start, so that line is not drawn (Verovio warns that it
+    "could not be set as running").
+- **Wavy lines** (`iomusxml.cpp:4200-4252`; score-wide, cleared at `:1551-1556`). A `<wavy-line type="start">` opens
+  a trill line keyed by its `number` as written, a missing one being 0, so `number="1"` and no number do not pair.
+  - The note's first `<wavy-line type="stop">` closes every open line with its number, in any part, ending it at the
+    end of the stop's note (at its start when that note is followed by a chord note, `:4051`). A line still open at
+    the end of the score is left without an end, with a warning.
+  - A note's start is read before its stop, so a stop written before a start with the same number on one note
+    closes the line that note starts too, at the end of the note.
+- **Glissandi and slides** (`iomusxml.cpp:4094-4126`; score-wide, cleared at `:1545-1550`). Keyed by element
+  (`glissando` or `slide`) and `number` as written (missing is 0). Every stop closes every open one of its element
+  with its number, ending it on the stop's note (a chord's first child); a stop with none open is ignored (it does
+  not wait for a later start, as a slur's stop does).
 - Within one `<note>` or `<direction>`, slurs and wedges are read in document order.
 
 ## MusicXML stem length
