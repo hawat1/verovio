@@ -18,6 +18,7 @@
 // Modified for Folio, 2026-12: articulations, technical marks and fingerings keep their id or take a derived one.
 // Modified for Folio, 2026-12: ornaments, breath marks, caesuras and tremolos keep their id or take a derived one.
 // Modified for Folio, 2026-12: arpeggios, tuplets and lyrics (on the verse) keep their id or take a derived one.
+// Modified for Folio, 2026-12: harmony, figured bass, octave-shift, pedal, bracket and principal-voice keep their id.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -2572,6 +2573,8 @@ void MusicXmlInput::ReadMusicXmlDirection(
         }
         else {
             BracketSpan *bracketSpan = new BracketSpan();
+            // Folio: a bracket that is not a stop gives its id; a stop's is not used, as it makes no element
+            this->SetIDFromNode(bracketSpan, bracket);
             musicxml::OpenSpanner openBracket(voiceNumber, m_measureCounts.at(measure));
             bracketSpan->SetColor(bracket.attribute("color").as_string());
             bracketSpan->SetLform(
@@ -2925,6 +2928,8 @@ void MusicXmlInput::ReadMusicXmlDirection(
         }
         else {
             Octave *octave = new Octave();
+            // Folio: an octave shift that is not a stop gives its id; a stop's is not used, as it makes no element
+            this->SetIDFromNode(octave, xmlShift);
             octave->SetColor(xmlShift.attribute("color").as_string());
             octave->SetDisPlace(octave->AttOctaveDisplacement::StrToStaffrelBasic(placeStr.c_str()));
             octave->SetN(xmlShift.attribute("number").as_string());
@@ -2950,6 +2955,8 @@ void MusicXmlInput::ReadMusicXmlDirection(
         bool pedalLine = xmlPedal.attribute("line").as_bool();
         if (pedalType != "continue") {
             Pedal *pedal = new Pedal();
+            // Folio: every pedal made gives its own id, a stop's included (a stop is a pedal of its own)
+            this->SetIDFromNode(pedal, xmlPedal);
             pedal->SetColor(xmlPedal.attribute("color").as_string());
             // pedal->SetN(xmlPedal.attribute("number").as_string());
             if (!placeStr.empty()) pedal->SetPlace(pedal->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str()));
@@ -3005,6 +3012,8 @@ void MusicXmlInput::ReadMusicXmlDirection(
         else {
             // std::string symbol = lead.node().attribute("symbol").as_string();
             BracketSpan *bracketSpan = new BracketSpan();
+            // Folio: a principal-voice that is not a stop gives its id; a stop's is not used, as it makes no element
+            this->SetIDFromNode(bracketSpan, lead);
             musicxml::OpenSpanner openBracket(voiceNumber, m_measureCounts.at(measure));
             bracketSpan->SetColor(lead.attribute("color").as_string());
             // bracketSpan->SetPlace(bracketSpan->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str()));
@@ -3120,6 +3129,8 @@ void MusicXmlInput::ReadMusicXmlFigures(pugi::xml_node node, Measure *measure)
     if (figures.empty()) return;
 
     Harm *harm = new Harm();
+    // Folio: the harm holding the figures takes the <figured-bass>'s id
+    this->SetIDFromNode(harm, node);
     Fb *fb = new Fb();
     for (F *fig : figures) {
         fb->AddChild(fig);
@@ -3178,6 +3189,8 @@ void MusicXmlInput::ReadMusicXmlHarmony(pugi::xml_node node, Measure *measure)
             + ConvertAlterToSymbol(bass.child("bass-alter").text().as_string());
     }
     Harm *harm = new Harm();
+    // Folio: the harm takes the <harmony>'s id
+    this->SetIDFromNode(harm, node);
     Text *text = new Text();
     text->SetText(UTF8to32(harmText));
     harm->SetPlace(harm->AttPlacementRelStaff::StrToStaffrel(node.attribute("placement").as_string()));

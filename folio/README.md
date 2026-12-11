@@ -27,6 +27,11 @@ change log below.
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-10: `src/iomusxml.cpp`: the MusicXML importer gives the `harm` it makes from a `<harmony>` or a
+  `<figured-bass>`, the `octave` from an `<octave-shift>`, each `pedal` from its `<pedal>` (a stop's included) and
+  the `bracketSpan` from a `<bracket>` or a `<principal-voice>` that element's `id` (`SetIDFromNode`, through the
+  duplicate check of "MusicXML ids"); none is derived. Upstream gave them generated ids. The stop of an octave
+  shift, a bracket or a principal-voice line makes no element, and its id is not used. See "Mark ids" below.
 - 2026-12-10: `src/iomusxml.cpp`: the MusicXML importer gives each `arpeg`, `tuplet` and `verse` it makes the `id`
   of the element that makes it, or when it has none an id derived from its `<note>`'s, as for the marks in the lines
   below: an `arpeg`'s from the `<arpeggiate>` or `<non-arpeggiate>` that makes it (one that joins an arpeggio already
@@ -194,17 +199,18 @@ fork's importer (`MusicXmlInput::SetIDFromNode(s)` in `src/iomusxml.cpp`) assign
 
 - **Which children keep their ids.** Exactly these direction children: `<words id>` becomes the `dir`'s id,
   `<dynamics id>` the `dynam`'s, `<rehearsal id>` the `reh`'s, `<metronome id>` the `tempo`'s, the `id` of a
-  start `<wedge>` (`crescendo` or `diminuendo`) the `hairpin`'s, and `<coda id>` or `<segno id>` the `repeatMark`'s
-  (when the direction has no words). A `<symbol>`, `<coda>` or `<segno>` drawn in a `dir` together with words
-  can give the `dir` its id under the merged-children rule below. Outside directions, `<notations><dynamics id>`
-  becomes its `dynam`'s id. Wedge, coda, segno and notation dynamics ids were already kept upstream; they now go
-  through the same duplicate check. (Notes, rests, slurs, ties, fermatas and accidentals keep their ids as
-  upstream. The marks written in a note keep theirs, or take one derived from the note's, as "Mark ids" below
-  says.)
-- **Other direction children do not keep their ids yet.** `<pedal>`, `<octave-shift>`, `<bracket>` and
-  `<principal-voice>` make elements with generated ids; `<dashes>` (an extender line on a `dir` or `dynam`) and a
-  stop `<wedge>` make no element of their own. Every other direction child is either not imported or drawn
-  without its id.
+  start `<wedge>` (`crescendo` or `diminuendo`) the `hairpin`'s, `<coda id>` or `<segno id>` the `repeatMark`'s
+  (when the direction has no words), and the `id` of an `<octave-shift>`, `<pedal>`, `<bracket>` or
+  `<principal-voice>` the line's or pedal's, as "Mark ids" below lists (a stop's is not used, but a pedal stop's).
+  A `<symbol>`, `<coda>` or `<segno>` drawn in a `dir` together with words can give the `dir` its id under the
+  merged-children rule below. Outside directions, `<notations><dynamics id>` becomes its `dynam`'s id, and
+  `<harmony id>` and `<figured-bass id>` their `harm`'s. Wedge, coda, segno and notation dynamics ids were already
+  kept upstream; they now go through the same duplicate check. (Notes, rests, slurs, ties, fermatas and accidentals
+  keep their ids as upstream. The marks written in a note keep theirs, or take one derived from the note's, as
+  "Mark ids" below says.)
+- **Direction children that make no element.** `<dashes>` (an extender line on a `dir` or `dynam`) and a stop
+  `<wedge>` make no element of their own, so their ids are not used. Every other direction child is either not
+  imported or drawn without its id.
 - **Merged children: the first child wins.** Verovio draws some directions with several `<direction-type>`
   children as one element: words and dynamics become one `dynam` (and words starting "cresc", "dim" or "decresc"
   become a `dynam` too); words and a metronome become one `tempo`. That element takes the id of the first of
@@ -212,15 +218,14 @@ fork's importer (`MusicXmlInput::SetIDFromNode(s)` in `src/iomusxml.cpp`) assign
   drawing carries them. Children that Verovio draws as separate elements (words and a wedge, for example) each
   keep their own id.
 - **No direction-child id twice.** Among the elements made from direction children, an id is given to one element
-  only. Credits and the marks of "Mark ids" share the check, so no two of all these elements are given one id. The
-  check does not compare against ids on notes, slurs, measures or other elements, so invalid MusicXML that repeats
-  one of those ids on a direction child or a mark still gives two elements that id; Folio's own files never repeat an
-  id. When a child's id is already taken, the next child with an unused id gives the id; if there is none, the
-  element keeps a generated id. If the id was taken by another
-  child (invalid MusicXML that repeats an id), the importer logs a warning. If it was taken by the same child,
-  drawn in two elements (words with dynamics and a metronome, which Verovio puts both in a `dynam` and in a
-  `tempo`), the input is valid: the `dynam`, made first, has the id, and the importer only logs it as
-  information.
+  only. Credits and the elements of "Mark ids" (marks, chord symbols, figured bass) share the check, so no two of all
+  these elements are given one id. The check does not compare against ids on notes, slurs, measures or other
+  elements, so invalid MusicXML that repeats one of those ids on a direction child or a mark still gives two
+  elements that id; Folio's own files never repeat an id. When a child's id is already taken, the next child with an
+  unused id gives the id; if there is none, the element keeps a generated id. If the id was taken by another child
+  (invalid MusicXML that repeats an id), the importer logs a warning. If it was taken by the same child, drawn in two
+  elements (words with dynamics and a metronome, which Verovio puts both in a `dynam` and in a `tempo`), the input is
+  valid: the `dynam`, made first, has the id, and the importer only logs it as information.
 - **The `<direction>`'s own id is not used.** One direction can produce several elements, so its id would be
   ambiguous. Put the id on the child.
 - **Only the first `<direction-type>` is read for rehearsal, pedal, coda, segno and octave shift.** Upstream
@@ -257,6 +262,12 @@ mark by computing the same string, so the rule is exact:
 `.` is valid in an XML id and never appears in the ids Folio generates (`folio-note-…`, `folio-mark-…` and others)
 or in those Verovio generates (a letter and base-36 digits), so a derived id cannot equal a generated one.
 
+Chord symbols (`<harmony>`), figured bass (`<figured-bass>`) and the lines and pedals written in a `<direction>`
+(`<octave-shift>`, `<pedal>`, `<bracket>`, `<principal-voice>`) are not marks of a note, and MusicXML 4.0 allows an
+`id` on each. The importer keeps it (`SetIDFromNode`, through the same duplicate check) and never derives one:
+without an `id`, or with one already given, the element keeps a generated id. A line's stop makes no element, so its
+id is not used; a pedal's stop is a `pedal` of its own and keeps its id.
+
 | MusicXML element | Drawn as | Its id |
 |---|---|---|
 | A child of `<articulations>` that Verovio draws as an articulation: `accent`, `strong-accent`, `soft-accent`, `staccato`, `staccatissimo`, `spiccato`, `tenuto`, `doit`, `falloff`, `plop`, `scoop` | `artic`, in the note or rest (or the chord, for a chord's first note) | Kept or derived |
@@ -275,6 +286,12 @@ or in those Verovio generates (a letter and base-36 digits), so a derived id can
 | `<arpeggiate>`, `<non-arpeggiate>` | `arpeg` (with `order="nonarp"`, drawn as a bracket, for `<non-arpeggiate>`), on the note, or the chord for a chord's first note; the notes and chords of the part's measure with an `<arpeggiate>` or `<non-arpeggiate>` of the same `number` at the same onset, on any staff, join it | Kept or derived, from the first of them read, which makes the `arpeg`. The ids of the later ones, on a chord's later notes or on another staff's notes (a cross-staff arpeggio), are not used |
 | `<tuplet type="start">` | `tuplet` holding the notes from this one to its stop | Kept or derived: `n12.tuplet`. A later chord note's, and the stop's, give none |
 | `<lyric>` with a `<text>` | `verse` of the note, or of the chord for a chord's first note (where a chord's lyrics are written: they go on the chord's `verse`, as upstream); its `syl`s keep generated ids | Kept or derived: `n12.lyric`, then `n12.lyric.2` for the note's second `<lyric>`. A `<lyric>` without `<text>`, or on a rest, makes no `verse` and gives none, though it counts for the ordinal. The empty `verse` the importer adds to the next note to end an extender (`<extend type="stop">`) keeps a generated id |
+| `<harmony>` | `harm` holding the chord symbol's text | Kept |
+| `<figured-bass>` | `harm` holding an `fb`; one with `print-object="no"`, or with no figure, makes none | Kept |
+| An `<octave-shift>` that is not a stop (`up`, `down`; upstream also makes one from `continue`) | `octave` | Kept; the stop's gives none |
+| A `<pedal>` that is not `continue` (`start`, `stop`, `change`, `sostenuto`, …) | `pedal`, one per element: a sign, or with `line="yes"` the line, drawn by the start (its stop draws nothing) | Kept, each its own: a stop's too |
+| A `<bracket>` that is not a stop | `bracketSpan` | Kept; the stop's gives none |
+| A `<principal-voice>` that is not a stop | `bracketSpan` with `type="principal-voice"`. No Hauptstimme or Nebenstimme sign is drawn: at most a bare hook at each end, and no line | Kept; the stop's gives none |
 
 **What the importer reads of a note's marks** (upstream; the fork does not change it). The marks in this section are
 read from the note's first `<notations>` that does not have `print-object="no"`, but for the reads of tuplets and
