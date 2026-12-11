@@ -29,7 +29,8 @@ each release, above the changes new in it.
 
 - 2026-12-10: `data/Bravura.xml`, `data/Petaluma.xml`, `data/Gootville.xml`, and in each of those fonts' folders
   the new files `E4CF.xml` and `E4D0.xml`: the glyphs `breathMarkTick` (E4CF) and `breathMarkUpbow` (E4D0), added by
-  hand. Upstream's font data has neither. See "Mark corrections (`markFixes`)" below.
+  hand. Upstream's font data has neither. On by default: a file that names either glyph draws it. See "Mark
+  corrections (`markFixes`)" below.
 - 2026-12-10: `include/vrv/options.h`, `src/options.cpp`, `src/iomusxml.cpp`: new option `markFixes` (default
   false). With it, the MusicXML importer gives a `breath` the `glyph.num` its `<breath-mark>`'s value names, and a
   `caesura` the one its `<caesura>`'s value names, and each is drawn with that glyph. Without it, nothing changes.
@@ -818,9 +819,10 @@ of each visible score.
 
 Upstream's MusicXML importer draws some marks wrongly, or drops them. The fork option `markFixes` (a bool, default
 false), which Folio's Composer sets, corrects them. Every correction in the importer runs only with it: without it,
-every MusicXML file draws as upstream draws it, so Folio's parity check (`npm run parity:verovio`), which leaves the
-option out, still finds its corpus identical. Folio's `npm run parity:mark-fixes` engraves that corpus with the option
-on and off, and fails on any difference outside its named table. The corrections:
+every MusicXML file draws as upstream draws it, unless it names the tick or up-bow glyph directly (see "On by default"
+below), so Folio's parity check (`npm run parity:verovio`), which leaves the option out, still finds its corpus
+identical. Folio's `npm run parity:mark-fixes` engraves that corpus with the option on and off, and fails on any
+difference outside its named table. The corrections:
 
 - **Breath-mark and caesura values.** Upstream draws every `<breath-mark>` as a comma and every `<caesura>` as the
   plain caesura, whatever its value. With `markFixes`, the importer sets the `breath`'s or `caesura`'s `glyph.num`
@@ -845,7 +847,7 @@ on and off, and fails on any difference outside its named table. The corrections
   would not work: Leipzig, a fallback font, has neither, and a fallback font must hold every listed glyph
   (`Resources::LoadFont` fails one with fewer than `SMUFL_COUNT`). So the fork adds both, outside
   `fonts/supported.xml`, to the three fonts whose sources have them: **Bravura, Petaluma and Gootville**. Leipzig and
-  Leland have neither, and draw a tick or up-bow breath mark as the comma.
+  Leland have neither, and draw a tick or up-bow breath mark as the comma (with the default fallback font, Leipzig).
   - Each glyph file holds the path of the glyph with that `unicode` in `fonts/<Font>/<Font>.svg`, in the form
     `generate.py` writes. Each row in `data/<Font>.xml`, beside its E4CE row, takes its box from the font metadata's
     `glyphBBoxes` × 250, and its advance from `glyphAdvanceWidths` × 250 in Bravura, or from the SVG glyph's
@@ -856,8 +858,13 @@ on and off, and fails on any difference outside its named table. The corrections
     codes.
   - **Regenerating a font's data with `fonts/generate.py` drops them.** After a font update, add them again.
 
-**On by default, for MEI input only:** an MEI `<breath>` with `glyph.num` or `glyph.name` draws that glyph (upstream:
-a comma).
+**On by default:**
+
+- **MEI input:** an MEI `<breath>` with `glyph.num` or `glyph.name` draws that glyph (upstream: a comma).
+- **Any input that names the tick or up-bow glyph:** the two glyphs added to Bravura, Petaluma and Gootville are
+  found wherever a file names them: a MusicXML `<symbol>` or `smufl` attribute, or an MEI `glyph.name` or `glyph.num`
+  on any element. Such a mark draws that glyph in those fonts (upstream finds none, and draws nothing or the
+  element's usual glyph). Folio writes no such file, and none is in the parity corpus.
 
 ## Building
 
