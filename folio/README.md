@@ -33,7 +33,8 @@ each release, above the changes new in it.
   no stop's offsets. Upstream reads none of them. See "MusicXML offsets" below.
 - 2026-12-11: `src/view_control.cpp`: `View::DrawGliss` adds a glissando's `vo` to both of its ends once they are
   placed, so the line moves whole and keeps its angle. Upstream added it to a y that every branch then replaced, so
-  a `gliss` was drawn without its `vo`. Nothing changes for a `gliss` without one.
+  a `gliss` was drawn without its `vo`. Nothing changes for a `gliss` without one. On by default: an MEI `gliss`
+  with `vo` draws moved by it.
 - 2026-12-11: `src/iomusxml.cpp`: the MusicXML importer reads `relative-x`/`relative-y` as the `ho`/`vo` of the
   element it makes for a mark drawn at a point: an articulation, a technical mark drawn as one, a fermata, a breath
   mark, a caesura, a trill mark (with a line, `relative-y` only), a mordent, a turn, a fingering, a string number
@@ -449,11 +450,12 @@ already draws, in vu (half a staff space, so vu = tenths / 5); y is up in both. 
 - **Lines give `relative-y` only, from their start.** An octave shift, a bracket, a principal voice, a pedal line, a
   glissando or slide, and a wavy line with no trill mark take their start's `relative-y` as their `vo`, which moves
   the whole line: Verovio draws each of them moved by `vo` alone (`View::DrawOctave`, `DrawBracketSpan`,
-  `DrawPedalLine`, `DrawGliss` and `DrawTrillExtension` in `view_control.cpp`, each through `CalcOffsetY`). So their
-  `relative-x` is not read: an `ho` would move nothing, or part a `pedline`'s sign from its line. A stop's offsets are
-  not read either, nor those of a line pedal's change, which draws no line of its own (with `markFixes`, a change
-  written `sign="yes"` draws its sign where the engraver puts it). Both ends of a line wait for build L, a later fork
-  build that reads each end's offset, as `startho`/`endho` are read for a hairpin.
+  `DrawPedalLine`, `DrawGliss` and `DrawTrillExtension` in `view_control.cpp`, each through `CalcOffsetY`;
+  `DrawGliss` since the fork's fix: see the change log). So their `relative-x` is not read: an `ho` would move
+  nothing, or part a `pedline`'s sign from its line. A stop's offsets are not read either, nor those of a line pedal's
+  change, which draws no line of its own (with `markFixes`, a change written `sign="yes"` draws its sign where the
+  engraver puts it). Both ends of a line wait for build L, a later fork build that reads each end's offset, as
+  `startho`/`endho` are read for a hairpin.
 - **Offsets that leave a connector behind.** A lyric's `relative-x` moves its syllable but not its hyphen or
   extender, which Verovio moves by the syllable's `vo` only (`View::DrawSylConnector`, `view_control.cpp:1400`); its
   `relative-y` moves both. A figured bass's extender (`View::DrawFConnector`, `:1342`) follows neither offset: the
@@ -1019,15 +1021,15 @@ and off, and fails on any difference outside its named table. The corrections:
 - **A pedal with sign and line.** Upstream reads a `<pedal>`'s `line` but not its `sign`, so a pedal written
   `line="yes" sign="yes"`, as Folio's reader exports a pedal line, draws a bare line with its opening hook. With
   `markFixes`, such a pedal takes the `pedline` form (`iomusxml.cpp:2966-2972`): `View::DrawPedal` draws its sign,
-  and `View::DrawPedalLine` its line from just after the sign (`view_control.cpp:1139-1145`), without the opening
-  hook (`:1161-1166`), to the closing hook at its stop. So the reader's exported pedal lines now draw their sign. A
+  and `View::DrawPedalLine` its line from just after the sign (`view_control.cpp:1140-1146`), without the opening
+  hook (`:1162-1167`), to the closing hook at its stop. So the reader's exported pedal lines now draw their sign. A
   pedal with `line="yes"` and `sign` missing or `no` keeps the `line` form, and a pedal with no line draws its signs
   as before. Pedal lines pair as "How a stop is paired with its start" says. With `markFixes`, a
   `line="yes" sign="yes"` pedal (`pedline`) pairs the same way; a `change` written that way becomes a `pedline`
   bounce, which draws a star and Ped. and still ends the line.
   - The sign is the pedal's glyph: Ped. (E650), or P. (E651) for a pedal with an `abbreviated` attribute (whatever
     its value), or Sost. (E659) for a `sostenuto` pedal (S., E65A, when it also has `abbreviated`). Its line still
-    starts after the width of Ped. (`view_control.cpp:1141-1144`), whatever the sign, as upstream draws a `pedline`.
+    starts after the width of Ped. (`view_control.cpp:1142-1145`), whatever the sign, as upstream draws a `pedline`.
   - The pedals of one staff without `default-y` share one height in a system (one `vgrp`), set by the lowest of
     them, and Ped. reaches lower than a line's hook. So with `markFixes` a Ped. sign lowers that system's pedals on
     the staff by about 1.2 staff spaces (220 units at 180 a staff space), unless another of them already draws a
@@ -1063,7 +1065,7 @@ and off, and fails on any difference outside its named table. The corrections:
   `markFixes`, on a staff that is not tablature, it makes a `fing` as a `<fingering>` does (`:3947-3960`): on the
   note, on its staff, placed by its `placement`, with the id `<note id>.string` (see "Mark ids"). The `fing` holds its
   number in a `rend` with `rend="circle"` (`:3975-3988`). The engine needed no change to draw it: `View::DrawFing`
-  draws a `fing`'s text and then its enclosure (`view_control.cpp:2148`), and `View::DrawTextEnclosure` draws a
+  draws a `fing`'s text and then its enclosure (`view_control.cpp:2149`), and `View::DrawTextEnclosure` draws a
   circled `rend` as a circle when its text is taller than wide, as a one-digit number is, and otherwise as an ellipse
   a quarter wider (`:3307-3319`); MEI input with such a `fing` already drew the circle. A string number and a
   fingering on one note are two `fing`s, stacked as two fingerings are. A tablature staff is unchanged, and a
@@ -1093,7 +1095,7 @@ and off, and fails on any difference outside its named table. The corrections:
   the staff. Two things follow, as for an accent, whether or not it names a glyph: a slur that starts on a note whose
   first `artic` it is no longer takes the portato start (`slur.cpp:1132`), and a later mark on its side of the note
   stacks beyond it (`adjustarticfunctor.cpp:64-79`). And an MEI `gliss` with `vo` is drawn moved by it (upstream:
-  where it is drawn without it; see the change log for `View::DrawGliss`).
+  drawn without it; see the change log for `View::DrawGliss`).
 - **Any input that names the tick or up-bow glyph:** the two glyphs added to Bravura, Petaluma and Gootville are
   found wherever a file names them: a MusicXML `<symbol>` or `smufl` attribute, or an MEI `glyph.name` or `glyph.num`
   on any element. Such a mark draws that glyph in those fonts (upstream finds none, and draws nothing or the
