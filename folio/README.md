@@ -27,6 +27,12 @@ change log below.
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-10: `src/iomusxml.cpp`, `include/vrv/iomusxml.h`: the MusicXML importer gives each `artic` it makes from
+  `<articulations>` or `<technical>`, and each `fing` it makes from `<fingering>`, the mark element's `id`, or when
+  it has none an id derived from its `<note>`'s: `<note id>.<element name>`, with `.<n>` for the n-th element of that
+  name in the note and `.tenuto` on the tenuto half of a `detached-legato` (`MusicXmlInput::SetMarkID`, through the
+  duplicate check of "MusicXML ids"). Upstream gave them generated ids. The marks of a note without an id keep
+  generated ids. See "Mark ids" below.
 - 2026-12-10: release `folio-6.4.1.9`, built with `bash folio/build.sh 9` from the commit that adds this line. New
   in it: the changes dated 2026-12-09 below; those dated 2026-12-08 and 2026-12-06 shipped in `folio-6.4.1.8` and
   earlier releases.
@@ -180,7 +186,8 @@ fork's importer (`MusicXmlInput::SetIDFromNode(s)` in `src/iomusxml.cpp`) assign
   can give the `dir` its id under the merged-children rule below. Outside directions, `<notations><dynamics id>`
   becomes its `dynam`'s id. Wedge, coda, segno and notation dynamics ids were already kept upstream; they now go
   through the same duplicate check. (Notes, rests, slurs, ties, fermatas and accidentals keep their ids as
-  upstream.)
+  upstream. The marks written in a note keep theirs, or take one derived from the note's, as "Mark ids" below
+  says.)
 - **Other direction children do not keep their ids yet.** `<pedal>`, `<octave-shift>`, `<bracket>` and
   `<principal-voice>` make elements with generated ids; `<dashes>` (an extender line on a `dir` or `dynam`) and a
   stop `<wedge>` make no element of their own. Every other direction child is either not imported or drawn
@@ -207,6 +214,46 @@ fork's importer (`MusicXmlInput::SetIDFromNode(s)` in `src/iomusxml.cpp`) assign
   a later `<direction-type>` is not imported at all, so neither it nor its id appears. Words, dynamics, metronome
   and wedge are read from every `<direction-type>`. The fork does not change this: Folio writes one
   `<direction>` per drawn object, with the object's id on its child.
+
+## Mark ids
+
+Folio finds the marks it drew by id too, but MusicXML 4.0 allows no `id` on most of the elements that write a note's
+marks: every child of `<articulations>` and `<technical>`, and every child of `<ornaments>` but `<accidental-mark>`.
+So the importer (`MusicXmlInput::SetMarkID` in `src/iomusxml.cpp`) gives the element it makes for such a mark the
+mark element's `id` when it has one, and otherwise an id derived from its note's. Folio's Composer computes the same
+strings to find a mark (its `src/composer/marks/markIds.ts`, from Stage 5 M1), so the rule is exact:
+
+1. A mark element with an `id` attribute keeps it (through the duplicate check of "MusicXML ids"). Otherwise:
+2. its id is `<base>.<element>`, where `<base>` is the `id` of the `<note>` the mark is written in (a rest's `<note>`
+   too) and `<element>` the mark element's name (`staccato`, `up-bow`, `fingering`, …). Verovio draws the marks of a
+   chord's first note on the `chord`, and a later note's on that note; either way, the base is the `<note>` the mark
+   is written in;
+3. then `.<n>` when it is the n-th element of that name, n ≥ 2, among that `<note>`'s descendants in document order
+   (every `<notations>`, hidden ones included, and its `<lyric>`s): `n12.fingering`, `n12.fingering.2`. Stops count
+   too: a `<wavy-line type="stop">` or `<tuplet type="stop">` written before a start on the same note shifts the
+   start's ordinal;
+4. the tenuto half of a `detached-legato` adds `.tenuto` after any ordinal: `n12.detached-legato.2.tenuto`. A kept
+   id takes the suffix too (`x`, `x.tenuto`);
+5. a `<note>` without an `id` gives no derived id: its marks keep generated ids;
+6. a derived id already given through the importer's duplicate check (direction children, credits and marks share it)
+   keeps a generated id, and the importer logs a warning that the id "is already used". The check does not cover ids
+   kept outside it: notes, rests, fermatas, slurs, ties, glissandi and accidentals (see "MusicXML ids").
+
+`.` is valid in an XML id and never appears in the ids Folio generates (`folio-note-…`, `folio-mark-…` and others)
+or in those Verovio generates (a letter and base-36 digits), so a derived id cannot equal a generated one.
+
+| MusicXML element | Drawn as | Its id |
+|---|---|---|
+| A child of `<articulations>` that Verovio draws as an articulation: `accent`, `strong-accent`, `soft-accent`, `staccato`, `staccatissimo`, `spiccato`, `tenuto`, `doit`, `falloff`, `plop`, `scoop` | `artic`, in the note or rest (or the chord, for a chord's first note) | Kept or derived |
+| `<detached-legato>` | Two `artic`s, a staccato and a tenuto | The staccato's kept or derived; the tenuto's the same plus `.tenuto` |
+| A child of `<technical>` but `<fingering>`, `<string>`, `<fret>` and `<thumb-position>`: `up-bow`, `down-bow`, `harmonic`, `open-string`, `stopped`, `snap-pizzicato`, … | `artic` with `type="technical"`, as for articulations | Kept or derived |
+| `<fingering>` | `fing`, one per element | Kept or derived |
+
+**What the importer reads of a note's marks** (upstream; the fork does not change it). The marks in this section are
+read from the note's first `<notations>` that does not have `print-object="no"`; marks in any other `<notations>`
+are not imported, though they count for ordinals (rule 3). Of that `<notations>`, only the first breath mark,
+caesura, mordent, turn and trill mark are read. Folio writes a note's marks in one `<notations>`, with at most one of
+each of those five.
 
 ## MusicXML offsets
 

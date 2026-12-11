@@ -10,6 +10,7 @@
 // Modified for Folio, 2026-12: slur starts keep their node; SetSlurBezier reads bezier-x/-y as slur@bezier.
 // Modified for Folio, 2026-12: system and staff distances from <defaults> and from <print> in every part.
 // Modified for Folio, 2026-12: ReadMusicXmlPrint takes the measure, to keep it with the one before it.
+// Modified for Folio, 2026-12: SetMarkID gives a mark its element's id, or one derived from its note's id.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_IOMUSXML_H__
@@ -576,6 +577,14 @@ private:
     void SetIDFromNode(Object *object, const pugi::xml_node node);
     void SetIDFromNodes(Object *object, pugi::xpath_node_set nodes);
     ///@}
+
+    /**
+     * Folio: gives `object` the id of the mark element `mark`, written in the <note> `note`: the mark's own id when it
+     * has one (through SetIDFromNode), else the derived id "<note id>.<mark name>[.<n>]<suffix>" (README "Mark ids").
+     * No id when neither has one. An id already given keeps the object's generated id, with a warning.
+     */
+    void SetMarkID(
+        Object *object, const pugi::xml_node note, const pugi::xml_node mark, const std::string &suffix = "");
 
     /*
      * @name Helpers for drawing an element where MusicXML relative-x and relative-y put it (Folio).

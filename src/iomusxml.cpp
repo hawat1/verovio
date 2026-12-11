@@ -15,6 +15,7 @@
 // Modified for Folio, 2026-12: system and staff distances from <defaults> and from <print> in every part (vu).
 // Modified for Folio, 2026-12: <print> breaks come from the first part read; new-system="no" keeps the measure.
 // Modified for Folio, 2026-12: credit-words keep their id and font-size (points) and break into lines; footer is first.
+// Modified for Folio, 2026-12: articulations, technical marks and fingerings keep their id or take a derived one.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -669,6 +670,43 @@ void MusicXmlInput::SetIDFromNodes(Object *object, pugi::xpath_node_set nodes)
         LogWarning("MusicXML import: id '%s' is already used, so a %s keeps a generated id", takenID.c_str(),
             object->GetClassName().c_str());
     }
+}
+
+void MusicXmlInput::SetMarkID(
+    Object *object, const pugi::xml_node note, const pugi::xml_node mark, const std::string &suffix)
+{
+    assert(object);
+
+    std::string id = mark.attribute("id").as_string();
+    if (!id.empty() && suffix.empty()) {
+        this->SetIDFromNode(object, mark);
+        return;
+    }
+    if (id.empty()) {
+        id = note.attribute("id").as_string();
+        // A note without an id gives no derived id: the element keeps its generated id
+        if (id.empty()) return;
+        id += std::string(".") + mark.name();
+        // The n-th element of that name among the note's descendants, in document order, adds ".<n>" from n = 2
+        const std::string path = std::string(".//") + mark.name();
+        pugi::xpath_node_set sameName = note.select_nodes(path.c_str());
+        sameName.sort();
+        int n = 1;
+        for (const pugi::xpath_node &xpathNode : sameName) {
+            if (xpathNode.node() == mark) break;
+            ++n;
+        }
+        if (n > 1) id += "." + std::to_string(n);
+    }
+    id += suffix;
+    // The duplicate check of SetIDFromNodes: an id goes to one element only
+    if (m_assignedIDs.find(id) != m_assignedIDs.end()) {
+        LogWarning("MusicXML import: id '%s' is already used, so a %s keeps a generated id", id.c_str(),
+            object->GetClassName().c_str());
+        return;
+    }
+    m_assignedIDs[id] = mark;
+    object->SetID(id);
 }
 
 bool MusicXmlInput::ReadTenths(const pugi::xml_node node, const char *attribute, data_MEASUREMENTSIGNED &value) const
@@ -3821,12 +3859,14 @@ void MusicXmlInput::ReadMusicXmlNote(
             for (pugi::xml_node articulation : articulations.children()) {
                 Artic *artic = new Artic();
                 data_ARTICULATION articVal = ConvertArticulations(articulation.name());
-                if (!std::strcmp(articulation.name(), "detached-legato")) {
+                const bool detachedLegato = !std::strcmp(articulation.name(), "detached-legato");
+                if (detachedLegato) {
                     // we need to split up this one
                     artic->SetArtic({ articVal });
                     artic->SetColor(articulation.attribute("color").as_string());
                     artic->SetPlace(
                         artic->AttPlacementRelEvent::StrToStaffrel(articulation.attribute("placement").as_string()));
+                    this->SetMarkID(artic, node, articulation);
                     artics.push_back(artic);
                     artic = new Artic();
                     articVal = ARTICULATION_ten;
@@ -3839,6 +3879,8 @@ void MusicXmlInput::ReadMusicXmlNote(
                 artic->SetColor(articulation.attribute("color").as_string());
                 artic->SetPlace(
                     artic->AttPlacementRelEvent::StrToStaffrel(articulation.attribute("placement").as_string()));
+                // The tenuto half of a detached-legato takes the staccato half's id plus ".tenuto"
+                this->SetMarkID(artic, node, articulation, detachedLegato ? ".tenuto" : "");
                 // Always put stacc at the front of the list
                 (artic->GetArticFirst() == ARTICULATION_stacc) ? artics.push_front(artic) : artics.push_back(artic);
             }
@@ -3856,6 +3898,7 @@ void MusicXmlInput::ReadMusicXmlNote(
                 if (technicalChildName == "fingering") {
                     const std::string fingText = technicalChild.text().as_string();
                     Fing *fing = new Fing();
+                    this->SetMarkID(fing, node, technicalChild);
                     Text *text = new Text();
                     text->SetText(UTF8to32(fingText));
                     m_controlElements.push_back({ m_measureCounts.at(measure), fing });
@@ -3928,6 +3971,7 @@ void MusicXmlInput::ReadMusicXmlNote(
                     artic->SetPlace(
                         artic->AttPlacementRelEvent::StrToStaffrel(articulation.attribute("placement").as_string()));
                     artic->SetType("technical");
+                    this->SetMarkID(artic, node, articulation);
                     element->AddChild(artic);
                 }
             }
