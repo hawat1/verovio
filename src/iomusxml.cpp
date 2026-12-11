@@ -31,6 +31,8 @@
 // Modified for Folio, 2026-12: with markFixes, a string number with no fret, on a staff not tablature, draws circled.
 // Modified for Folio, 2026-12: read relative-x/relative-y on marks drawn at a point (arpeggios only with markFixes,
 //   non-arpeggio brackets not at all).
+// Modified for Folio, 2026-12: read relative-y, not relative-x, on a line start (octave shift, bracket, principal
+//   voice, line pedal, glissando, slide, and a wavy line with no trill mark).
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -2587,6 +2589,10 @@ void MusicXmlInput::ReadMusicXmlDirection(
             BracketSpan *bracketSpan = new BracketSpan();
             // Folio: a bracket that is not a stop gives its id; a stop's is not used, as it makes no element
             this->SetIDFromNode(bracketSpan, bracket);
+            // Folio: and its relative-y, as a line start's; relative-x is not read, as the line is drawn moved by vo
+            // alone (View::DrawBracketSpan)
+            data_MEASUREMENTSIGNED bracketVo;
+            if (this->ReadTenths(bracket, "relative-y", bracketVo)) bracketSpan->SetVo(bracketVo);
             musicxml::OpenSpanner openBracket(voiceNumber, m_measureCounts.at(measure));
             bracketSpan->SetColor(bracket.attribute("color").as_string());
             bracketSpan->SetLform(
@@ -2943,6 +2949,10 @@ void MusicXmlInput::ReadMusicXmlDirection(
             Octave *octave = new Octave();
             // Folio: an octave shift that is not a stop gives its id; a stop's is not used, as it makes no element
             this->SetIDFromNode(octave, xmlShift);
+            // Folio: and its relative-y, as a line start's; relative-x is not read, as the line is drawn moved by vo
+            // alone (View::DrawOctave)
+            data_MEASUREMENTSIGNED octaveVo;
+            if (this->ReadTenths(xmlShift, "relative-y", octaveVo)) octave->SetVo(octaveVo);
             octave->SetColor(xmlShift.attribute("color").as_string());
             octave->SetDisPlace(octave->AttOctaveDisplacement::StrToStaffrelBasic(placeStr.c_str()));
             octave->SetN(xmlShift.attribute("number").as_string());
@@ -2974,8 +2984,16 @@ void MusicXmlInput::ReadMusicXmlDirection(
             Pedal *pedal = new Pedal();
             // Folio: every pedal made gives its own id, a stop's included (a stop is a pedal of its own)
             this->SetIDFromNode(pedal, xmlPedal);
-            // Folio: a pedal drawn as a sign takes its offsets; a line pedal's are not read
-            if (!pedalLine) this->SetOffsetsFromNode(pedal, xmlPedal);
+            // Folio: a pedal drawn as a sign takes its offsets. A line pedal's start takes its relative-y only: the
+            // line is drawn moved by vo alone (View::DrawPedalLine), so an ho would part a pedline's sign from its
+            // line. A line pedal that is not a start draws no line, and its offsets are not read
+            if (!pedalLine) {
+                this->SetOffsetsFromNode(pedal, xmlPedal);
+            }
+            else if ((pedalType == "start") || (pedalType == "sostenuto")) {
+                data_MEASUREMENTSIGNED pedalVo;
+                if (this->ReadTenths(xmlPedal, "relative-y", pedalVo)) pedal->SetVo(pedalVo);
+            }
             pedal->SetColor(xmlPedal.attribute("color").as_string());
             // pedal->SetN(xmlPedal.attribute("number").as_string());
             if (!placeStr.empty()) pedal->SetPlace(pedal->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str()));
@@ -3039,6 +3057,10 @@ void MusicXmlInput::ReadMusicXmlDirection(
             BracketSpan *bracketSpan = new BracketSpan();
             // Folio: a principal-voice that is not a stop gives its id; a stop's is not used, as it makes no element
             this->SetIDFromNode(bracketSpan, lead);
+            // Folio: and its relative-y, as a line start's; relative-x is not read, as the line is drawn moved by vo
+            // alone (View::DrawBracketSpan)
+            data_MEASUREMENTSIGNED leadVo;
+            if (this->ReadTenths(lead, "relative-y", leadVo)) bracketSpan->SetVo(leadVo);
             musicxml::OpenSpanner openBracket(voiceNumber, m_measureCounts.at(measure));
             bracketSpan->SetColor(lead.attribute("color").as_string());
             // bracketSpan->SetPlace(bracketSpan->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str()));
@@ -4234,6 +4256,10 @@ void MusicXmlInput::ReadMusicXmlNote(
             gliss->SetStaff(staff->AttNInteger::StrToXsdPositiveIntegerList(std::to_string(notationStaffN)));
             gliss->SetType(xmlGlissando.name());
             if (xmlGlissando.attribute("id")) gliss->SetID(xmlGlissando.attribute("id").as_string());
+            // Folio: a start's relative-y, as a line start's; relative-x is not read, as the line is drawn moved by vo
+            // alone (View::DrawGliss)
+            data_MEASUREMENTSIGNED glissVo;
+            if (this->ReadTenths(xmlGlissando, "relative-y", glissVo)) gliss->SetVo(glissVo);
             m_glissStack.push_back(gliss);
         }
         else if (!m_glissStack.empty()) {
@@ -4347,13 +4373,18 @@ void MusicXmlInput::ReadMusicXmlNote(
         // The trill mark gives the id; a wavy line with no trill mark gives its own
         this->SetMarkID(trill, node, xmlTrill ? xmlTrill.node() : xmlTrillLine.node());
         // Folio: the trill mark gives its offsets. With a line, relative-y only: the line is drawn moved by vo alone
-        // (View::DrawTrillExtension), so an ho would part the mark from its line
+        // (View::DrawTrillExtension), so an ho would part the mark from its line. A wavy line with no trill mark gives
+        // its own relative-y, as a line start's
         if (xmlTrill && xmlTrillLine) {
             data_MEASUREMENTSIGNED value;
             if (this->ReadTenths(xmlTrill.node(), "relative-y", value)) trill->SetVo(value);
         }
         else if (xmlTrill) {
             this->SetOffsetsFromNode(trill, xmlTrill.node());
+        }
+        else {
+            data_MEASUREMENTSIGNED value;
+            if (this->ReadTenths(xmlTrillLine.node(), "relative-y", value)) trill->SetVo(value);
         }
         m_controlElements.push_back({ m_measureCounts.at(measure), trill });
         trill->SetStaff(staff->AttNInteger::StrToXsdPositiveIntegerList(std::to_string(notationStaffN)));

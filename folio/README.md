@@ -27,15 +27,19 @@ modification note in the file and a line in the change log below.
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-11: `src/iomusxml.cpp`: the MusicXML importer reads a line start's `relative-y` as the `vo` of the line it
+  makes: an `<octave-shift>`, a `<bracket>`, a `<principal-voice>`, a `<pedal line="yes">` that starts a line, a
+  `<glissando>` or `<slide>`, and a `<wavy-line>` on a note with no trill mark. It reads no line's `relative-x`, and
+  no stop's offsets. Upstream reads none of them. See "MusicXML offsets" below.
 - 2026-12-11: `src/view_control.cpp`: `View::DrawGliss` adds a glissando's `vo` to both of its ends once they are
   placed, so the line moves whole and keeps its angle. Upstream added it to a y that every branch then replaced, so
   a `gliss` was drawn without its `vo`. Nothing changes for a `gliss` without one.
 - 2026-12-11: `src/iomusxml.cpp`: the MusicXML importer reads `relative-x`/`relative-y` as the `ho`/`vo` of the
   element it makes for a mark drawn at a point: an articulation, a technical mark drawn as one, a fermata, a breath
-  mark, a caesura, a trill mark (with a line, `relative-y` only), a mordent, a turn, a fingering, a string number, a
-  chord symbol, a figured bass, a pedal drawn as a sign, a segno or coda, and a lyric (each of its syllables); with
-  `markFixes`, an `<arpeggiate>` too. A `<non-arpeggiate>` bracket reads none, with or without it. Upstream reads
-  none of them. See "MusicXML offsets" below.
+  mark, a caesura, a trill mark (with a line, `relative-y` only), a mordent, a turn, a fingering, a string number
+  (made only with `markFixes`), a chord symbol, a figured bass, a pedal drawn as a sign, a segno or coda, and a lyric
+  (each of its syllables); with `markFixes`, an `<arpeggiate>` too. A `<non-arpeggiate>` bracket reads none, with or
+  without it. Upstream reads none of them. See "MusicXML offsets" below.
 - 2026-12-11: `src/iomusxml.cpp`: with `markFixes`, the MusicXML importer makes a `<technical><string>` on a staff
   that is not tablature, with no `<fret>` in the same `<technical>`, a `fing` holding its number in a circled `rend`,
   drawn as a fingering is. Upstream, and the fork without `markFixes`, drop it there. See "Mark corrections
@@ -408,6 +412,12 @@ already draws, in vu (half a staff space, so vu = tenths / 5); y is up in both. 
 | `<pedal>` without `line="yes"`, drawn as a sign (Ped., a star) | `pedal` | `ho` | `vo` |
 | `<segno>`, `<coda>`, in a `<direction>` without `<words>` (with words, they are drawn in the words' `dir`) | `repeatMark` | `ho` | `vo` |
 | `<lyric>` | each `syl` of its `verse` | `ho` (not its hyphen or extender: see below) | `vo` |
+| `<octave-shift>` that is not a stop | `octave` | not read: relative-y only; both ends wait for build L (see below) | `vo` (its number, line and hook move together) |
+| `<bracket>` that is not a stop | `bracketSpan` | not read: relative-y only; both ends wait for build L | `vo` (its line and hooks) |
+| `<principal-voice>` that is not a stop (no sign is drawn: see "Mark ids") | `bracketSpan` | not read: relative-y only; both ends wait for build L | `vo` (its hooks) |
+| `<pedal line="yes">` that starts a line (`type="start"` or `"sostenuto"`); a stop or change reads neither | `pedal` | not read: relative-y only; both ends wait for build L | `vo` (the line, and a `pedline`'s sign with it) |
+| `<glissando type="start">`, `<slide type="start">` | `gliss` | not read: relative-y only; both ends wait for build L | `vo` (both ends; see the change log for `View::DrawGliss`) |
+| `<wavy-line type="start">` on a note with no `<trill-mark>` (with one, see `<trill-mark>`) | `trill` | not read: relative-y only; both ends wait for build L | `vo` |
 
 - **Only `relative-x`/`relative-y`.** `default-x`/`default-y` are positions from the measure or staff, not
   offsets from the engraver's position, so they are not read as offsets. `default-y` only feeds the key `vgrp`
@@ -434,16 +444,24 @@ already draws, in vu (half a staff space, so vu = tenths / 5); y is up in both. 
 - **A trill mark with a line gives `relative-y` only.** On a note that also starts a `<wavy-line>`, the trill mark's
   `relative-y` becomes the `trill`'s `vo`, which moves the mark and its line together, and its `relative-x` is not
   read: Verovio draws the line moved by `vo` alone (`View::DrawTrillExtension`, `view_control.cpp:1194`), so an `ho`
-  would part the mark from its line. A wavy line on a note with no trill mark gives neither.
+  would part the mark from its line. The `<wavy-line>`'s own offsets are not read there; on a note with no trill
+  mark, the wavy line gives its `relative-y`, as a line does (see below).
+- **Lines give `relative-y` only, from their start.** An octave shift, a bracket, a principal voice, a pedal line, a
+  glissando or slide, and a wavy line with no trill mark take their start's `relative-y` as their `vo`, which moves
+  the whole line: Verovio draws each of them moved by `vo` alone (`View::DrawOctave`, `DrawBracketSpan`,
+  `DrawPedalLine`, `DrawGliss` and `DrawTrillExtension` in `view_control.cpp`, each through `CalcOffsetY`). So their
+  `relative-x` is not read: an `ho` would move nothing, or part a `pedline`'s sign from its line. A stop's offsets are
+  not read either, nor those of a line pedal's change, which draws no line of its own (with `markFixes`, a change
+  written `sign="yes"` draws its sign where the engraver puts it). Both ends of a line wait for build L, a later fork
+  build that reads each end's offset, as `startho`/`endho` are read for a hairpin.
 - **Offsets that leave a connector behind.** A lyric's `relative-x` moves its syllable but not its hyphen or
   extender, which Verovio moves by the syllable's `vo` only (`View::DrawSylConnector`, `view_control.cpp:1399`); its
   `relative-y` moves both. A figured bass's extender (`View::DrawFConnector`, `:1341`) follows neither offset: the
   offsets are the `harm`'s, and the extender is drawn for the figure, which has none.
-- **Elements not listed are drawn without their offsets.** Rests, tuplets, tremolos, dashes, the lines (octave
-  shifts, brackets, principal voices, pedal lines, glissandi and slides, and a wavy line on a note with no trill
-  mark) and every other element not listed are drawn without their `relative-x`/`relative-y`, as upstream. Upstream
-  added a pedal's `relative-y` to its `vgrp` key, which now comes from `default-y` alone (see the change log), so a
-  line pedal's `relative-y` has no effect at all.
+- **Elements not listed are drawn without their offsets.** Rests, tuplets, tremolos, dashes and every other element
+  not listed are drawn without their `relative-x`/`relative-y`, as upstream, and so are lines' `relative-x` (see
+  above). Upstream added a pedal's `relative-y` to its `vgrp` key, which now comes from `default-y` alone (see the
+  change log): a line pedal's start moves by its `relative-y` instead.
 
 ### How a stop is paired with its start
 
@@ -911,9 +929,10 @@ of each visible score.
 Upstream's MusicXML importer draws some marks wrongly, or drops them. The fork option `markFixes` (a bool, default
 false), which Folio's Composer sets, corrects them. Every correction in the importer, and the pedal pairing after it,
 runs only with it: without it, every MusicXML file draws as upstream draws it, unless it names the tick or up-bow
-glyph directly (see "On by default" below), so Folio's parity check (`npm run parity:verovio`), which leaves the
-option out, still finds its corpus identical. Folio's `npm run parity:mark-fixes` engraves that corpus with the option
-on and off, and fails on any difference outside its named table. The corrections:
+glyph directly (see "On by default" below), or writes an offset on a mark drawn at a point or a `relative-y` on a
+line's start (see "MusicXML offsets"), so Folio's parity check (`npm run parity:verovio`), which leaves the option
+out, still finds its corpus identical. Folio's `npm run parity:mark-fixes` engraves that corpus with the option on
+and off, and fails on any difference outside its named table. The corrections:
 
 - **Breath-mark and caesura values.** Upstream draws every `<breath-mark>` as a comma and every `<caesura>` as the
   plain caesura, whatever its value. With `markFixes`, the importer sets the `breath`'s or `caesura`'s `glyph.num`
@@ -1073,14 +1092,15 @@ on and off, and fails on any difference outside its named table. The corrections
   one that also names a glyph (`glyph.num` or `glyph.name`) drew that glyph upstream too, but placed as a mark inside
   the staff. Two things follow, as for an accent, whether or not it names a glyph: a slur that starts on a note whose
   first `artic` it is no longer takes the portato start (`slur.cpp:1132`), and a later mark on its side of the note
-  stacks beyond it (`adjustarticfunctor.cpp:64-79`).
+  stacks beyond it (`adjustarticfunctor.cpp:64-79`). And an MEI `gliss` with `vo` is drawn moved by it (upstream:
+  where it is drawn without it; see the change log for `View::DrawGliss`).
 - **Any input that names the tick or up-bow glyph:** the two glyphs added to Bravura, Petaluma and Gootville are
   found wherever a file names them: a MusicXML `<symbol>` or `smufl` attribute, or an MEI `glyph.name` or `glyph.num`
   on any element. Such a mark draws that glyph in those fonts (upstream finds none, and draws nothing or the
   element's usual glyph). Folio writes no such file, and none is in the parity corpus.
 
-These, and the offsets on marks drawn at a point (see "MusicXML offsets"), which move only a mark that writes one,
-are this release's only drawing changes outside `markFixes`.
+These, the offsets on marks drawn at a point and lines' `relative-y` (see "MusicXML offsets"), which move only a mark
+or line that writes one, are this release's only drawing changes outside `markFixes`.
 
 ## Building
 
