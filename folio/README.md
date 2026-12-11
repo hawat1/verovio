@@ -27,6 +27,9 @@ modification note in the file and a line in the change log below.
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-11: `src/iomusxml.cpp`: with `markFixes`, the MusicXML importer makes a `<technical><string>` on a staff
+  that is not tablature a `fing` holding its number in a circled `rend`, drawn as a fingering is. Upstream, and the
+  fork without `markFixes`, drop it there. See "Mark corrections (`markFixes`)" below.
 - 2026-12-11: `src/iomusxml.cpp`, `include/vrv/iomusxml.h`: with `markFixes`, the MusicXML importer gives the `harm`
   of a `<harmony>` with `<staff>` that staff of its part when it reads it, so the next note read does not change it,
   and a `<degree print-object="no">` adds no text to a chord symbol. Upstream, and the fork without `markFixes`, give
@@ -326,6 +329,7 @@ id is not used; a pedal's stop is a `pedal` of its own and keeps its id.
 | `<detached-legato>` | Two `artic`s, a staccato and a tenuto | The staccato's kept or derived; the tenuto's the same plus `.tenuto` |
 | A child of `<technical>` but `<fingering>`, `<string>`, `<fret>` and `<thumb-position>`: `up-bow`, `down-bow`, `harmonic`, `open-string`, `stopped`, `snap-pizzicato`, … | `artic` with `type="technical"`, as for articulations | Kept or derived |
 | `<fingering>` | `fing`, one per element | Kept or derived |
+| `<string>`, with `markFixes`, on a staff that is not tablature (see "Mark corrections (`markFixes`)") | `fing` holding the number in a circled `rend`, one per element | Kept or derived: `n12.string`. Without `markFixes`, or on a tablature staff, it makes no element and gives none |
 | `<trill-mark>` | `trill`, with its line when the note also starts a `<wavy-line>` | Kept or derived |
 | A start `<wavy-line>` on a note with no `<trill-mark>` | `trill` drawn as its line alone | Kept or derived: `n12.wavy-line`. MusicXML 4.0 allows no `id` on `<wavy-line>`, so in valid MusicXML it is derived. A stop `<wavy-line>`, and a start on a note with a trill mark, give none |
 | `<mordent>`, `<inverted-mordent>` | `mordent` | Kept or derived |
@@ -998,6 +1002,18 @@ on and off, and fails on any difference outside its named table. The corrections
   hidden, as Folio's Composer writes one, draws its alteration twice: `Cm7♭5(♭5)`. With `markFixes`, a
   `<degree print-object="no">` adds no text (`ConvertDegreeToText`, `iomusxml.cpp:5709-5712`); when every degree is
   hidden, there are no parentheses. Printed degrees draw as before.
+- **String numbers on a normal staff, circled.** Upstream reads a `<technical><string>` only on a tablature staff,
+  where it gives the note its course with the `<fret>`, and drops it on any other staff (`iomusxml.cpp:3964-3972`), so
+  a string number, as Folio's reader exports one at the start of a string-number line, draws nothing. With
+  `markFixes`, on a staff that is not tablature, it makes a `fing` as a `<fingering>` does (`:3947-3960`): on the
+  note, on its staff, placed by its `placement`, with the id `<note id>.string` (see "Mark ids"). The `fing` holds its
+  number in a `rend` with `rend="circle"` (`:3973-3986`). The engine needed no change to draw it: `View::DrawFing`
+  draws a `fing`'s text and then its enclosure (`view_control.cpp:2148`), and `View::DrawTextEnclosure` draws a
+  circled `rend` as a circle when its text is taller than wide, as a one-digit number is, and otherwise as an ellipse
+  a quarter wider (`:3307-3319`); MEI input with such a `fing` already drew the circle. A string number and a
+  fingering on one note are two `fing`s, stacked as two fingerings are. A tablature staff is unchanged, and a
+  `<string>` with no number (invalid MusicXML) is still dropped: an empty circled `rend` has no content box, so its
+  circle would be drawn far off the page.
 
 **On by default:**
 

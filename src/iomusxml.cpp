@@ -28,6 +28,7 @@
 // Modified for Folio, 2026-12: with markFixes, a pedal with line="yes" and sign="yes" draws Ped. and its line.
 // Modified for Folio, 2026-12: with markFixes, a pedal is read from any of its direction's direction-types.
 // Modified for Folio, 2026-12: with markFixes, a harmony with <staff> keeps that staff, and hidden degrees add no text.
+// Modified for Folio, 2026-12: with markFixes, a string number on a staff that is not tablature draws, circled.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -3979,7 +3980,28 @@ void MusicXmlInput::ReadMusicXmlNote(
                     continue;
                 }
                 else if (technicalChildName == "string") {
-                    continue; // handled with fret
+                    // Upstream drops a string number on a staff that is not tablature. With markFixes it draws there
+                    // as a fingering does, its number circled. One with no number (invalid MusicXML) is still dropped:
+                    // an empty circled rend has no content box, so its circle would be drawn far off the page.
+                    const std::string stringText = technicalChild.text().as_string();
+                    const bool hasNumber = (stringText.find_first_not_of(" \t\n\r") != std::string::npos);
+                    if (isTablature || !m_doc->GetOptions()->m_markFixes.GetValue() || !hasNumber) {
+                        continue; // on a tablature staff, handled with fret
+                    }
+                    Fing *fing = new Fing();
+                    this->SetMarkID(fing, node, technicalChild);
+                    Rend *rend = new Rend();
+                    rend->SetRend(TEXTRENDITION_circle);
+                    Text *text = new Text();
+                    text->SetText(UTF8to32(stringText));
+                    rend->AddChild(text);
+                    m_controlElements.push_back({ m_measureCounts.at(measure), fing });
+                    const std::string startID = note ? ("#" + note->GetID()) : m_ID;
+                    fing->SetStartid(startID);
+                    fing->SetStaff(staff->AttNInteger::StrToXsdPositiveIntegerList(std::to_string(notationStaffN)));
+                    fing->SetPlace(
+                        fing->AttPlacementRelStaff::StrToStaffrel(technicalChild.attribute("placement").as_string()));
+                    fing->AddChild(rend);
                 }
                 else if (technicalChildName == "fret") {
                     assert(isTablature);
