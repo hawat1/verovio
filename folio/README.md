@@ -991,7 +991,7 @@ on and off, and fails on any difference outside its named table. The corrections
   part's first note, and is drawn on that staff, in its own measure; and one that no note follows in the score has
   no staff, and is drawn on none in a measure of more than one staff. With `markFixes`, a `<harmony>` with `<staff>`
   takes that staff of its part (its `<staff>` plus the staves of earlier parts, as a direction's) when it is read,
-  and is not put on the list (`iomusxml.cpp:3218-3229`), so no note changes it. A `<harmony>` without `<staff>` still
+  and is not put on the list (`iomusxml.cpp:3218-3228`), so no note changes it. A `<harmony>` without `<staff>` still
   takes the next note's staff. A figured bass (`<figured-bass>`, which has no `<staff>`) is not changed.
 - **Hidden chord degrees.** Upstream adds every `<degree>` of a `<harmony>` to its text, in parentheses after the
   kind, whatever its `print-object`. So a chord written with its whole suffix in `<kind text>` and its degrees
