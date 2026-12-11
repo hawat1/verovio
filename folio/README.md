@@ -350,18 +350,21 @@ id is not used; a pedal's stop is a `pedal` of its own and keeps its id.
 | A `<bracket>` that is not a stop (`start`; upstream also makes one from `continue`) | `bracketSpan` | Kept; the stop's gives none |
 | A `<principal-voice>` that is not a stop | `bracketSpan` with `type="principal-voice"`. No Hauptstimme or Nebenstimme sign is drawn: at most a bare hook at each end, and no line | Kept; the stop's gives none |
 
-**What the importer reads of a note's marks** (upstream; the fork does not change it). A note's marks are read from
-the note's first `<notations>` that does not have `print-object="no"`, but for the reads of tuplets and tremolo starts
-below; marks in any other `<notations>` are not imported, though they count for ordinals (rule 3). Of that
-`<notations>`, only the first breath mark, caesura, mordent (`<mordent>` or `<inverted-mordent>`), turn and trill mark
-are read, and likewise only the first `<schleifer>` or `<haydn>`, the first start and the first stop `<wavy-line>`, the
-first `<tremolo>`, and the first `<arpeggiate>` or `<non-arpeggiate>`. Three reads look at every `<notations>` of the
-note, hidden ones included: the first `<tuplet type="start">`, the first `<tuplet type="stop">` (a tuplet whose start
-is in a hidden `<notations>` is imported, with its number and bracket hidden, and that start gives its id), and
-`<tremolo type="start">`, which keeps its note from starting a beam even when it is not the `<tremolo>` read above,
-though only that one makes an `fTrem`. Lyrics are not in `<notations>`: each `<lyric>` with a `<text>` on a note
-(not a rest) makes a `verse`, a hidden one (`print-object="no"`) too, which draws no text but takes its id. Folio
-writes a note's marks in one `<notations>`, with at most one breath mark, caesura, mordent, turn and trill mark.
+**What the importer reads of a note's marks** (upstream; the fork changes it only with `markFixes`, where noted). A
+note's marks are read from the note's first `<notations>` that does not have `print-object="no"`, but for the reads of
+tuplets, tremolo starts, accidental marks and slurs below; marks in any other `<notations>` are not imported, though
+they count for ordinals (rule 3). Of that `<notations>`, only the first breath mark, caesura, mordent (`<mordent>` or
+`<inverted-mordent>`), turn and trill mark are read, and likewise only the first `<schleifer>` or `<haydn>`, the first
+start and the first stop `<wavy-line>`, the first `<tremolo>`, and the first `<arpeggiate>` or `<non-arpeggiate>`.
+Five reads look at every `<notations>` of the note, hidden ones included: the first `<tuplet type="start">`; the first
+`<tuplet type="stop">` (a tuplet whose start is in a hidden `<notations>` is imported, with its number and bracket
+hidden, and that start gives its id); `<tremolo type="start">`, which keeps its note from starting a beam even when it
+is not the `<tremolo>` read above, though only that one makes an `fTrem`; every `<accidental-mark>`, each added to the
+note as an accidental (`iomusxml.cpp:3489`; with `markFixes`, but for those of the `<notations>` a mordent is read
+from, which are the mordent's only: see "Mark corrections (`markFixes`)"); and every `<slur>` (`:3892`). Lyrics are
+not in `<notations>`: each `<lyric>` with a `<text>` on a note (not a rest) makes a `verse`, a hidden one
+(`print-object="no"`) too, which draws no text but takes its id. Folio writes a note's marks in one `<notations>`, with
+at most one breath mark, caesura, mordent, turn and trill mark.
 
 ## MusicXML offsets
 
@@ -1021,14 +1024,18 @@ on and off, and fails on any difference outside its named table. The corrections
 **On by default:**
 
 - **MEI input:** an MEI `<breath>` with `glyph.num` or `glyph.name` draws that glyph (upstream: a comma), and an MEI
-  `<artic artic="stress|unstress">` draws (upstream: nothing). It is placed outside the staff; one that also names a
-  glyph (`glyph.num` or `glyph.name`) drew that glyph upstream too, but placed as a mark inside the staff.
+  stress or unstress draws (upstream: nothing): an `<artic artic="stress|unstress">`, or the same value in a
+  `<note artic>` or `<chord artic>`, which makes such an `artic` too. It is placed outside the staff, as an accent is;
+  one that also names a glyph (`glyph.num` or `glyph.name`) drew that glyph upstream too, but placed as a mark inside
+  the staff. Two things follow, as for an accent, whether or not it names a glyph: a slur that starts on a note whose
+  first `artic` it is no longer takes the portato start (`slur.cpp:1132`), and a later mark on its side of the note
+  stacks beyond it (`adjustarticfunctor.cpp:64-79`).
 - **Any input that names the tick or up-bow glyph:** the two glyphs added to Bravura, Petaluma and Gootville are
   found wherever a file names them: a MusicXML `<symbol>` or `smufl` attribute, or an MEI `glyph.name` or `glyph.num`
   on any element. Such a mark draws that glyph in those fonts (upstream finds none, and draws nothing or the
   element's usual glyph). Folio writes no such file, and none is in the parity corpus.
 
-These are this release's only changes outside `markFixes`.
+These are this release's only drawing changes outside `markFixes`.
 
 ## Building
 
