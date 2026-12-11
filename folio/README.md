@@ -27,6 +27,9 @@ modification note in the file and a line in the change log below.
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-11: release `folio-6.4.1.10`, built with `bash folio/build.sh 10` from the commit that adds this line. New
+  in it: the changes dated 2026-12-11 and 2026-12-10 below; those dated 2026-12-09 and earlier shipped in
+  `folio-6.4.1.9` and earlier releases.
 - 2026-12-11: `src/iomusxml.cpp`: the MusicXML importer reads a line start's `relative-y` as the `vo` of the line it
   makes: an `<octave-shift>`, a `<bracket>`, a `<principal-voice>`, a `<pedal line="yes">` that starts a line, a
   `<glissando>` or `<slide>`, and a `<wavy-line>` on a note with no trill mark. It reads no line's `relative-x`, and
