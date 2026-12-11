@@ -27,6 +27,9 @@ modification note in the file and a line in the change log below.
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-11: `src/iomusxml.cpp`: with `markFixes`, the `<accidental-mark>`s in the `<notations>` a mordent is read
+  from are that mordent's only, and are not also added to the note as accidentals. Upstream adds every
+  `<accidental-mark>` in `<notations>` to the note. See "Mark corrections (`markFixes`)" below.
 - 2026-12-11: `src/iomusxml.cpp`: with `markFixes`, a mordent also takes the `<accidental-mark>`s directly after it
   in `<ornaments>`, up to the next element that is not one, as its `accidupper` or `accidlower`. Upstream reads a
   mordent's accidental marks from `<notations>` only. See "Mark corrections (`markFixes`)" below.
@@ -895,10 +898,21 @@ difference outside its named table. The corrections:
   `<ornaments>`, up to the next element that is not one, are the mordent's too, read as those in `<notations>` are:
   `placement="above"` sets its `accidupper`, `"below"` its `accidlower`, and with no placement its form decides
   (above for an inverted mordent, below for a mordent). They are read after those in `<notations>`, so where both
-  name a place, the one in `<ornaments>` is drawn. An `<accidental-mark>` after another ornament is not the
+  name the same place, the one in `<ornaments>` is drawn. An `<accidental-mark>` after another ornament is not the
   mordent's.
   - A note with a trill or turn **and** a mordent: upstream's trill and turn take every later `accidental-mark`, so
     one mark can be drawn by both. Not corrected.
+  - Upstream draws one accidental per mordent: with both `accidupper` and `accidlower` set, the lower one only
+    (`View::DrawMordent`). So with `markFixes`, a `<notations>` mark below and an `<ornaments>` mark above set both,
+    and the `<ornaments>` one is not drawn. Not corrected.
+- **An accidental mark beside a mordent is the mordent's only.** Upstream adds every `<accidental-mark>` in a note's
+  `<notations>`, hidden ones included, to the note as an accidental, drawn above or below it. A mordent takes those in
+  the `<notations>` it is read from as well (the first without `print-object="no"`; see "What the importer reads of a
+  note's marks"), so each of those is drawn twice: by the note and by the mordent. With `markFixes`, when that
+  `<notations>` holds a mordent, its `<accidental-mark>`s are the mordent's only and are not added to the note; one
+  that an `<ornaments>` mark overrides (above) is not drawn at all. A note without a mordent keeps its
+  `<accidental-mark>`s as accidentals, drawn as upstream draws them (valid MusicXML for an editorial accidental above
+  or below a note), and so does a mark in another of the note's `<notations>`, which no mordent reads.
 
 **On by default:**
 

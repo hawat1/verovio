@@ -23,6 +23,7 @@
 // Modified for Folio, 2026-12: with markFixes, <stress> and <unstress> become artics (upstream drops them).
 // Modified for Folio, 2026-12: with markFixes, every <fermata> of a note's <notations> makes a fermata (upstream: one).
 // Modified for Folio, 2026-12: with markFixes, a mordent takes the accidental marks after it inside <ornaments>.
+// Modified for Folio, 2026-12: with markFixes, a <notations> accidental-mark beside a mordent is not a note accidental.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -3452,7 +3453,15 @@ void MusicXmlInput::ReadMusicXmlNote(
         for (pugi::xml_node accidental : node.children("accidental")) {
             AddAccidental(accidental, note);
         }
+        // Folio: with markFixes, the <accidental-mark>s of a <notations> that holds a mordent (the mordent branch's own
+        // select, below) are that mordent's only; upstream adds them to the note too, so each is drawn twice.
+        pugi::xml_node mordentNotations;
+        if (m_doc->GetOptions()->m_markFixes.GetValue()
+            && notations.node().select_node("ornaments/*[contains(name(), 'mordent')]")) {
+            mordentNotations = notations.node();
+        }
         for (pugi::xpath_node accidental : node.select_nodes("notations/accidental-mark")) {
+            if (mordentNotations && accidental.node().parent() == mordentNotations) continue;
             AddAccidental(accidental.node(), note);
         }
 
