@@ -33,7 +33,8 @@ each release, above the changes new in it.
   corrections (`markFixes`)" below.
 - 2026-12-10: `include/vrv/options.h`, `src/options.cpp`, `src/iomusxml.cpp`: new option `markFixes` (default
   false). With it, the MusicXML importer gives a `breath` the `glyph.num` its `<breath-mark>`'s value names, and a
-  `caesura` the one its `<caesura>`'s value names, and each is drawn with that glyph. Without it, nothing changes.
+  `caesura` the one its `<caesura>`'s value names, and each is drawn with that glyph. Without it, the importer does
+  as upstream does; a file that names the tick or up-bow glyph directly still draws it (the glyph-data line above).
   See "Mark corrections (`markFixes`)" below.
 - 2026-12-10: `include/vrv/breath.h`, `src/breath.cpp`, `src/iomei.cpp`, `src/view_control.cpp`: a `breath` has
   `glyph.auth`, `glyph.uri`, `glyph.name` and `glyph.num` (`AttExtSymAuth`, `AttExtSymNames`), read and written in
