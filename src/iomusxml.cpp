@@ -17,6 +17,7 @@
 // Modified for Folio, 2026-12: credit-words keep their id and font-size (points) and break into lines; footer is first.
 // Modified for Folio, 2026-12: articulations, technical marks and fingerings keep their id or take a derived one.
 // Modified for Folio, 2026-12: ornaments, breath marks, caesuras and tremolos keep their id or take a derived one.
+// Modified for Folio, 2026-12: arpeggios, tuplets and lyrics (on the verse) keep their id or take a derived one.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -3815,6 +3816,8 @@ void MusicXmlInput::ReadMusicXmlNote(
             }
             // TODO Tablature: <tabGrp> does not support child <verse>
             if (element->Is(CHORD) || element->Is(NOTE)) {
+                // The verse takes its <lyric>'s id; its syls keep generated ids
+                this->SetMarkID(verse, node, lyric);
                 element->AddChild(verse);
             }
             else {
@@ -4300,6 +4303,8 @@ void MusicXmlInput::ReadMusicXmlNote(
         }
         if (!added) {
             Arpeg *arpeggio = new Arpeg();
+            // The <arpeggiate> or <non-arpeggiate> that makes the arpeggio gives the id; those joining it give none
+            this->SetMarkID(arpeggio, node, xmlArpeggiate.node());
             arpeggio->GetPlistInterface()->AddRef("#" + elementID);
             // color
             arpeggio->SetColor(xmlArpeggiate.node().attribute("color").as_string());
@@ -4795,6 +4800,7 @@ void MusicXmlInput::ReadMusicXmlTupletStart(const pugi::xml_node &node, const pu
     if (!tupletStart) return;
 
     Tuplet *tuplet = new Tuplet();
+    this->SetMarkID(tuplet, node, tupletStart);
     this->AddLayerElement(layer, tuplet);
     m_elementStackMap.at(layer).push_back(tuplet);
     short int num = node.select_node("time-modification/actual-notes").node().text().as_int();
