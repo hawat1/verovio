@@ -16,17 +16,29 @@ build never compiles C++.
 Verovio is licensed under the GNU Lesser General Public License, version 3 only (LGPL-3.0-only). This branch
 does not change the license. `COPYING` and `COPYING.LESSER` at the repository root are the license texts.
 
-Every file Folio adds lives under `folio/`. Each starts with a note naming Folio's addition and its date where
-its format allows a comment; `folio/emsdk.version` (one line, read by the build) and
-`folio/npm-package-lock.json` (JSON) cannot hold one and are covered by this paragraph: both were added by
-Folio on 2026-12-05. Every upstream file Folio changes gets a modification note in the file and a line in the
-change log below.
+Every file Folio adds lives under `folio/`, except six glyph files in `data/` (see "Mark corrections
+(`markFixes`)"). Each starts with a note naming Folio's addition and its date where its format allows a comment;
+`folio/emsdk.version` (one line, read by the build) and `folio/npm-package-lock.json` (JSON) cannot hold one and
+are covered by this paragraph: both were added by Folio on 2026-12-05. Every upstream file Folio changes gets a
+modification note in the file and a line in the change log below.
 
 ## Change log
 
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-10: `data/Bravura.xml`, `data/Petaluma.xml`, `data/Gootville.xml`, and in each of those fonts' folders
+  the new files `E4CF.xml` and `E4D0.xml`: the glyphs `breathMarkTick` (E4CF) and `breathMarkUpbow` (E4D0), added by
+  hand. Upstream's font data has neither. See "Mark corrections (`markFixes`)" below.
+- 2026-12-10: `include/vrv/options.h`, `src/options.cpp`, `src/iomusxml.cpp`: new option `markFixes` (default
+  false). With it, the MusicXML importer gives a `breath` the `glyph.num` its `<breath-mark>`'s value names, and a
+  `caesura` the one its `<caesura>`'s value names, and each is drawn with that glyph. Without it, nothing changes.
+  See "Mark corrections (`markFixes`)" below.
+- 2026-12-10: `include/vrv/breath.h`, `src/breath.cpp`, `src/iomei.cpp`, `src/view_control.cpp`: a `breath` has
+  `glyph.auth`, `glyph.uri`, `glyph.name` and `glyph.num` (`AttExtSymAuth`, `AttExtSymNames`), read and written in
+  MEI, and `View::DrawBreath` draws `Breath::GetBreathGlyph`: the glyph of `glyph.num`, else of `glyph.name`, when
+  the font has it, else the comma, as `Caesura::GetCaesuraGlyph` does for a caesura. Upstream always drew the comma.
+  This is on by default: an MEI `<breath>` with either attribute draws that glyph.
 - 2026-12-10: `src/iomusxml.cpp`: the MusicXML importer gives the `harm` it makes from a `<harmony>` or a
   `<figured-bass>`, the `octave` from an `<octave-shift>`, each `pedal` from its `<pedal>` (a stop's included) and
   the `bracketSpan` from a `<bracket>` or a `<principal-voice>` that element's `id` (`SetIDFromNode`, through the
@@ -801,6 +813,51 @@ of each visible score.
   neither adds nor removes a number or a head; load the score again.
 - **No change with the defaults.** With `pageNumbers` `none` and `runningHead` empty, nothing is added
   (`pageNumbersFirst` alone adds nothing) and the SVG is as upstream.
+
+## Mark corrections (`markFixes`)
+
+Upstream's MusicXML importer draws some marks wrongly, or drops them. The fork option `markFixes` (a bool, default
+false), which Folio's Composer sets, corrects them. Every correction in the importer runs only with it: without it,
+every MusicXML file draws as upstream draws it, so Folio's parity check (`npm run parity:verovio`), which leaves the
+option out, still finds its corpus identical. Folio's `npm run parity:mark-fixes` engraves that corpus with the option
+on and off, and fails on any difference outside its named table. The corrections:
+
+- **Breath-mark and caesura values.** Upstream draws every `<breath-mark>` as a comma and every `<caesura>` as the
+  plain caesura, whatever its value. With `markFixes`, the importer sets the `breath`'s or `caesura`'s `glyph.num`
+  (with `glyph.auth` `smufl`) from the value, and the mark is drawn with that glyph:
+
+  | `<breath-mark>` | Glyph                    | `<caesura>` | Glyph                      |
+  | --------------- | ------------------------ | ----------- | -------------------------- |
+  | `comma`         | E4CE `breathMarkComma`   | `normal`    | E4D1 `caesura`             |
+  | `tick`          | E4CF `breathMarkTick`    | `thick`     | E4D2 `caesuraThick`        |
+  | `upbow`         | E4D0 `breathMarkUpbow`   | `short`     | E4D3 `caesuraShort`        |
+  | `salzedo`       | E4D5 `breathMarkSalzedo` | `curved`    | E4D4 `caesuraCurved`       |
+  |                 |                          | `single`    | E4D7 `caesuraSingleStroke` |
+
+  An empty value, or one MusicXML does not define, sets none: the comma, or the plain caesura, is drawn. A glyph the
+  font lacks is taken from the fallback font (`fontFallback`, Leipzig by default); when that lacks it too, the comma,
+  or the plain caesura, is drawn (`Breath::GetBreathGlyph`, `Caesura::GetCaesuraGlyph`).
+- **Very short and very long fermatas needed no correction.** Upstream already draws `double-angled` as E4C2 (E4C3
+  inverted) and `double-square` as E4C8 (E4C9 inverted).
+- **The tick and up-bow glyphs are added by hand, in three fonts.** Verovio's font data (`data/<Font>.xml` and
+  `data/<Font>/<code>.xml`) is generated by `fonts/generate.py` from the font sources, for the glyphs
+  `fonts/supported.xml` lists, and it lists neither `breathMarkTick` (E4CF) nor `breathMarkUpbow` (E4D0). Listing them
+  would not work: Leipzig, a fallback font, has neither, and a fallback font must hold every listed glyph
+  (`Resources::LoadFont` fails one with fewer than `SMUFL_COUNT`). So the fork adds both, outside
+  `fonts/supported.xml`, to the three fonts whose sources have them: **Bravura, Petaluma and Gootville**. Leipzig and
+  Leland have neither, and draw a tick or up-bow breath mark as the comma.
+  - Each glyph file holds the path of the glyph with that `unicode` in `fonts/<Font>/<Font>.svg`, in the form
+    `generate.py` writes. Each row in `data/<Font>.xml`, beside its E4CE row, takes its box from the font metadata's
+    `glyphBBoxes` × 250, and its advance from `glyphAdvanceWidths` × 250 in Bravura, or from the SVG glyph's
+    `horiz-adv-x` in Petaluma and Gootville, whose metadata has no advance widths. The same reading reproduces each
+    font's existing salzedo row and glyph file, and its comma row where the metadata has a comma box (Bravura,
+    Petaluma).
+  - `include/vrv/smufl.h`, generated from `fonts/supported.xml` too, has no names for them; the importer writes their
+    codes.
+  - **Regenerating a font's data with `fonts/generate.py` drops them.** After a font update, add them again.
+
+**On by default, for MEI input only:** an MEI `<breath>` with `glyph.num` or `glyph.name` draws that glyph (upstream:
+a comma).
 
 ## Building
 

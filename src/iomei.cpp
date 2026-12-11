@@ -4,6 +4,7 @@
 // Created:     2008
 // Copyright (c) Laurent Pugin. All rights reserved.
 // Modified for Folio, 2026-12: read and write measure@width (AttWidth).
+// Modified for Folio, 2026-12: read and write breath@glyph.auth, glyph.uri, glyph.name and glyph.num.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomei.h"
@@ -2137,6 +2138,8 @@ void MEIOutput::WriteBreath(pugi::xml_node currentNode, Breath *breath)
 
     this->WriteControlElement(currentNode, breath);
     this->WriteTimePointInterface(currentNode, breath);
+    breath->WriteExtSymAuth(currentNode);
+    breath->WriteExtSymNames(currentNode);
     breath->WritePlacementRelStaff(currentNode);
 }
 
@@ -6313,6 +6316,8 @@ bool MEIInput::ReadBreath(Object *parent, pugi::xml_node breath)
     this->ReadControlElement(breath, vrvBreath);
 
     this->ReadTimePointInterface(breath, vrvBreath);
+    vrvBreath->ReadExtSymAuth(breath);
+    vrvBreath->ReadExtSymNames(breath);
     vrvBreath->ReadPlacementRelStaff(breath);
 
     parent->AddChild(vrvBreath);

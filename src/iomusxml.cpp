@@ -19,6 +19,7 @@
 // Modified for Folio, 2026-12: ornaments, breath marks, caesuras and tremolos keep their id or take a derived one.
 // Modified for Folio, 2026-12: arpeggios, tuplets and lyrics (on the verse) keep their id or take a derived one.
 // Modified for Folio, 2026-12: harmony, figured bass, octave-shift, pedal, bracket and principal-voice keep their id.
+// Modified for Folio, 2026-12: with markFixes, breath-mark and caesura values set the glyph.num they are drawn with.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -4032,6 +4033,22 @@ void MusicXmlInput::ReadMusicXmlNote(
             breath->AttPlacementRelStaff::StrToStaffrel(xmlBreath.node().attribute("placement").as_string()));
         breath->SetColor(xmlBreath.node().attribute("color").as_string());
         breath->SetTstamp((double)(m_durTotal + duration) * (double)m_meterUnit / (double)(4 * m_ppq) + 0.9);
+        // With markFixes, the value gives the breath its glyph (upstream draws every breath mark as a comma); an empty
+        // value gives none. smufl.h has no names for E4CF and E4D0: the fork adds their data by hand, outside
+        // fonts/supported.xml, and a font without them draws the comma (Breath::GetBreathGlyph).
+        if (m_doc->GetOptions()->m_markFixes.GetValue()) {
+            static const std::map<std::string, char32_t> BreathMark2Glyph{
+                { "comma", SMUFL_E4CE_breathMarkComma }, //
+                { "tick", 0xE4CF }, // breathMarkTick
+                { "upbow", 0xE4D0 }, // breathMarkUpbow
+                { "salzedo", SMUFL_E4D5_breathMarkSalzedo } //
+            };
+            const auto glyph = BreathMark2Glyph.find(xmlBreath.node().text().as_string());
+            if (glyph != BreathMark2Glyph.end()) {
+                breath->SetGlyphAuth("smufl");
+                breath->SetGlyphNum(glyph->second);
+            }
+        }
     }
 
     // caesura
@@ -4045,6 +4062,22 @@ void MusicXmlInput::ReadMusicXmlNote(
             caesura->AttPlacementRelStaff::StrToStaffrel(xmlCaesura.node().attribute("placement").as_string()));
         caesura->SetColor(xmlCaesura.node().attribute("color").as_string());
         caesura->SetTstamp((double)(m_durTotal + duration) * (double)m_meterUnit / (double)(4 * m_ppq) + 0.9);
+        // With markFixes, the value gives the caesura its glyph (upstream draws every caesura as the plain one); an
+        // empty value gives none.
+        if (m_doc->GetOptions()->m_markFixes.GetValue()) {
+            static const std::map<std::string, char32_t> Caesura2Glyph{
+                { "normal", SMUFL_E4D1_caesura }, //
+                { "thick", SMUFL_E4D2_caesuraThick }, //
+                { "short", SMUFL_E4D3_caesuraShort }, //
+                { "curved", SMUFL_E4D4_caesuraCurved }, //
+                { "single", SMUFL_E4D7_caesuraSingleStroke } //
+            };
+            const auto glyph = Caesura2Glyph.find(xmlCaesura.node().text().as_string());
+            if (glyph != Caesura2Glyph.end()) {
+                caesura->SetGlyphAuth("smufl");
+                caesura->SetGlyphNum(glyph->second);
+            }
+        }
     }
 
     // add duration to measure time

@@ -5,6 +5,7 @@
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: DrawTextEnclosure moves an enclosure with its element's ho/vo offset.
 // Modified for Folio, 2026-12: DrawHairpin moves an end placed at a linked dynamic or hairpin by startho/endho.
+// Modified for Folio, 2026-12: DrawBreath draws the breath's glyph (Breath::GetBreathGlyph), not always the comma.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "view.h"
@@ -1662,8 +1663,8 @@ void View::DrawBreath(DeviceContext *dc, Breath *breath, Measure *measure, Syste
 
     const int drawingX = breath->GetStart()->GetDrawingX() + breath->GetStart()->GetDrawingRadius(m_doc);
 
-    // use breath mark comma glyph
-    int code = SMUFL_E4CE_breathMarkComma;
+    // the glyph of glyph.num or glyph.name, else the breath mark comma
+    const char32_t code = breath->GetBreathGlyph();
 
     std::u32string str;
     str.push_back(code);

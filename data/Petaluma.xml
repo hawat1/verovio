@@ -1,4 +1,6 @@
 <?xml version='1.0' encoding='UTF-8'?>
+<!-- Modified for Folio, 2026-12: rows E4CF (breathMarkTick) and E4D0 (breathMarkUpbow) added by hand,
+     outside fonts/supported.xml (folio/README.md, "Mark corrections"). -->
 <bounding-boxes font-family="Petaluma" units-per-em="1000">
   <g c="0020" x="0.0" y="0.0" w="0.0" h="0.0" h-a-x="600" n="space" />
   <g c="266D" x="-10.0" y="-231.0" w="208.0" h="680.0" h-a-x="198" n="musicFlatSign" />
@@ -325,6 +327,8 @@
   <g c="E4C8" x="0.0" y="-14.1" w="715.0" h="451.1" h-a-x="715" n="fermataVeryLongAbove" />
   <g c="E4C9" x="-0.01" y="-427.0" w="686.46" h="457.0" h-a-x="686" n="fermataVeryLongBelow" />
   <g c="E4CE" x="0.0" y="0.0" w="148.0" h="275.0" h-a-x="148" n="breathMarkComma" />
+  <g c="E4CF" x="0.0" y="0.0" w="568.0" h="621.0" h-a-x="568" n="breathMarkTick" />
+  <g c="E4D0" x="0.0" y="0.0" w="254.0" h="595.0" h-a-x="254" n="breathMarkUpbow" />
   <g c="E4D1" x="0.0" y="-0.09" w="565.58" h="562.54" h-a-x="566" n="caesura" />
   <g c="E4D2" x="0.0" y="1.7" w="708.08" h="740.3" h-a-x="708" n="caesuraThick" />
   <g c="E4D3" x="-0.04" y="-20.0" w="209.04" h="633.0" h-a-x="209" n="caesuraShort" />

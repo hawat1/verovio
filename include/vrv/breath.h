@@ -3,12 +3,15 @@
 // Author:      Klaus Rettinghaus
 // Created:     2017
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: AttExtSymAuth and AttExtSymNames (glyph.auth, glyph.uri, glyph.name, glyph.num);
+// GetBreathGlyph.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_BREATH_H__
 #define __VRV_BREATH_H__
 
 #include "atts_cmn.h"
+#include "atts_externalsymbols.h"
 #include "controlelement.h"
 #include "timeinterface.h"
 
@@ -21,7 +24,11 @@ namespace vrv {
 /**
  * This class models the MEI <breath> element.
  */
-class Breath : public ControlElement, public TimePointInterface, public AttPlacementRelStaff {
+class Breath : public ControlElement,
+               public TimePointInterface,
+               public AttExtSymAuth,
+               public AttExtSymNames,
+               public AttPlacementRelStaff {
 public:
     /**
      * @name Constructors, destructors, and other standard methods
@@ -44,6 +51,13 @@ public:
     {
         return vrv_cast<const TimePointInterface *>(this);
     }
+    ///@}
+
+    /**
+     * Get the SMuFL glyph: glyph.num, else glyph.name, when the font has it, else the comma (E4CE).
+     */
+    ///@{
+    char32_t GetBreathGlyph() const;
     ///@}
 
     //----------//

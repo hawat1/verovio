@@ -6,6 +6,7 @@
 // Modified for Folio, 2026-12: option breaksSmartPb.
 // Modified for Folio, 2026-12: option svgLayoutData.
 // Modified for Folio, 2026-12: options pageNumbers, pageNumbersFirst and runningHead.
+// Modified for Folio, 2026-12: option markFixes.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "options.h"
@@ -1206,6 +1207,11 @@ Options::Options()
         "Write each measure's widths and each system's justification ratio as data-* attributes in SVG (Folio)");
     m_svgLayoutData.Init(false);
     this->Register(&m_svgLayoutData, "svgLayoutData", &m_general);
+
+    // Folio
+    m_markFixes.SetInfo("Mark fixes", "Draw MusicXML marks upstream draws wrongly or drops (Folio)");
+    m_markFixes.Init(false);
+    this->Register(&m_markFixes, "markFixes", &m_general);
 
     m_svgContentBoundingBoxes.SetInfo("Svg content bounding boxes", "Include content bounding boxes in SVG output");
     m_svgContentBoundingBoxes.Init(false);

@@ -6,6 +6,7 @@
 // Modified for Folio, 2026-12: option breaksSmartPb.
 // Modified for Folio, 2026-12: option svgLayoutData.
 // Modified for Folio, 2026-12: options pageNumbers, pageNumbersFirst and runningHead.
+// Modified for Folio, 2026-12: option markFixes.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_OPTIONS_H__
@@ -696,6 +697,7 @@ public:
     OptionBool m_staccatoCenter;
     OptionBool m_svgBoundingBoxes;
     OptionBool m_svgLayoutData;
+    OptionBool m_markFixes;
     OptionBool m_svgContentBoundingBoxes;
     OptionString m_svgCss;
     OptionBool m_svgViewBox;
