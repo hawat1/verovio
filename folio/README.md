@@ -443,7 +443,7 @@ already draws, in vu (half a staff space, so vu = tenths / 5); y is up in both. 
   separate elements (words and a wedge) each give their own.
 - **A trill mark with a line gives `relative-y` only.** On a note that also starts a `<wavy-line>`, the trill mark's
   `relative-y` becomes the `trill`'s `vo`, which moves the mark and its line together, and its `relative-x` is not
-  read: Verovio draws the line moved by `vo` alone (`View::DrawTrillExtension`, `view_control.cpp:1194`), so an `ho`
+  read: Verovio draws the line moved by `vo` alone (`View::DrawTrillExtension`, `view_control.cpp:1195`), so an `ho`
   would part the mark from its line. The `<wavy-line>`'s own offsets are not read there; on a note with no trill
   mark, the wavy line gives its `relative-y`, as a line does (see below).
 - **Lines give `relative-y` only, from their start.** An octave shift, a bracket, a principal voice, a pedal line, a
@@ -455,8 +455,8 @@ already draws, in vu (half a staff space, so vu = tenths / 5); y is up in both. 
   written `sign="yes"` draws its sign where the engraver puts it). Both ends of a line wait for build L, a later fork
   build that reads each end's offset, as `startho`/`endho` are read for a hairpin.
 - **Offsets that leave a connector behind.** A lyric's `relative-x` moves its syllable but not its hyphen or
-  extender, which Verovio moves by the syllable's `vo` only (`View::DrawSylConnector`, `view_control.cpp:1399`); its
-  `relative-y` moves both. A figured bass's extender (`View::DrawFConnector`, `:1341`) follows neither offset: the
+  extender, which Verovio moves by the syllable's `vo` only (`View::DrawSylConnector`, `view_control.cpp:1400`); its
+  `relative-y` moves both. A figured bass's extender (`View::DrawFConnector`, `:1342`) follows neither offset: the
   offsets are the `harm`'s, and the extender is drawn for the figure, which has none.
 - **Elements not listed are drawn without their offsets.** Rests, tuplets, tremolos, dashes and every other element
   not listed are drawn without their `relative-x`/`relative-y`, as upstream, and so are lines' `relative-x` (see
@@ -1076,11 +1076,11 @@ and off, and fails on any difference outside its named table. The corrections:
   exports a non-arpeggio bracket on the right of its chord as `<non-arpeggiate relative-x="20">` on its bottom and
   top notes, which upstream draws on the left, and `folio-export/keyboard-signs-bracket-right-score` carries one. So
   only with `markFixes` does an `<arpeggiate>` that makes an `arpeg` give it its `relative-x`/`relative-y` as
-  `ho`/`vo` (`iomusxml.cpp:4478-4483`).
+  `ho`/`vo` (`iomusxml.cpp:4509-4514`).
   - A `<non-arpeggiate>` gives none, with or without `markFixes`, so the reader's right bracket is still drawn on the
     left of its chord, as upstream draws it. Read, its `relative-x="20"` moves the bracket 2 staff spaces right, which
     does not clear the chord: `View::DrawArpeg` draws the bracket as three rects, its stroke a staff space left of the
-    note heads and its hooks, half a staff space long, pointing right at them (`view_control.cpp:1564-1570`). So
+    note heads and its hooks, half a staff space long, pointing right at them (`view_control.cpp:1565-1571`). So
     moved, its stroke lands about 0.2 staff space inside the right edge of a chord of quarter notes, and its hooks
     still point right. A bracket on the right needs an encoding of its own.
 
