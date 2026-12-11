@@ -29,7 +29,8 @@ each release, above the changes new in it.
 
 - 2026-12-11: `src/iomusxml.cpp`: with `markFixes`, the `<accidental-mark>`s in the `<notations>` a mordent is read
   from are that mordent's only, and are not also added to the note as accidentals. Upstream adds every
-  `<accidental-mark>` in `<notations>` to the note. See "Mark corrections (`markFixes`)" below.
+  `<accidental-mark>` in `<notations>` to the note, which draws it and takes it for its pitch. See "Mark corrections
+  (`markFixes`)" below.
 - 2026-12-11: `src/iomusxml.cpp`: with `markFixes`, a mordent also takes the `<accidental-mark>`s directly after it
   in `<ornaments>`, up to the next element that is not one, as its `accidupper` or `accidlower`. Upstream reads a
   mordent's accidental marks from `<notations>` only. See "Mark corrections (`markFixes`)" below.
@@ -908,11 +909,14 @@ difference outside its named table. The corrections:
 - **An accidental mark beside a mordent is the mordent's only.** Upstream adds every `<accidental-mark>` in a note's
   `<notations>`, hidden ones included, to the note as an accidental, drawn above or below it. A mordent takes those in
   the `<notations>` it is read from as well (the first without `print-object="no"`; see "What the importer reads of a
-  note's marks"), so each of those is drawn twice: by the note and by the mordent. With `markFixes`, when that
-  `<notations>` holds a mordent, its `<accidental-mark>`s are the mordent's only and are not added to the note; one
-  that an `<ornaments>` mark overrides (above) is not drawn at all. A note without a mordent keeps its
-  `<accidental-mark>`s as accidentals, drawn as upstream draws them (valid MusicXML for an editorial accidental above
-  or below a note), and so does a mark in another of the note's `<notations>`, which no mordent reads.
+  note's marks"), so each of those is drawn twice: by the note and by the mordent. As the note's accidental, it also
+  sets the note's pitch in place of its `<alter>`, and later notes of that pitch in the measure, and a note tied to
+  it, carry it: a B4 with a mordent's sharp, and a plain B4 after it, sound B♯4. With `markFixes`, when that
+  `<notations>` holds a mordent, its `<accidental-mark>`s are the mordent's only and are not added to the note, whose
+  pitch then comes from its `<alter>`, as for a note with no written accidental; a mark that an `<ornaments>` mark
+  overrides (above) is not drawn at all. A note without a mordent keeps its `<accidental-mark>`s as accidentals, drawn
+  and sounded as upstream does (valid MusicXML for an editorial accidental above or below a note), and so does a mark
+  in another of the note's `<notations>`, which no mordent reads.
 
 **On by default:**
 
