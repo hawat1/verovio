@@ -419,8 +419,8 @@ each measure in document order (voices after `<backup>` come later). It pairs th
     takes a stop's key (`:2649`): its `<staff>` plus the staves of earlier parts, or 1 without one.
 - **Pedal lines** (`preparedatafunctor.cpp:977-1018`, after import). Every `<pedal>` but `continue` in a direction's
   first `<direction-type>` makes a `pedal` (`iomusxml.cpp:2951-2997`), unless the `<direction>` also holds a
-  `<wedge>` that is not a stop, `crescendo` or `diminuendo` (`continue`, or no `type`; see Hairpins); `number` is not
-  read. A stop's timestamp is a tenth of a beat before its place (`:2988`).
+  `<wedge>` that is not a stop, `crescendo` or `diminuendo` (any other `type`, such as `continue`, or none; see
+  Hairpins); `number` is not read. A stop's timestamp is a tenth of a beat before its place (`:2988`).
   - Every pedal with `line="yes"` (start, change or stop) is listed, in score order; at the end of each measure, each
     start (`down`) still listed is ended by the first listed pedal on the same staff that is not a start, and both
     leave the list.
