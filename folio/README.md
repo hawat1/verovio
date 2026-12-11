@@ -398,30 +398,34 @@ each measure in document order (voices after `<backup>` come later). It pairs th
   - So in any part after the first, a start with `<staff>` and a stop without it do not pair; and once the earlier
     parts hold two or more staves in all (the third of single-staff parts, or any part after a piano), neither do a
     start and a stop both without `<staff>`. Write `<staff>` on both, as Composer does.
-  - A `<dashes type="start">` in a direction's first `<direction-type>`, not after words, extends instead the latest
-    `dir` or `dynam` of the same measure and placement whose staff equals the key plus the staves of earlier parts
-    again (upstream adds them twice, `:2628`, `:2639`).
+  - A `<dashes>` that is not a stop (`start`, `continue` or no `type`) in a direction's first `<direction-type>`, not
+    after words, extends instead the latest `dir` or `dynam` of the same measure and placement whose staff is the
+    dashes' `<staff>` plus the staves of earlier parts counted twice (upstream adds them twice, `:2628`, `:2639`),
+    or, without `<staff>`, 1 plus the staves of earlier parts. With none, it extends nothing. The extender it opens
+    takes a stop's key (`:2649`): its `<staff>` plus the staves of earlier parts, or 1 without one.
 - **Pedal lines** (`preparedatafunctor.cpp:977-1018`, after import). Every `<pedal>` but `continue` in a direction's
   first `<direction-type>` makes a `pedal` (`iomusxml.cpp:2951-2997`), unless the `<direction>` also holds a
-  `<wedge type="continue">` (see Hairpins); `number` is not read. A stop's timestamp is a tenth of a beat before its
-  place (`:2988`).
-  - Pedals drawn as lines (`line="yes"`) are listed in score order; at the end of each measure, each start (`down`)
-    still listed is ended by the first listed pedal on the same staff that is not a start, and both leave the list.
-  - A `change` ends the line it meets and opens none: nothing is drawn from the change to the stop (F10-10).
+  `<wedge>` that is not a stop, `crescendo` or `diminuendo` (`continue`, or no `type`; see Hairpins); `number` is not
+  read. A stop's timestamp is a tenth of a beat before its place (`:2988`).
+  - Every pedal with `line="yes"` (start, change or stop) is listed, in score order; at the end of each measure, each
+    start (`down`) still listed is ended by the first listed pedal on the same staff that is not a start, and both
+    leave the list.
+  - A `change` ends the line it meets and opens none: nothing is drawn from the change to the stop.
   - A pedal that is not a start and that no start takes, such as the stop after a change, stays listed. It ends the
     next line that starts on its staff, before that line's start, so that line is not drawn (Verovio warns that it
-    "could not be set as running").
+    "could not be set as running"), and that line's own stop stays listed in turn, so every later line on that staff
+    is lost the same way.
 - **Wavy lines** (`iomusxml.cpp:4200-4252`; score-wide, cleared at `:1551-1556`). A `<wavy-line type="start">` opens
   a trill line keyed by its `number` as written, a missing one being 0, so `number="1"` and no number do not pair.
   - The note's first `<wavy-line type="stop">` closes every open line with its number, in any part, ending it at the
     end of the stop's note (at its start when that note is followed by a chord note, `:4051`). A line still open at
     the end of the score is left without an end, with a warning.
-  - A note's start is read before its stop, so a stop written before a start with the same number on one note
-    closes the line that note starts too, at the end of the note.
+  - A note's start is read before its stop, so a stop on the same note with the start's number, written before or
+    after it, closes the line that note starts too, at the end of the note.
 - **Glissandi and slides** (`iomusxml.cpp:4094-4126`; score-wide, cleared at `:1545-1550`). Keyed by element
   (`glissando` or `slide`) and `number` as written (missing is 0). Every stop closes every open one of its element
-  with its number, ending it on the stop's note (a chord's first child); a stop with none open is ignored (it does
-  not wait for a later start, as a slur's stop does).
+  with its number, ending it on the stop's note (a stop on a chord's first note ends on the chord's first child,
+  `:4099`); a stop with none open is ignored (it does not wait for a later start, as a slur's stop does).
 - Within one `<note>` or `<direction>`, slurs and wedges are read in document order.
 
 ## MusicXML stem length
