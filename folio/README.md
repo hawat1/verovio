@@ -271,9 +271,10 @@ fork's importer (`MusicXmlInput::SetIDFromNode(s)` in `src/iomusxml.cpp`) assign
   A `<symbol>`, `<coda>` or `<segno>` drawn in a `dir` together with words can give the `dir` its id under the
   merged-children rule below. Outside directions, `<notations><dynamics id>` becomes its `dynam`'s id, and
   `<harmony id>` and `<figured-bass id>` their `harm`'s. Wedge, coda, segno and notation dynamics ids were already
-  kept upstream; they now go through the same duplicate check. (Notes, rests, slurs, ties, fermatas and accidentals
-  keep their ids as upstream. The marks written in a note keep theirs, or take one derived from the note's, as
-  "Mark ids" below says.)
+  kept upstream; they now go through the same duplicate check. (Notes, rests, fermatas, slurs, ties, glissandi,
+  accidentals, measures, beams, clefs, key signatures, time signatures and parts keep their ids as upstream, outside
+  the duplicate check: see rule 6 of "Mark ids". The marks written in a note keep theirs, or take one derived from the
+  note's, as "Mark ids" below says.)
 - **Other direction children that make no element.** `<dashes>` and a `<bracket>` read as an extender (an extender
   line on a `dir` or `dynam`; such a bracket is the first child of the `<direction-type>` after the words or
   dynamics), a stop or `continue` `<wedge>`, and a `<pedal type="continue">` make no element of their own, so their
@@ -326,8 +327,10 @@ mark by computing the same string, so the rule is exact:
 5. a `<note>` without an `id` gives no derived id: its marks keep generated ids;
 6. a derived id already given through the importer's duplicate check (direction children, credits, marks, chord
    symbols and figured bass share it) keeps a generated id, and the importer logs a warning that the id "is already
-   used". The check does not cover ids kept outside it: notes, rests, fermatas, slurs, ties, glissandi and accidentals
-   (see "MusicXML ids").
+   used". The check does not cover the ids the importer keeps outside it, which are exactly these: notes, rests,
+   fermatas, slurs, ties, glissandi and accidentals (see "MusicXML ids"); measures (`iomusxml.cpp:2157`), beams
+   (`:5041`), clefs (`:5109`), key signatures (`:5158`) and time signatures (`:2031`, `:2048`); and parts, whose id
+   goes to the part's `staffGrp`, or to its `staffDef` when it has one staff (`:1407`, `:1853`).
 
 `.` is valid in an XML id and never appears in the ids Folio generates (`folio-note-…`, `folio-mark-…` and others)
 or in those Verovio generates (a letter and base-36 digits), so a derived id cannot equal a generated one.
@@ -366,19 +369,19 @@ id is not used; a pedal's stop is a `pedal` of its own and keeps its id.
 
 **What the importer reads of a note's marks** (upstream; the fork changes it only with `markFixes`, where noted). A
 note's marks are read from the note's first `<notations>` that does not have `print-object="no"`, but for the reads of
-tuplets, tremolo starts, accidental marks and slurs below; marks in any other `<notations>` are not imported, though
-they count for ordinals (rule 3). Of that `<notations>`, only the first breath mark, caesura, mordent (`<mordent>` or
-`<inverted-mordent>`), turn and trill mark are read, and likewise only the first `<schleifer>` or `<haydn>`, the first
-start and the first stop `<wavy-line>`, the first `<tremolo>`, and the first `<arpeggiate>` or `<non-arpeggiate>`.
-Five reads look at every `<notations>` of the note, hidden ones included: the first `<tuplet type="start">`; the first
-`<tuplet type="stop">` (a tuplet whose start is in a hidden `<notations>` is imported, with its number and bracket
-hidden, and that start gives its id); `<tremolo type="start">`, which keeps its note from starting a beam even when it
-is not the `<tremolo>` read above, though only that one makes an `fTrem`; every `<accidental-mark>`, each added to the
-note as an accidental (`iomusxml.cpp:3489`; with `markFixes`, but for those of the `<notations>` a mordent is read
-from, which are the mordent's only: see "Mark corrections (`markFixes`)"); and every `<slur>` (`:3892`). Lyrics are
-not in `<notations>`: each `<lyric>` with a `<text>` on a note (not a rest) makes a `verse`, a hidden one
-(`print-object="no"`) too, which draws no text but takes its id. Folio writes a note's marks in one `<notations>`, with
-at most one breath mark, caesura, mordent, turn and trill mark.
+tuplets, tremolo starts, accidental marks, slurs and ties below; marks in any other `<notations>` are not imported,
+though they count for ordinals (rule 3). Of that `<notations>`, only the first breath mark, caesura, mordent
+(`<mordent>` or `<inverted-mordent>`), turn and trill mark are read, and likewise only the first `<schleifer>` or
+`<haydn>`, the first start and the first stop `<wavy-line>`, the first `<tremolo>`, and the first `<arpeggiate>` or
+`<non-arpeggiate>`. Six reads look at every `<notations>` of the note, hidden ones included: the first
+`<tuplet type="start">`; the first `<tuplet type="stop">` (a tuplet whose start is in a hidden `<notations>` is
+imported, with its number and bracket hidden, and that start gives its id); `<tremolo type="start">`, which keeps its
+note from starting a beam even when it is not the `<tremolo>` read above, though only that one makes an `fTrem`; every
+`<accidental-mark>`, each added to the note as an accidental (`iomusxml.cpp:3518`; with `markFixes`, but for those of
+the `<notations>` a mordent is read from, which are the mordent's only: see "Mark corrections (`markFixes`)"); every
+`<slur>` (`:3925`); and every `<tied>` (`:5049`). Lyrics are not in `<notations>`: each `<lyric>` with a `<text>` on a
+note (not a rest) makes a `verse`, a hidden one (`print-object="no"`) too, which draws no text but takes its id. Folio
+writes a note's marks in one `<notations>`, with at most one breath mark, caesura, mordent, turn and trill mark.
 
 ## MusicXML offsets
 
@@ -458,12 +461,15 @@ already draws, in vu (half a staff space, so vu = tenths / 5); y is up in both. 
   `startho`/`endho` are read for a hairpin.
 - **Offsets that leave a connector behind.** A lyric's `relative-x` moves its syllable but not its hyphen or
   extender, which Verovio moves by the syllable's `vo` only (`View::DrawSylConnector`, `view_control.cpp:1400`); its
-  `relative-y` moves both. A figured bass's extender (`View::DrawFConnector`, `:1342`) follows neither offset: the
-  offsets are the `harm`'s, and the extender is drawn for the figure, which has none.
+  `relative-y` moves both. A lyric's verse label, a verse number at the start of its `<text>` that the importer makes
+  a `label` of the `verse` (`iomusxml.cpp:3817-3848`), follows neither offset: `View::DrawLyricElement` draws it where
+  the verse is, with no offset (`view_element.cpp:2034-2079`), so a moved syllable leaves its number behind. A
+  figured bass's extender (`View::DrawFConnector`, `view_control.cpp:1342`) follows neither offset: the offsets are
+  the `harm`'s, and the extender is drawn for the figure, which has none.
 - **Elements not listed are drawn without their offsets.** Rests, tuplets, tremolos, dashes and every other element
   not listed are drawn without their `relative-x`/`relative-y`, as upstream, and so are lines' `relative-x` (see
   above). Upstream added a pedal's `relative-y` to its `vgrp` key, which now comes from `default-y` alone (see the
-  change log): a line pedal's start moves by its `relative-y` instead.
+  change log): a pedal moves as the table says.
 
 ### How a stop is paired with its start
 
@@ -496,7 +502,7 @@ each measure in document order (voices after `<backup>` come later). It pairs th
     it and becomes the hairpin's `endho` when the start takes it. A stop that no start takes by the end of its
     measure is dropped without a warning; a hairpin still open at the end of its part is left without an end, with
     a warning.
-- **Dashes** (`iomusxml.cpp:2591-2657`, `:2706-2722`, `:2784-2802`; per part, cleared at `:2115-2121`). Keyed by
+- **Dashes** (`iomusxml.cpp:2609-2675`, `:2724-2740`, `:2803-2821`; per part, cleared at `:2129-2135`). Keyed by
   `number` (missing or below 1 is 1) and a staff key; neither the voice nor the placement counts.
   - A `<dashes>` or `<bracket>` that is the first child of the `<direction-type>` right after the words' or
     dynamics' opens an extender on the `dir` or `dynam` made from them. Its staff key is the direction's `<staff>`
@@ -504,20 +510,20 @@ each measure in document order (voices after `<backup>` come later). It pairs th
   - A `<dashes type="stop">`, or a `<bracket type="stop">`, in a direction's **first** `<direction-type>` closes
     **every** open extender of its part with its number and staff key, ending it at the stop. Its key is its
     `<staff>` plus the staves of earlier parts, or 1 without one. A bracket stop also closes the earliest open
-    bracket (`:2559-2572`). An extender still open at the end of its part is left without an end, with a warning.
+    bracket (`:2573-2587`). An extender still open at the end of its part is left without an end, with a warning.
   - So in any part after the first, a start with `<staff>` and a stop without it do not pair; and once the earlier
     parts hold two or more staves in all (the third of single-staff parts, or any part after a piano), neither do a
     start and a stop both without `<staff>`. Write `<staff>` on both, as Composer does.
   - A `<dashes>` that is not a stop (`start`, `continue` or no `type`) in a direction's first `<direction-type>`, not
     after words, extends instead the latest `dir` or `dynam` of the same measure and placement whose staff is the
-    dashes' `<staff>` plus the staves of earlier parts counted twice (upstream adds them twice, `:2628`, `:2639`),
+    dashes' `<staff>` plus the staves of earlier parts counted twice (upstream adds them twice, `:2646`, `:2657`),
     or, without `<staff>`, 1 plus the staves of earlier parts. With none, it extends nothing. The extender it opens
-    takes a stop's key (`:2649`): its `<staff>` plus the staves of earlier parts, or 1 without one.
+    takes a stop's key (`:2667`): its `<staff>` plus the staves of earlier parts, or 1 without one.
 - **Pedal lines** (`preparedatafunctor.cpp:978-1068`, after import). Every `<pedal>` but `continue` in a direction's
-  first `<direction-type>` (with `markFixes`, in any; see below) makes a `pedal` (`iomusxml.cpp:2951-2997`), unless
+  first `<direction-type>` (with `markFixes`, in any; see below) makes a `pedal` (`iomusxml.cpp:2974-3040`), unless
   the `<direction>` also holds a `<wedge>` that is not a stop, `crescendo` or `diminuendo` (any other `type`, such as
   `continue`, or none; see Hairpins); `number` is not read. A stop's timestamp is a tenth of a beat before its place
-  (`:2988`).
+  (`:3031`).
   - Every pedal with `line="yes"` (start, change or stop) is listed, in score order; at the end of each measure, each
     start (`down`) still listed is ended by the first listed pedal on the same staff that is not a start, and both
     leave the list.
@@ -536,20 +542,20 @@ each measure in document order (voices after `<backup>` come later). It pairs th
     at the end of its measure: every start before it has been visited, so none can take it later. So the stop a
     change leaves ends no later line; the line from the change to that stop is still not drawn.
   - With `markFixes`, a `<pedal>` is read from any of its direction's `<direction-type>`s, the first in document
-    order (`iomusxml.cpp:2957-2959`), so one written after `<words>` in its `<direction>`, as Folio's reader writes a
+    order (`iomusxml.cpp:2977-2979`), so one written after `<words>` in its `<direction>`, as Folio's reader writes a
     pedal line whose words are not "Ped.", makes a `pedal`, and its stop ends that line, not the next. The `<wedge>`
     exception above still applies.
-- **Wavy lines** (`iomusxml.cpp:4200-4252`; score-wide, cleared at `:1551-1556`). A `<wavy-line type="start">` opens
+- **Wavy lines** (`iomusxml.cpp:4368-4434`; score-wide, cleared at `:1565-1570`). A `<wavy-line type="start">` opens
   a trill line keyed by its `number` as written, a missing one being 0, so `number="1"` and no number do not pair.
   - The note's first `<wavy-line type="stop">` closes every open line with its number, in any part, ending it at the
-    end of the stop's note (at its start when that note is followed by a chord note, `:4051`). A line still open at
+    end of the stop's note (at its start when that note is followed by a chord note, `:4196`). A line still open at
     the end of the score is left without an end, with a warning.
   - A note's start is read before its stop, so a stop on the same note with the start's number, written before or
     after it, closes the line that note starts too, at the end of the note.
-- **Glissandi and slides** (`iomusxml.cpp:4094-4126`; score-wide, cleared at `:1545-1550`). Keyed by element
+- **Glissandi and slides** (`iomusxml.cpp:4242-4278`; score-wide, cleared at `:1559-1564`). Keyed by element
   (`glissando` or `slide`) and `number` as written (missing is 0). Every stop closes every open one of its element
   with its number, ending it on the stop's note (a stop on a chord's first note ends on the chord's first child,
-  `:4099`); a stop with none open is ignored (it does not wait for a later start, as a slur's stop does).
+  `:4247`); a stop with none open is ignored (it does not wait for a later start, as a slur's stop does).
 - Within one `<note>` or `<direction>`, slurs and wedges are read in document order.
 
 ## MusicXML stem length
@@ -930,11 +936,12 @@ of each visible score.
 
 Upstream's MusicXML importer draws some marks wrongly, or drops them. The fork option `markFixes` (a bool, default
 false), which Folio's Composer sets, corrects them. Every correction in the importer, and the pedal pairing after it,
-runs only with it: without it, every MusicXML file draws as upstream draws it, unless it names the tick or up-bow
-glyph directly (see "On by default" below), or writes an offset on a mark drawn at a point or a `relative-y` on a
-line's start (see "MusicXML offsets"), so Folio's parity check (`npm run parity:verovio`), which leaves the option
-out, still finds its corpus identical. Folio's `npm run parity:mark-fixes` engraves that corpus with the option on
-and off, and fails on any difference outside its named table. The corrections:
+runs only with it: without it, the corrections below change nothing. A MusicXML file then draws as the fork draws it
+without them, which is upstream's drawing but for the default-on changes of this release (an offset on a mark drawn
+at a point or a `relative-y` on a line's start, see "MusicXML offsets"; the tick or up-bow glyph named directly, see
+"On by default" below) and of earlier ones (the sections above). So Folio's parity check (`npm run parity:verovio`),
+which leaves the option out, still finds its corpus identical. Folio's `npm run parity:mark-fixes` engraves that
+corpus with the option on and off, and fails on any difference outside its named table. The corrections:
 
 - **Breath-mark and caesura values.** Upstream draws every `<breath-mark>` as a comma and every `<caesura>` as the
   plain caesura, whatever its value. With `markFixes`, the importer sets the `breath`'s or `caesura`'s `glyph.num`
@@ -1009,9 +1016,9 @@ and off, and fails on any difference outside its named table. The corrections:
   it, carry it: a B4 with a mordent's sharp, and a plain B4 after it, sound B♯4. With `markFixes`, when that
   `<notations>` holds a mordent, its `<accidental-mark>`s are the mordent's only and are not added to the note, whose
   pitch then comes from its `<alter>`, as for a note with no written accidental; a mark that an `<ornaments>` mark
-  overrides (above) is not drawn at all. A note without a mordent keeps its `<accidental-mark>`s as accidentals, drawn
-  and sounded as upstream does (valid MusicXML for an editorial accidental above or below a note), and so does a mark
-  in another of the note's `<notations>`, which no mordent reads.
+  overrides (see the bullet before) is not drawn at all. A note without a mordent keeps its `<accidental-mark>`s as
+  accidentals, drawn and sounded as upstream does (valid MusicXML for an editorial accidental above or below a note),
+  and so does a mark in another of the note's `<notations>`, which no mordent reads.
 - **Delayed inverted turns.** Upstream's importer makes a `<delayed-inverted-turn>` a delayed `turn` of the upper
   form, so it draws upright (E567 `ornamentTurn`): only a name that starts with `inverted` takes the lower form. With
   `markFixes`, it takes the lower form, as an `<inverted-turn>` does, and draws E568 `ornamentTurnInverted`, still
@@ -1020,7 +1027,7 @@ and off, and fails on any difference outside its named table. The corrections:
   without the option, as an `<inverted-turn>` does.
 - **A pedal with sign and line.** Upstream reads a `<pedal>`'s `line` but not its `sign`, so a pedal written
   `line="yes" sign="yes"`, as Folio's reader exports a pedal line, draws a bare line with its opening hook. With
-  `markFixes`, such a pedal takes the `pedline` form (`iomusxml.cpp:2966-2972`): `View::DrawPedal` draws its sign,
+  `markFixes`, such a pedal takes the `pedline` form (`iomusxml.cpp:3001-3007`): `View::DrawPedal` draws its sign,
   and `View::DrawPedalLine` its line from just after the sign (`view_control.cpp:1140-1146`), without the opening
   hook (`:1162-1167`), to the closing hook at its stop. So the reader's exported pedal lines now draw their sign. A
   pedal with `line="yes"` and `sign` missing or `no` keeps the `line` form, and a pedal with no line draws its signs
@@ -1046,28 +1053,30 @@ and off, and fails on any difference outside its named table. The corrections:
   (`preparedatafunctor.cpp:983-1027`), so it also applies to MEI input loaded with `markFixes`; it is the one place
   the option is read outside the importer.
 - **A chord symbol on its own staff.** Upstream puts every `harm` it makes from a `<harmony>` on a list that the next
-  `<note>` read empties, giving each the note's staff (`iomusxml.cpp:4467-4472`), whatever the `<harmony>`'s
+  `<note>` read empties, giving each the note's staff (`iomusxml.cpp:4604-4609`), whatever the `<harmony>`'s
   `<staff>`. Its measure and beat are set when it is read. So a chord symbol written for the bass staff before a
   treble note is drawn above the treble staff; one that no note follows in its part takes the staff of the next
   part's first note, and is drawn on that staff, in its own measure; and one that no note follows in the score has
   no staff, and is drawn on none in a measure of more than one staff. With `markFixes`, a `<harmony>` with `<staff>`
   takes that staff of its part (its `<staff>` plus the staves of earlier parts, as a direction's) when it is read,
-  and is not put on the list (`iomusxml.cpp:3218-3228`), so no note changes it. A `<harmony>` without `<staff>` still
-  takes the next note's staff. A figured bass (`<figured-bass>`, which has no `<staff>`) is not changed.
+  and is not put on the list (`iomusxml.cpp:3253-3263`), so no note changes it. The `<staff>` is not checked: one that
+  is not a staff of its part (0, empty, or past the part's last staff) puts the chord symbol on no staff, or on a staff
+  of another part (`:3257-3259`), without an error. Write only a staff of the part. A `<harmony>` without `<staff>`
+  still takes the next note's staff. A figured bass (`<figured-bass>`, which has no `<staff>`) is not changed.
 - **Hidden chord degrees.** Upstream adds every `<degree>` of a `<harmony>` to its text, in parentheses after the
   kind, whatever its `print-object`. So a chord written with its whole suffix in `<kind text>` and its degrees
   hidden, as Folio's Composer writes one, draws its alteration twice: `Cm7♭5(♭5)`. With `markFixes`, a
-  `<degree print-object="no">` adds no text (`ConvertDegreeToText`, `iomusxml.cpp:5709-5712`); when every degree is
+  `<degree print-object="no">` adds no text (`ConvertDegreeToText`, `iomusxml.cpp:5848-5851`); when every degree is
   hidden, there are no parentheses. Printed degrees draw as before.
 - **String numbers on a normal staff, circled.** Upstream reads a `<technical><string>` only on a tablature staff,
-  where it gives the note its course with the `<fret>`, and drops it on any other staff (`iomusxml.cpp:3964-3974`), so
+  where it gives the note its course with the `<fret>`, and drops it on any other staff (`iomusxml.cpp:4018-4028`), so
   a string number, as Folio's reader exports one at the start of a string-number line, draws nothing. With
-  `markFixes`, on a staff that is not tablature, it makes a `fing` as a `<fingering>` does (`:3947-3960`): on the
+  `markFixes`, on a staff that is not tablature, it makes a `fing` as a `<fingering>` does (`:4000-4014`): on the
   note, on its staff, placed by its `placement`, with the id `<note id>.string` (see "Mark ids"). The `fing` holds its
-  number in a `rend` with `rend="circle"` (`:3975-3988`). The engine needed no change to draw it: `View::DrawFing`
+  number in a `rend` with `rend="circle"` (`:4029-4043`). The engine needed no change to draw it: `View::DrawFing`
   draws a `fing`'s text and then its enclosure (`view_control.cpp:2149`), and `View::DrawTextEnclosure` draws a
   circled `rend` as a circle when its text is taller than wide, as a one-digit number is, and otherwise as an ellipse
-  a quarter wider (`:3307-3319`); MEI input with such a `fing` already drew the circle. A string number and a
+  a quarter wider (`:3312-3323`); MEI input with such a `fing` already drew the circle. A string number and a
   fingering on one note are two `fing`s, stacked as two fingerings are. A tablature staff is unchanged, and a
   `<string>` with no number (invalid MusicXML) is still dropped: an empty circled `rend` has no content box, so its
   circle would be drawn far off the page. So is a `<string>` whose `<technical>` also holds a `<fret>`, on any
