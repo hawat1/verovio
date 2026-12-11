@@ -677,6 +677,10 @@ void MusicXmlInput::SetMarkID(
 {
     assert(object);
 
+    // Only an element is a mark. Text directly inside <technical> (invalid MusicXML) is read as an artic, as upstream
+    // reads it; it keeps its generated id, and its empty name would make the XPath below throw.
+    if (mark.type() != pugi::node_element) return;
+
     std::string id = mark.attribute("id").as_string();
     if (!id.empty() && suffix.empty()) {
         this->SetIDFromNode(object, mark);

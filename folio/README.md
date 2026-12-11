@@ -199,10 +199,11 @@ fork's importer (`MusicXmlInput::SetIDFromNode(s)` in `src/iomusxml.cpp`) assign
   drawing carries them. Children that Verovio draws as separate elements (words and a wedge, for example) each
   keep their own id.
 - **No direction-child id twice.** Among the elements made from direction children, an id is given to one element
-  only. The check does not compare against ids on notes, slurs, measures or other elements, so invalid MusicXML that
-  repeats one of those ids on a direction child still gives two elements that id; Folio's own files never repeat an
-  id. When a child's id is already taken, the next child with
-  an unused id gives the id; if there is none, the element keeps a generated id. If the id was taken by another
+  only. Credits and the marks of "Mark ids" share the check, so no two of all these elements are given one id. The
+  check does not compare against ids on notes, slurs, measures or other elements, so invalid MusicXML that repeats
+  one of those ids on a direction child or a mark still gives two elements that id; Folio's own files never repeat an
+  id. When a child's id is already taken, the next child with an unused id gives the id; if there is none, the
+  element keeps a generated id. If the id was taken by another
   child (invalid MusicXML that repeats an id), the importer logs a warning. If it was taken by the same child,
   drawn in two elements (words with dynamics and a metronome, which Verovio puts both in a `dynam` and in a
   `tempo`), the input is valid: the `dynam`, made first, has the id, and the importer only logs it as
@@ -220,8 +221,8 @@ fork's importer (`MusicXmlInput::SetIDFromNode(s)` in `src/iomusxml.cpp`) assign
 Folio finds the marks it drew by id too, but MusicXML 4.0 allows no `id` on most of the elements that write a note's
 marks: every child of `<articulations>` and `<technical>`, and every child of `<ornaments>` but `<accidental-mark>`.
 So the importer (`MusicXmlInput::SetMarkID` in `src/iomusxml.cpp`) gives the element it makes for such a mark the
-mark element's `id` when it has one, and otherwise an id derived from its note's. Folio's Composer computes the same
-strings to find a mark (its `src/composer/marks/markIds.ts`, from Stage 5 M1), so the rule is exact:
+mark element's `id` when it has one, and otherwise an id derived from its note's. Folio's Composer will find a mark
+by computing the same string, so the rule is exact:
 
 1. A mark element with an `id` attribute keeps it (through the duplicate check of "MusicXML ids"). Otherwise:
 2. its id is `<base>.<element>`, where `<base>` is the `id` of the `<note>` the mark is written in (a rest's `<note>`

@@ -580,8 +580,9 @@ private:
 
     /**
      * Folio: gives `object` the id of the mark element `mark`, written in the <note> `note`: the mark's own id when it
-     * has one (through SetIDFromNode), else the derived id "<note id>.<mark name>[.<n>]<suffix>" (README "Mark ids").
-     * No id when neither has one. An id already given keeps the object's generated id, with a warning.
+     * has one (through SetIDFromNode, or plus `suffix` when one is given), else the derived id
+     * "<note id>.<mark name>[.<n>]<suffix>" (README "Mark ids"). No id when neither has one, or when `mark` is not an
+     * element. An id already given keeps the object's generated id, with a warning.
      */
     void SetMarkID(
         Object *object, const pugi::xml_node note, const pugi::xml_node mark, const std::string &suffix = "");
