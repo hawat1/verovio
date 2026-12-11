@@ -22,6 +22,7 @@
 // Modified for Folio, 2026-12: with markFixes, breath-mark and caesura values set the glyph.num they are drawn with.
 // Modified for Folio, 2026-12: with markFixes, <stress> and <unstress> become artics (upstream drops them).
 // Modified for Folio, 2026-12: with markFixes, every <fermata> of a note's <notations> makes a fermata (upstream: one).
+// Modified for Folio, 2026-12: with markFixes, a mordent takes the accidental marks after it inside <ornaments>.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -4194,7 +4195,21 @@ void MusicXmlInput::ReadMusicXmlNote(
         if (!std::strncmp(xmlMordent.node().name(), "inverted", 7)) {
             mordent->SetForm(mordentLog_FORM_upper);
         }
+        // The mordent's accidental marks: those in <notations> itself, then, with markFixes, the ones directly after
+        // the mordent in <ornaments>, up to the next element that is not one (upstream ignores these). Read last, one
+        // of these overrides one in <notations> that names the same place.
+        std::vector<pugi::xml_node> xmlAccidMarks;
         for (pugi::xml_node xmlAccidMark : notations.node().children("accidental-mark")) {
+            xmlAccidMarks.push_back(xmlAccidMark);
+        }
+        if (m_doc->GetOptions()->m_markFixes.GetValue()) {
+            for (pugi::xml_node sibling = xmlMordent.node().next_sibling(); sibling; sibling = sibling.next_sibling()) {
+                if (sibling.type() != pugi::node_element) continue;
+                if (std::strcmp(sibling.name(), "accidental-mark")) break;
+                xmlAccidMarks.push_back(sibling);
+            }
+        }
+        for (pugi::xml_node xmlAccidMark : xmlAccidMarks) {
             const data_ACCIDENTAL_WRITTEN accid = ConvertAccidentalToAccid(xmlAccidMark.text().as_string());
             if (HasAttributeWithValue(xmlAccidMark, "placement", "above")) {
                 mordent->SetAccidupper(accid);
