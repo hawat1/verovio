@@ -27,6 +27,10 @@ modification note in the file and a line in the change log below.
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-11: `src/iomusxml.cpp`: with `markFixes`, a `<pedal>` with `line="yes"` and `sign="yes"` makes a `pedal`
+  of the form `pedline`, drawn as its Ped. sign and then its line, without the opening hook. Upstream does not read
+  `sign`, and draws such a pedal as the line alone, with its opening hook; without `markFixes`, so does the fork. See
+  "Mark corrections (`markFixes`)" below.
 - 2026-12-11: `src/iomusxml.cpp`: with `markFixes`, the MusicXML importer gives the `turn` of a
   `<delayed-inverted-turn>` the lower form, so it draws inverted (E568), still delayed; without it, the upper form, as
   upstream does. See "Mark corrections (`markFixes`)" below.
@@ -324,7 +328,7 @@ id is not used; a pedal's stop is a `pedal` of its own and keeps its id.
 | `<harmony>` | `harm` holding the chord symbol's text | Kept |
 | `<figured-bass>` | `harm` holding an `fb`; one with `print-object="no"`, or with no figure with text, makes none, such as one that only continues an extender. A figure's text is its number and the prefix and suffix Verovio draws, in parentheses when the `<figured-bass>` has `parentheses="yes"` | Kept |
 | An `<octave-shift>` that is not a stop (`up`, `down`; upstream also makes one from `continue`) | `octave` | Kept; the stop's gives none |
-| A `<pedal>` that is not `continue` (`start`, `stop`, `change`, `sostenuto`, …) | `pedal`, one per element: a sign, or with `line="yes"` the line, drawn by the start (its stop draws nothing) | Kept, each its own: a stop's too |
+| A `<pedal>` that is not `continue` (`start`, `stop`, `change`, `sostenuto`, …) | `pedal`, one per element: a sign, or with `line="yes"` the line (with `markFixes` and `sign="yes"`, Ped. and the line), drawn by the start (its stop draws nothing) | Kept, each its own: a stop's too |
 | A `<bracket>` that is not a stop (`start`; upstream also makes one from `continue`) | `bracketSpan` | Kept; the stop's gives none |
 | A `<principal-voice>` that is not a stop | `bracketSpan` with `type="principal-voice"`. No Hauptstimme or Nebenstimme sign is drawn: at most a bare hook at each end, and no line | Kept; the stop's gives none |
 
@@ -448,6 +452,9 @@ each measure in document order (voices after `<backup>` come later). It pairs th
     next line that starts on its staff, before that line's start, so that line is not drawn (Verovio warns that it
     "could not be set as running"), and that line's own stop stays listed in turn, so every later line on that staff
     is lost the same way.
+  - With `markFixes`, a `line="yes" sign="yes"` pedal (`pedline`; see "Mark corrections (`markFixes`)") pairs the
+    same way; a `change` written that way becomes a `pedline` bounce, which draws a star and Ped. and still ends the
+    line.
 - **Wavy lines** (`iomusxml.cpp:4200-4252`; score-wide, cleared at `:1551-1556`). A `<wavy-line type="start">` opens
   a trill line keyed by its `number` as written, a missing one being 0, so `number="1"` and no number do not pair.
   - The note's first `<wavy-line type="stop">` closes every open line with its number, in any part, ending it at the
@@ -926,6 +933,15 @@ difference outside its named table. The corrections:
   delayed: it is placed as a `<delayed-turn>` is. Its id is unchanged: kept, or derived from its name
   (`n12.delayed-inverted-turn`), as "Mark ids" says. With `slash="yes"` it draws the slashed turn (E569), with or
   without the option, as an `<inverted-turn>` does.
+- **A pedal with sign and line.** Upstream reads a `<pedal>`'s `line` but not its `sign`, so a pedal written
+  `line="yes" sign="yes"`, as Folio's reader exports a pedal line, draws a bare line with its opening hook. With
+  `markFixes`, such a pedal takes the `pedline` form (`iomusxml.cpp:2966-2972`): `View::DrawPedal` draws its Ped.
+  sign, and `View::DrawPedalLine` its line from just after the sign (`view_control.cpp:1139-1145`), without the
+  opening hook (`:1161-1166`), to the closing hook at its stop. So the reader's exported pedal lines now draw their
+  sign. A pedal with `line="yes"` and `sign` missing or `no` keeps the `line` form, and a pedal with no line draws
+  its signs as before. Pedal lines pair as "How a stop is paired with its start" says. With `markFixes`, a
+  `line="yes" sign="yes"` pedal (`pedline`) pairs the same way; a `change` written that way becomes a `pedline`
+  bounce, which draws a star and Ped. and still ends the line.
 
 **On by default:**
 

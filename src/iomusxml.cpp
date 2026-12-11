@@ -25,6 +25,7 @@
 // Modified for Folio, 2026-12: with markFixes, a mordent takes the accidental marks after it inside <ornaments>.
 // Modified for Folio, 2026-12: with markFixes, a <notations> accidental-mark beside a mordent is not a note accidental.
 // Modified for Folio, 2026-12: with markFixes, a <delayed-inverted-turn> takes the lower (inverted) form.
+// Modified for Folio, 2026-12: with markFixes, a pedal with line="yes" and sign="yes" draws Ped. and its line.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -2967,7 +2968,13 @@ void MusicXmlInput::ReadMusicXmlDirection(
             // pedal->SetN(xmlPedal.attribute("number").as_string());
             if (!placeStr.empty()) pedal->SetPlace(pedal->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str()));
             pedal->SetDir(ConvertPedalTypeToDir(pedalType));
-            if (pedalLine) pedal->SetForm(PEDALSTYLE_line);
+            if (pedalLine) {
+                // Folio: with markFixes, a line with its sign takes the pedline form, Ped. and then the line
+                // (upstream does not read sign, and draws the line alone)
+                const bool pedalSign = xmlPedal.attribute("sign").as_bool();
+                const bool markFixes = m_doc->GetOptions()->m_markFixes.GetValue();
+                pedal->SetForm((pedalSign && markFixes) ? PEDALSTYLE_pedline : PEDALSTYLE_line);
+            }
             if (xmlPedal.attribute("abbreviated")) {
                 pedal->SetGlyphAuth("smufl");
                 AttModule::SetExternalsymbols(pedal, "glyph.num", "U+E651");
