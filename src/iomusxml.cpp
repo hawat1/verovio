@@ -681,7 +681,7 @@ void MusicXmlInput::SetMarkID(
     assert(object);
 
     // Only an element is a mark. Text directly inside <technical> (invalid MusicXML) is read as an artic, as upstream
-    // reads it; it keeps its generated id, and its empty name would make the XPath below throw.
+    // reads it; it has no name to derive an id from, so it keeps its generated id.
     if (mark.type() != pugi::node_element) return;
 
     std::string id = mark.attribute("id").as_string();
@@ -694,14 +694,14 @@ void MusicXmlInput::SetMarkID(
         // A note without an id gives no derived id: the element keeps its generated id
         if (id.empty()) return;
         id += std::string(".") + mark.name();
-        // The n-th element of that name among the note's descendants, in document order, adds ".<n>" from n = 2
-        const std::string path = std::string(".//") + mark.name();
-        pugi::xpath_node_set sameName = note.select_nodes(path.c_str());
-        sameName.sort();
+        // The n-th element of that name among the note's descendants, in document order, adds ".<n>" from n = 2.
+        // The names are compared, not put in an XPath: the parser accepts names the XPath lexer rejects (a:b:mordent).
+        pugi::xpath_node_set descendants = note.select_nodes(".//*");
+        descendants.sort();
         int n = 1;
-        for (const pugi::xpath_node &xpathNode : sameName) {
+        for (const pugi::xpath_node &xpathNode : descendants) {
             if (xpathNode.node() == mark) break;
-            ++n;
+            if (!std::strcmp(xpathNode.node().name(), mark.name())) ++n;
         }
         if (n > 1) id += "." + std::to_string(n);
     }

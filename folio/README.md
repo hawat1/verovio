@@ -208,9 +208,10 @@ fork's importer (`MusicXmlInput::SetIDFromNode(s)` in `src/iomusxml.cpp`) assign
   kept upstream; they now go through the same duplicate check. (Notes, rests, slurs, ties, fermatas and accidentals
   keep their ids as upstream. The marks written in a note keep theirs, or take one derived from the note's, as
   "Mark ids" below says.)
-- **Direction children that make no element.** `<dashes>` (an extender line on a `dir` or `dynam`) and a stop
-  `<wedge>` make no element of their own, so their ids are not used. Every other direction child is either not
-  imported or drawn without its id.
+- **Other direction children that make no element.** `<dashes>` and a `<bracket>` read as an extender (an extender
+  line on a `dir` or `dynam`; such a bracket is the first child of the `<direction-type>` after the words or
+  dynamics), a stop or `continue` `<wedge>`, and a `<pedal type="continue">` make no element of their own, so their
+  ids are not used. Every other direction child is either not imported or drawn without its id.
 - **Merged children: the first child wins.** Verovio draws some directions with several `<direction-type>`
   children as one element: words and dynamics become one `dynam` (and words starting "cresc", "dim" or "decresc"
   become a `dynam` too); words and a metronome become one `tempo`. That element takes the id of the first of
@@ -255,9 +256,10 @@ mark by computing the same string, so the rule is exact:
 4. the tenuto half of a `detached-legato` adds `.tenuto` after any ordinal: `n12.detached-legato.2.tenuto`. A kept
    id takes the suffix too (`x`, `x.tenuto`);
 5. a `<note>` without an `id` gives no derived id: its marks keep generated ids;
-6. a derived id already given through the importer's duplicate check (direction children, credits and marks share it)
-   keeps a generated id, and the importer logs a warning that the id "is already used". The check does not cover ids
-   kept outside it: notes, rests, fermatas, slurs, ties, glissandi and accidentals (see "MusicXML ids").
+6. a derived id already given through the importer's duplicate check (direction children, credits, marks, chord
+   symbols and figured bass share it) keeps a generated id, and the importer logs a warning that the id "is already
+   used". The check does not cover ids kept outside it: notes, rests, fermatas, slurs, ties, glissandi and accidentals
+   (see "MusicXML ids").
 
 `.` is valid in an XML id and never appears in the ids Folio generates (`folio-note-…`, `folio-mark-…` and others)
 or in those Verovio generates (a letter and base-36 digits), so a derived id cannot equal a generated one.
@@ -283,29 +285,28 @@ id is not used; a pedal's stop is a `pedal` of its own and keeps its id.
 | `<caesura>` | `caesura` | Kept or derived |
 | `<tremolo>` of type `single` (the default) or `unmeasured` | `bTrem` holding the note, or the chord, for a chord's first note | Kept or derived; a later chord note's gives none |
 | `<tremolo type="start">` | `fTrem` holding this note (or chord) and the next | Kept or derived; a later chord note's, and the stop's, give none |
-| `<arpeggiate>`, `<non-arpeggiate>` | `arpeg` (with `order="nonarp"`, drawn as a bracket, for `<non-arpeggiate>`), on the note, or the chord for a chord's first note; the notes and chords of the part's measure with an `<arpeggiate>` or `<non-arpeggiate>` of the same `number` at the same onset, on any staff, join it | Kept or derived, from the first of them read, which makes the `arpeg`. The ids of the later ones, on a chord's later notes or on another staff's notes (a cross-staff arpeggio), are not used |
-| `<tuplet type="start">` | `tuplet` holding the notes from this one to its stop | Kept or derived: `n12.tuplet`. A later chord note's, and the stop's, give none |
+| `<arpeggiate>`, `<non-arpeggiate>` | `arpeg` (with `order="nonarp"`, drawn as a bracket, for `<non-arpeggiate>`), on the note, or the chord for a chord's first note; the notes and chords of the part's measure with an `<arpeggiate>` or `<non-arpeggiate>` of the same `number` at the same onset (a grace note takes its main note's onset), on any staff, join it | Kept or derived, from the first of them read, which makes the `arpeg`. The ids of the later ones, on a chord's later notes or on another staff's notes (a cross-staff arpeggio), are not used |
+| `<tuplet type="start">` | `tuplet` holding the notes from this one to the note whose `<tuplet type="stop">` closes it. The next stop of any `number` closes it, unless a tuplet that started later is still open: a note's stop closes the last tuplet still open in its layer | Kept or derived: `n12.tuplet`. Of two starts on one note (nested tuplets that begin together), only the first makes a `tuplet`, and the second gives none. A later chord note's, and the stop's, give none |
 | `<lyric>` with a `<text>` | `verse` of the note, or of the chord for a chord's first note (where a chord's lyrics are written: they go on the chord's `verse`, as upstream); its `syl`s keep generated ids | Kept or derived: `n12.lyric`, then `n12.lyric.2` for the note's second `<lyric>`. A `<lyric>` without `<text>`, or on a rest, makes no `verse` and gives none, though it counts for the ordinal. The empty `verse` the importer adds to the next note to end an extender (`<extend type="stop">`) keeps a generated id |
 | `<harmony>` | `harm` holding the chord symbol's text | Kept |
-| `<figured-bass>` | `harm` holding an `fb`; one with `print-object="no"`, or with no figure, makes none | Kept |
+| `<figured-bass>` | `harm` holding an `fb`; one with `print-object="no"`, or with no figure with text, makes none, such as one that only continues an extender. A figure's text is its number and the prefix and suffix Verovio draws, in parentheses when the `<figured-bass>` has `parentheses="yes"` | Kept |
 | An `<octave-shift>` that is not a stop (`up`, `down`; upstream also makes one from `continue`) | `octave` | Kept; the stop's gives none |
 | A `<pedal>` that is not `continue` (`start`, `stop`, `change`, `sostenuto`, …) | `pedal`, one per element: a sign, or with `line="yes"` the line, drawn by the start (its stop draws nothing) | Kept, each its own: a stop's too |
-| A `<bracket>` that is not a stop | `bracketSpan` | Kept; the stop's gives none |
+| A `<bracket>` that is not a stop (`start`; upstream also makes one from `continue`) | `bracketSpan` | Kept; the stop's gives none |
 | A `<principal-voice>` that is not a stop | `bracketSpan` with `type="principal-voice"`. No Hauptstimme or Nebenstimme sign is drawn: at most a bare hook at each end, and no line | Kept; the stop's gives none |
 
-**What the importer reads of a note's marks** (upstream; the fork does not change it). The marks in this section are
-read from the note's first `<notations>` that does not have `print-object="no"`, but for the reads of tuplets and
-tremolo starts below; marks in any other `<notations>` are not imported, though they count for ordinals (rule 3). Of
-that `<notations>`, only the first breath mark, caesura, mordent (`<mordent>` or `<inverted-mordent>`), turn and trill
-mark are read, and likewise only the first `<schleifer>` or `<haydn>`, the first start and the first stop
-`<wavy-line>`, the first `<tremolo>`, and the first `<arpeggiate>` or `<non-arpeggiate>`. Two reads look at every
-`<notations>` of the note, hidden ones included: the first `<tuplet type="start">` and the first
-`<tuplet type="stop">` (a tuplet whose start is in a hidden `<notations>` is imported, with its number and bracket
-hidden, and that start gives its id), and `<tremolo type="start">`, which keeps its note from starting a beam even
-when it is not the `<tremolo>` read above, though only that one makes an `fTrem`. Lyrics are not in `<notations>`:
-each `<lyric>` with a `<text>` on a note (not a rest) makes a `verse`, a hidden one (`print-object="no"`) too, which
-draws no text but takes its id. Folio writes a note's marks in one `<notations>`, with at most one breath mark,
-caesura, mordent, turn and trill mark.
+**What the importer reads of a note's marks** (upstream; the fork does not change it). A note's marks are read from
+the note's first `<notations>` that does not have `print-object="no"`, but for the reads of tuplets and tremolo starts
+below; marks in any other `<notations>` are not imported, though they count for ordinals (rule 3). Of that
+`<notations>`, only the first breath mark, caesura, mordent (`<mordent>` or `<inverted-mordent>`), turn and trill mark
+are read, and likewise only the first `<schleifer>` or `<haydn>`, the first start and the first stop `<wavy-line>`, the
+first `<tremolo>`, and the first `<arpeggiate>` or `<non-arpeggiate>`. Three reads look at every `<notations>` of the
+note, hidden ones included: the first `<tuplet type="start">`, the first `<tuplet type="stop">` (a tuplet whose start
+is in a hidden `<notations>` is imported, with its number and bracket hidden, and that start gives its id), and
+`<tremolo type="start">`, which keeps its note from starting a beam even when it is not the `<tremolo>` read above,
+though only that one makes an `fTrem`. Lyrics are not in `<notations>`: each `<lyric>` with a `<text>` on a note
+(not a rest) makes a `verse`, a hidden one (`print-object="no"`) too, which draws no text but takes its id. Folio
+writes a note's marks in one `<notations>`, with at most one breath mark, caesura, mordent, turn and trill mark.
 
 ## MusicXML offsets
 
