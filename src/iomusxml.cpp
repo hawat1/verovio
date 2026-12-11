@@ -29,6 +29,7 @@
 // Modified for Folio, 2026-12: with markFixes, a pedal is read from any of its direction's direction-types.
 // Modified for Folio, 2026-12: with markFixes, a harmony with <staff> keeps that staff, and hidden degrees add no text.
 // Modified for Folio, 2026-12: with markFixes, a string number with no fret, on a staff not tablature, draws circled.
+// Modified for Folio, 2026-12: read relative-x/relative-y on marks drawn at a point (arpeggios only with markFixes).
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -2746,6 +2747,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
             mark->SetGlyphName(xmlJump.node().attribute("smufl").as_string());
         }
         this->SetIDFromNode(mark, xmlJump.node());
+        this->SetOffsetsFromNode(mark, xmlJump.node());
         m_controlElements.push_back({ m_measureCounts.at(measure), mark });
     }
 
@@ -2971,6 +2973,8 @@ void MusicXmlInput::ReadMusicXmlDirection(
             Pedal *pedal = new Pedal();
             // Folio: every pedal made gives its own id, a stop's included (a stop is a pedal of its own)
             this->SetIDFromNode(pedal, xmlPedal);
+            // Folio: a pedal drawn as a sign takes its offsets; a line pedal's are not read
+            if (!pedalLine) this->SetOffsetsFromNode(pedal, xmlPedal);
             pedal->SetColor(xmlPedal.attribute("color").as_string());
             // pedal->SetN(xmlPedal.attribute("number").as_string());
             if (!placeStr.empty()) pedal->SetPlace(pedal->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str()));
@@ -3149,8 +3153,9 @@ void MusicXmlInput::ReadMusicXmlFigures(pugi::xml_node node, Measure *measure)
     if (figures.empty()) return;
 
     Harm *harm = new Harm();
-    // Folio: the harm holding the figures takes the <figured-bass>'s id
+    // Folio: the harm holding the figures takes the <figured-bass>'s id and offsets
     this->SetIDFromNode(harm, node);
+    this->SetOffsetsFromNode(harm, node);
     Fb *fb = new Fb();
     for (F *fig : figures) {
         fb->AddChild(fig);
@@ -3210,8 +3215,9 @@ void MusicXmlInput::ReadMusicXmlHarmony(pugi::xml_node node, Measure *measure, c
             + ConvertAlterToSymbol(bass.child("bass-alter").text().as_string());
     }
     Harm *harm = new Harm();
-    // Folio: the harm takes the <harmony>'s id
+    // Folio: the harm takes the <harmony>'s id and offsets
     this->SetIDFromNode(harm, node);
+    this->SetOffsetsFromNode(harm, node);
     Text *text = new Text();
     text->SetText(UTF8to32(harmText));
     harm->SetPlace(harm->AttPlacementRelStaff::StrToStaffrel(node.attribute("placement").as_string()));
@@ -3866,6 +3872,10 @@ void MusicXmlInput::ReadMusicXmlNote(
             if (extenderStops.erase(lyricNumber) && !verse->GetFirst(SYL)) {
                 verse->AddChild(new Syl());
             }
+            // Folio: every syl of the verse takes its <lyric>'s offsets (a verse has none)
+            for (Object *child : verse->GetChildren()) {
+                if (child->Is(SYL)) this->SetOffsetsFromNode(vrv_cast<Syl *>(child), lyric);
+            }
             // TODO Tablature: <tabGrp> does not support child <verse>
             if (element->Is(CHORD) || element->Is(NOTE)) {
                 // The verse takes its <lyric>'s id; its syls keep generated ids
@@ -3934,6 +3944,7 @@ void MusicXmlInput::ReadMusicXmlNote(
                     artic->SetPlace(
                         artic->AttPlacementRelEvent::StrToStaffrel(articulation.attribute("placement").as_string()));
                     this->SetMarkID(artic, node, articulation);
+                    this->SetOffsetsFromNode(artic, articulation);
                     artics.push_back(artic);
                     artic = new Artic();
                     articVal = ARTICULATION_ten;
@@ -3946,8 +3957,9 @@ void MusicXmlInput::ReadMusicXmlNote(
                 artic->SetColor(articulation.attribute("color").as_string());
                 artic->SetPlace(
                     artic->AttPlacementRelEvent::StrToStaffrel(articulation.attribute("placement").as_string()));
-                // The tenuto half of a detached-legato takes the staccato half's id plus ".tenuto"
+                // The tenuto half of a detached-legato takes the staccato half's id plus ".tenuto", and its offsets
                 this->SetMarkID(artic, node, articulation, detachedLegato ? ".tenuto" : "");
+                this->SetOffsetsFromNode(artic, articulation);
                 // Always put stacc at the front of the list
                 (artic->GetArticFirst() == ARTICULATION_stacc) ? artics.push_front(artic) : artics.push_back(artic);
             }
@@ -3966,6 +3978,7 @@ void MusicXmlInput::ReadMusicXmlNote(
                     const std::string fingText = technicalChild.text().as_string();
                     Fing *fing = new Fing();
                     this->SetMarkID(fing, node, technicalChild);
+                    this->SetOffsetsFromNode(fing, technicalChild);
                     Text *text = new Text();
                     text->SetText(UTF8to32(fingText));
                     m_controlElements.push_back({ m_measureCounts.at(measure), fing });
@@ -3992,6 +4005,7 @@ void MusicXmlInput::ReadMusicXmlNote(
                     }
                     Fing *fing = new Fing();
                     this->SetMarkID(fing, node, technicalChild);
+                    this->SetOffsetsFromNode(fing, technicalChild);
                     Rend *rend = new Rend();
                     rend->SetRend(TEXTRENDITION_circle);
                     Text *text = new Text();
@@ -4068,6 +4082,7 @@ void MusicXmlInput::ReadMusicXmlNote(
                         artic->AttPlacementRelEvent::StrToStaffrel(articulation.attribute("placement").as_string()));
                     artic->SetType("technical");
                     this->SetMarkID(artic, node, articulation);
+                    this->SetOffsetsFromNode(artic, articulation);
                     element->AddChild(artic);
                 }
             }
@@ -4099,6 +4114,7 @@ void MusicXmlInput::ReadMusicXmlNote(
     if (xmlBreath) {
         Breath *breath = new Breath();
         this->SetMarkID(breath, node, xmlBreath.node());
+        this->SetOffsetsFromNode(breath, xmlBreath.node());
         m_controlElements.push_back({ m_measureCounts.at(measure), breath });
         breath->SetStaff(staff->AttNInteger::StrToXsdPositiveIntegerList(std::to_string(notationStaffN)));
         breath->SetPlace(
@@ -4128,6 +4144,7 @@ void MusicXmlInput::ReadMusicXmlNote(
     if (xmlCaesura) {
         Caesura *caesura = new Caesura();
         this->SetMarkID(caesura, node, xmlCaesura.node());
+        this->SetOffsetsFromNode(caesura, xmlCaesura.node());
         m_controlElements.push_back({ m_measureCounts.at(measure), caesura });
         caesura->SetStaff(staff->AttNInteger::StrToXsdPositiveIntegerList(std::to_string(notationStaffN)));
         caesura->SetPlace(
@@ -4238,6 +4255,7 @@ void MusicXmlInput::ReadMusicXmlNote(
     if (xmlMordent) {
         Mordent *mordent = new Mordent();
         this->SetMarkID(mordent, node, xmlMordent.node());
+        this->SetOffsetsFromNode(mordent, xmlMordent.node());
         m_controlElements.push_back({ m_measureCounts.at(measure), mordent });
         mordent->SetStaff(staff->AttNInteger::StrToXsdPositiveIntegerList(std::to_string(notationStaffN)));
         mordent->SetStartid(m_ID);
@@ -4306,6 +4324,7 @@ void MusicXmlInput::ReadMusicXmlNote(
     if (xmlExtOrnament) {
         Mordent *mordent = new Mordent();
         this->SetMarkID(mordent, node, xmlExtOrnament.node());
+        this->SetOffsetsFromNode(mordent, xmlExtOrnament.node());
         m_controlElements.push_back({ m_measureCounts.at(measure), mordent });
         mordent->SetStaff(staff->AttNInteger::StrToXsdPositiveIntegerList(std::to_string(notationStaffN)));
         mordent->SetStartid(m_ID);
@@ -4326,6 +4345,15 @@ void MusicXmlInput::ReadMusicXmlNote(
         Trill *trill = new Trill();
         // The trill mark gives the id; a wavy line with no trill mark gives its own
         this->SetMarkID(trill, node, xmlTrill ? xmlTrill.node() : xmlTrillLine.node());
+        // Folio: the trill mark gives its offsets. With a line, relative-y only: the line is drawn moved by vo alone
+        // (View::DrawTrillExtension), so an ho would part the mark from its line
+        if (xmlTrill && xmlTrillLine) {
+            data_MEASUREMENTSIGNED value;
+            if (this->ReadTenths(xmlTrill.node(), "relative-y", value)) trill->SetVo(value);
+        }
+        else if (xmlTrill) {
+            this->SetOffsetsFromNode(trill, xmlTrill.node());
+        }
         m_controlElements.push_back({ m_measureCounts.at(measure), trill });
         trill->SetStaff(staff->AttNInteger::StrToXsdPositiveIntegerList(std::to_string(notationStaffN)));
         trill->SetStartid(m_ID);
@@ -4378,6 +4406,7 @@ void MusicXmlInput::ReadMusicXmlNote(
     if (xmlTurn) {
         Turn *turn = new Turn();
         this->SetMarkID(turn, node, xmlTurn.node());
+        this->SetOffsetsFromNode(turn, xmlTurn.node());
         m_controlElements.push_back({ m_measureCounts.at(measure), turn });
         turn->SetStaff(staff->AttNInteger::StrToXsdPositiveIntegerList(std::to_string(notationStaffN)));
         turn->SetStartid(m_ID);
@@ -4445,6 +4474,11 @@ void MusicXmlInput::ReadMusicXmlNote(
             Arpeg *arpeggio = new Arpeg();
             // The <arpeggiate> or <non-arpeggiate> that makes the arpeggio gives the id; those joining it give none
             this->SetMarkID(arpeggio, node, xmlArpeggiate.node());
+            // Folio: with markFixes, it gives its offsets too (Folio's reader writes relative-x="20" on a right
+            // non-arpeggio bracket, which upstream draws on the left: reading it is a correction, so it is opt-in)
+            if (m_doc->GetOptions()->m_markFixes.GetValue()) {
+                this->SetOffsetsFromNode(arpeggio, xmlArpeggiate.node());
+            }
             arpeggio->GetPlistInterface()->AddRef("#" + elementID);
             // color
             arpeggio->SetColor(xmlArpeggiate.node().attribute("color").as_string());
@@ -5903,6 +5937,8 @@ void MusicXmlInput::ShapeFermata(Fermata *fermata, pugi::xml_node node)
         fermata->SetPlace(STAFFREL_above);
     }
     this->SetFermataExternalSymbols(fermata, node.text().as_string());
+    // Folio: a fermata's offsets, on a note, a rest or a barline
+    this->SetOffsetsFromNode(fermata, node);
 }
 
 bool MusicXmlInput::IsMultirestMeasure(int index) const

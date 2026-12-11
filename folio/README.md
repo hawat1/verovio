@@ -27,6 +27,11 @@ modification note in the file and a line in the change log below.
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-11: `src/iomusxml.cpp`: the MusicXML importer reads `relative-x`/`relative-y` as the `ho`/`vo` of the
+  element it makes for a mark drawn at a point: an articulation, a technical mark drawn as one, a fermata, a breath
+  mark, a caesura, a trill mark (with a line, `relative-y` only), a mordent, a turn, a fingering, a string number, a
+  chord symbol, a figured bass, a pedal drawn as a sign, a segno or coda, and a lyric (each of its syllables); with
+  `markFixes`, an arpeggio too. Upstream reads none of them. See "MusicXML offsets" below.
 - 2026-12-11: `src/iomusxml.cpp`: with `markFixes`, the MusicXML importer makes a `<technical><string>` on a staff
   that is not tablature, with no `<fret>` in the same `<technical>`, a `fing` holding its number in a circled `rend`,
   drawn as a fingering is. Upstream, and the fork without `markFixes`, drop it there. See "Mark corrections
@@ -385,6 +390,19 @@ already draws, in vu (half a staff space, so vu = tenths / 5); y is up in both. 
 | `<slur type="start">` | `slur` | `startho` | `startvo` |
 | `<slur type="stop">` | the same `slur` | `endho` | `endvo` |
 | `<note>` (not a rest) | `note` | `ho` (head, stem and accidentals move) | not read |
+| A child of `<articulations>` drawn as an articulation, and a child of `<technical>` drawn as one (`up-bow`, …; see "Mark ids") | `artic`; both of a `<detached-legato>`'s | `ho` | `vo` |
+| `<fermata>`, of a note, a rest or a barline | `fermata` | `ho` | `vo` |
+| `<breath-mark>`, `<caesura>` | `breath`, `caesura` | `ho` | `vo` |
+| `<trill-mark>` | `trill` | `ho`, but not read on a note that starts a `<wavy-line>` (see below) | `vo` (its line moves with it) |
+| `<mordent>`, `<inverted-mordent>`, `<schleifer>`, `<haydn>` | `mordent` | `ho` | `vo` |
+| `<turn>`, `<inverted-turn>`, `<delayed-turn>`, `<delayed-inverted-turn>`, `<vertical-turn>`, `<inverted-vertical-turn>` | `turn` | `ho` | `vo` |
+| `<fingering>`; `<string>`, which makes a `fing` only with `markFixes` (see "Mark corrections (`markFixes`)") | `fing` | `ho` | `vo` |
+| `<arpeggiate>`, `<non-arpeggiate>`, **with `markFixes` only** (see "Mark corrections (`markFixes`)"): the one that makes the `arpeg`, the first read (see "Mark ids"); those that join it give none | `arpeg` | `ho` | `vo` |
+| `<harmony>` | `harm` | `ho` | `vo` |
+| `<figured-bass>` | `harm` holding its `fb` | `ho` | `vo` (its extender: see below) |
+| `<pedal>` without `line="yes"`, drawn as a sign (Ped., a star) | `pedal` | `ho` | `vo` |
+| `<segno>`, `<coda>`, in a `<direction>` without `<words>` (with words, they are drawn in the words' `dir`) | `repeatMark` | `ho` | `vo` |
+| `<lyric>` | each `syl` of its `verse` | `ho` (not its hyphen or extender: see below) | `vo` |
 
 - **Only `relative-x`/`relative-y`.** `default-x`/`default-y` are positions from the measure or staff, not
   offsets from the engraver's position, so they are not read as offsets. `default-y` only feeds the key `vgrp`
@@ -408,10 +426,19 @@ already draws, in vu (half a staff space, so vu = tenths / 5); y is up in both. 
   order, that has a `relative-x`, and its `relative-y` from the first that has a `relative-y`. The two can come from
   different children. Words drawn in both a `dynam` and a `tempo` give their offsets to both. Children drawn as
   separate elements (words and a wedge) each give their own.
-- **Elements not listed are drawn without their offsets.** Rests, octave-shift, coda, segno, brackets, dashes,
-  fermatas and every other element are drawn without their `relative-x`/`relative-y`, as upstream. A pedal's are
-  not read either; upstream added its `relative-y` to its `vgrp` key, which now comes from `default-y` alone (see
-  the change log), so a pedal's `relative-y` has no effect at all.
+- **A trill mark with a line gives `relative-y` only.** On a note that also starts a `<wavy-line>`, the trill mark's
+  `relative-y` becomes the `trill`'s `vo`, which moves the mark and its line together, and its `relative-x` is not
+  read: Verovio draws the line moved by `vo` alone (`View::DrawTrillExtension`, `view_control.cpp:1194`), so an `ho`
+  would part the mark from its line. A wavy line on a note with no trill mark gives neither.
+- **Offsets that leave a connector behind.** A lyric's `relative-x` moves its syllable but not its hyphen or
+  extender, which Verovio moves by the syllable's `vo` only (`View::DrawSylConnector`, `view_control.cpp:1399`); its
+  `relative-y` moves both. A figured bass's extender (`View::DrawFConnector`, `:1341`) follows neither offset: the
+  offsets are the `harm`'s, and the extender is drawn for the figure, which has none.
+- **Elements not listed are drawn without their offsets.** Rests, tuplets, tremolos, dashes, the lines (octave
+  shifts, brackets, principal voices, pedal lines, glissandi and slides, and a wavy line on a note with no trill
+  mark) and every other element not listed are drawn without their `relative-x`/`relative-y`, as upstream. Upstream
+  added a pedal's `relative-y` to its `vgrp` key, which now comes from `default-y` alone (see the change log), so a
+  line pedal's `relative-y` has no effect at all.
 
 ### How a stop is paired with its start
 
@@ -1020,6 +1047,13 @@ on and off, and fails on any difference outside its named table. The corrections
   circle would be drawn far off the page. So is a `<string>` whose `<technical>` also holds a `<fret>`, on any
   staff: MusicXML defines `<fret>` for tablature, and the pair, which some guitar programs write on every note of
   a standard staff, is tablature data, not a string number meant to be printed. Folio writes no `<fret>`.
+- **Arpeggio offsets.** Upstream reads no offsets on an arpeggio, and the fork reads those of every other mark drawn
+  at a point without the option (see "MusicXML offsets"). Folio's reader exports a non-arpeggio bracket on the right
+  of its chord as `<non-arpeggiate relative-x="20">` on its bottom and top notes, which upstream draws on the left, and
+  a parity score carries one (`folio-export/keyboard-signs-bracket-right-score`), so reading an arpeggio's offsets
+  changes how that score draws: a correction. With `markFixes`, the `<arpeggiate>` or `<non-arpeggiate>` that makes
+  an `arpeg` gives it its `relative-x`/`relative-y` as `ho`/`vo` (`iomusxml.cpp:4477-4481`), and the bracket is drawn
+  2 staff spaces to the right.
 
 **On by default:**
 
@@ -1035,7 +1069,8 @@ on and off, and fails on any difference outside its named table. The corrections
   on any element. Such a mark draws that glyph in those fonts (upstream finds none, and draws nothing or the
   element's usual glyph). Folio writes no such file, and none is in the parity corpus.
 
-These are this release's only drawing changes outside `markFixes`.
+These, and the offsets on marks drawn at a point (see "MusicXML offsets"), which move only a mark that writes one,
+are this release's only drawing changes outside `markFixes`.
 
 ## Building
 
