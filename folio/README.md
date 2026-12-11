@@ -27,6 +27,9 @@ modification note in the file and a line in the change log below.
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-11: `src/iomusxml.cpp`: with `markFixes`, the MusicXML importer gives the `turn` of a
+  `<delayed-inverted-turn>` the lower form, so it draws inverted (E568), still delayed; without it, the upper form, as
+  upstream does. See "Mark corrections (`markFixes`)" below.
 - 2026-12-11: `src/iomusxml.cpp`: with `markFixes`, the `<accidental-mark>`s in the `<notations>` a mordent is read
   from are that mordent's only, and are not also added to the note as accidentals. Upstream adds every
   `<accidental-mark>` in `<notations>` to the note, which draws it and takes it for its pitch. See "Mark corrections
@@ -917,6 +920,12 @@ difference outside its named table. The corrections:
   overrides (above) is not drawn at all. A note without a mordent keeps its `<accidental-mark>`s as accidentals, drawn
   and sounded as upstream does (valid MusicXML for an editorial accidental above or below a note), and so does a mark
   in another of the note's `<notations>`, which no mordent reads.
+- **Delayed inverted turns.** Upstream's importer makes a `<delayed-inverted-turn>` a delayed `turn` of the upper
+  form, so it draws upright (E567 `ornamentTurn`): only a name that starts with `inverted` takes the lower form. With
+  `markFixes`, it takes the lower form, as an `<inverted-turn>` does, and draws E568 `ornamentTurnInverted`, still
+  delayed: it is placed as a `<delayed-turn>` is. Its id is unchanged: kept, or derived from its name
+  (`n12.delayed-inverted-turn`), as "Mark ids" says. With `slash="yes"` it draws the slashed turn (E569), with or
+  without the option, as an `<inverted-turn>` does.
 
 **On by default:**
 

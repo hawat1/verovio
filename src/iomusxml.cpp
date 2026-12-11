@@ -24,6 +24,7 @@
 // Modified for Folio, 2026-12: with markFixes, every <fermata> of a note's <notations> makes a fermata (upstream: one).
 // Modified for Folio, 2026-12: with markFixes, a mordent takes the accidental marks after it inside <ornaments>.
 // Modified for Folio, 2026-12: with markFixes, a <notations> accidental-mark beside a mordent is not a note accidental.
+// Modified for Folio, 2026-12: with markFixes, a <delayed-inverted-turn> takes the lower (inverted) form.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -4361,6 +4362,11 @@ void MusicXmlInput::ReadMusicXmlNote(
         }
         if (!std::strncmp(xmlTurn.node().name(), "delayed", 7)) {
             turn->SetDelayed(BOOLEAN_true);
+            // Folio: with markFixes, a delayed inverted turn is inverted too (upstream draws it as a delayed turn)
+            if (m_doc->GetOptions()->m_markFixes.GetValue()
+                && !std::strcmp(xmlTurn.node().name(), "delayed-inverted-turn")) {
+                turn->SetForm(turnLog_FORM_lower);
+            }
         }
         if (!std::strncmp(xmlTurn.node().name(), "vertical", 8)) {
             turn->SetType("vertical");
