@@ -27,6 +27,7 @@
 // Modified for Folio, 2026-12: with markFixes, a <delayed-inverted-turn> takes the lower (inverted) form.
 // Modified for Folio, 2026-12: with markFixes, a pedal with line="yes" and sign="yes" draws Ped. and its line.
 // Modified for Folio, 2026-12: with markFixes, a pedal is read from any of its direction's direction-types.
+// Modified for Folio, 2026-12: with markFixes, a harmony with <staff> keeps that staff, and hidden degrees add no text.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -2247,7 +2248,7 @@ bool MusicXmlInput::ReadMusicXmlMeasure(
             this->ReadMusicXmlForward(child, measure, measureNum);
         }
         else if (IsElement(child, "harmony")) {
-            this->ReadMusicXmlHarmony(child, measure);
+            this->ReadMusicXmlHarmony(child, measure, staffOffset);
         }
         else if (IsElement(child, "note")) {
             this->ReadMusicXmlNote(child, measure, staffOffset, section);
@@ -3169,7 +3170,7 @@ void MusicXmlInput::ReadMusicXmlForward(pugi::xml_node node, Measure *measure, c
     m_durTotal += node.child("duration").text().as_int();
 }
 
-void MusicXmlInput::ReadMusicXmlHarmony(pugi::xml_node node, Measure *measure)
+void MusicXmlInput::ReadMusicXmlHarmony(pugi::xml_node node, Measure *measure, const short int staffOffset)
 {
     assert(node);
     assert(measure);
@@ -3199,7 +3200,8 @@ void MusicXmlInput::ReadMusicXmlHarmony(pugi::xml_node node, Measure *measure)
             harmText = harmText + ConvertKindToText(GetContent(kind));
         }
     }
-    harmText += ConvertDegreeToText(node);
+    // Folio: with markFixes, a <degree print-object="no"> adds no text (upstream draws every degree)
+    harmText += ConvertDegreeToText(node, m_doc->GetOptions()->m_markFixes.GetValue());
     pugi::xml_node bass = node.child("bass");
     if (bass) {
         harmText += "/";
@@ -3218,7 +3220,17 @@ void MusicXmlInput::ReadMusicXmlHarmony(pugi::xml_node node, Measure *measure)
     if (offset) durOffset = offset.text().as_int();
     harm->SetTstamp((double)(m_durTotal + durOffset) * (double)m_meterUnit / (double)(4 * m_ppq) + 1.0);
     m_controlElements.push_back({ m_measureCounts.at(measure), harm });
-    m_harmStack.push_back(harm);
+    // Folio: with markFixes, a harmony with <staff> takes that staff of its part here, and does not wait for the next
+    // note read (upstream gives every harmony that note's staff: another staff of the part, a staff of the next part
+    // when no note follows in its own, or none when no note follows in the score)
+    pugi::xml_node staffNode = node.child("staff");
+    if (staffNode && m_doc->GetOptions()->m_markFixes.GetValue()) {
+        harm->SetStaff(harm->AttStaffIdent::StrToXsdPositiveIntegerList(
+            std::to_string(staffNode.text().as_int() + staffOffset)));
+    }
+    else {
+        m_harmStack.push_back(harm);
+    }
 }
 
 void MusicXmlInput::ReadMusicXmlNote(
@@ -5699,7 +5711,7 @@ std::string MusicXmlInput::ConvertKindToText(const std::string &value)
     return std::string();
 }
 
-std::string MusicXmlInput::ConvertDegreeToText(pugi::xml_node harmony)
+std::string MusicXmlInput::ConvertDegreeToText(pugi::xml_node harmony, bool skipHidden)
 {
     // Maps <kind> values to the first interval that can get an "add" prefix
     static const std::map<std::string, int> Kind2FirstAddable{
@@ -5742,6 +5754,10 @@ std::string MusicXmlInput::ConvertDegreeToText(pugi::xml_node harmony)
     std::string degreeText = "";
 
     for (pugi::xml_node degree : harmony.children("degree")) {
+        // Folio: with skipHidden (markFixes), a hidden degree adds nothing, its parentheses included
+        if (skipHidden && std::string(degree.attribute("print-object").value()) == "no") {
+            continue;
+        }
         if (degreeText == "") {
             degreeText = "(";
         }

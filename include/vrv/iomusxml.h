@@ -11,6 +11,7 @@
 // Modified for Folio, 2026-12: system and staff distances from <defaults> and from <print> in every part.
 // Modified for Folio, 2026-12: ReadMusicXmlPrint takes the measure, to keep it with the one before it.
 // Modified for Folio, 2026-12: SetMarkID gives a mark its element's id, or one derived from its note's id.
+// Modified for Folio, 2026-12: ReadMusicXmlHarmony takes the staff offset; ConvertDegreeToText may skip hidden degrees.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_IOMUSXML_H__
@@ -386,7 +387,7 @@ private:
         pugi::xml_node, Measure *measure, const std::string &measureNum, const short int staffOffset, Section *section);
     void ReadMusicXmlFigures(pugi::xml_node, Measure *measure);
     void ReadMusicXmlForward(pugi::xml_node, Measure *measure, const std::string &measureNum);
-    void ReadMusicXmlHarmony(pugi::xml_node, Measure *measure);
+    void ReadMusicXmlHarmony(pugi::xml_node, Measure *measure, const short int staffOffset);
     void ReadMusicXmlNote(pugi::xml_node, Measure *measure, const short int staffOffset, Section *section);
     void ReadMusicXmlPrint(pugi::xml_node, Section *section, Measure *measure);
     void ReadMusicXmlPrintLayout(pugi::xml_node, int index, short int nbStaves, const short int staffOffset);
@@ -704,7 +705,7 @@ private:
     static std::string ConvertAlterToSymbol(const std::string &value, bool plusMinus = false);
     static std::string ConvertKindToSymbol(const std::string &value);
     static std::string ConvertKindToText(const std::string &value);
-    static std::string ConvertDegreeToText(const pugi::xml_node harmony);
+    static std::string ConvertDegreeToText(const pugi::xml_node harmony, bool skipHidden);
     static std::string ConvertFigureGlyph(const std::string &value);
     ///@}
 

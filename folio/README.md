@@ -27,6 +27,10 @@ modification note in the file and a line in the change log below.
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-11: `src/iomusxml.cpp`, `include/vrv/iomusxml.h`: with `markFixes`, the MusicXML importer gives the `harm`
+  of a `<harmony>` with `<staff>` that staff of its part when it reads it, so the next note read does not change it,
+  and a `<degree print-object="no">` adds no text to a chord symbol. Upstream, and the fork without `markFixes`, give
+  every `harm` the staff of the next note read, and draw every `<degree>`. See "Mark corrections (`markFixes`)" below.
 - 2026-12-11: `src/preparedatafunctor.cpp`, `src/iomusxml.cpp`: with `markFixes`, `PreparePedalsFunctor` ends a
   pedal line only at a pedal that is not a start and is no earlier in the score, and drops a stop that no start took
   at the end of its measure, so the stop a change leaves ends no later line; and the MusicXML importer reads a
@@ -980,6 +984,20 @@ on and off, and fails on any difference outside its named table. The corrections
   is still not drawn. The pairing correction runs after import, in `PreparePedalsFunctor`
   (`preparedatafunctor.cpp:983-1027`), so it also applies to MEI input loaded with `markFixes`; it is the one place
   the option is read outside the importer.
+- **A chord symbol on its own staff.** Upstream puts every `harm` it makes from a `<harmony>` on a list that the next
+  `<note>` read empties, giving each the note's staff (`iomusxml.cpp:4467-4472`), whatever the `<harmony>`'s
+  `<staff>`. Its measure and beat are set when it is read. So a chord symbol written for the bass staff before a
+  treble note is drawn above the treble staff; one that no note follows in its part takes the staff of the next
+  part's first note, and is drawn on that staff, in its own measure; and one that no note follows in the score has
+  no staff, and is drawn on none in a measure of more than one staff. With `markFixes`, a `<harmony>` with `<staff>`
+  takes that staff of its part (its `<staff>` plus the staves of earlier parts, as a direction's) when it is read,
+  and is not put on the list (`iomusxml.cpp:3218-3229`), so no note changes it. A `<harmony>` without `<staff>` still
+  takes the next note's staff. A figured bass (`<figured-bass>`, which has no `<staff>`) is not changed.
+- **Hidden chord degrees.** Upstream adds every `<degree>` of a `<harmony>` to its text, in parentheses after the
+  kind, whatever its `print-object`. So a chord written with its whole suffix in `<kind text>` and its degrees
+  hidden, as Folio's Composer writes one, draws its alteration twice: `Cm7♭5(♭5)`. With `markFixes`, a
+  `<degree print-object="no">` adds no text (`ConvertDegreeToText`, `iomusxml.cpp:5709-5712`); when every degree is
+  hidden, there are no parentheses. Printed degrees draw as before.
 
 **On by default:**
 
