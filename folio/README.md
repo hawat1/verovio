@@ -27,10 +27,17 @@ modification note in the file and a line in the change log below.
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-11: `src/preparedatafunctor.cpp`, `src/iomusxml.cpp`: with `markFixes`, `PreparePedalsFunctor` ends a
+  pedal line only at a pedal that is not a start and is no earlier in the score, and drops a stop that no start took
+  at the end of its measure, so the stop a change leaves ends no later line; and the MusicXML importer reads a
+  `<pedal>` from any of its direction's `<direction-type>`s, so a pedal written after `<words>` makes a `pedal`.
+  Upstream, and the fork without `markFixes`, let such a stop end the next line on its staff before that line starts,
+  and read a `<pedal>` from the first `<direction-type>` only: either way every later pedal line on that staff is
+  lost. See "Mark corrections (`markFixes`)" below.
 - 2026-12-11: `src/iomusxml.cpp`: with `markFixes`, a `<pedal>` with `line="yes"` and `sign="yes"` makes a `pedal`
-  of the form `pedline`, drawn as its Ped. sign and then its line, without the opening hook. Upstream does not read
-  `sign`, and draws such a pedal as the line alone, with its opening hook; without `markFixes`, so does the fork. See
-  "Mark corrections (`markFixes`)" below.
+  of the form `pedline`, drawn as its sign (Ped., or P. or Sost.) and then its line, without the opening hook.
+  Upstream does not read `sign`, and draws such a pedal as the line alone, with its opening hook; without
+  `markFixes`, so does the fork. See "Mark corrections (`markFixes`)" below.
 - 2026-12-11: `src/iomusxml.cpp`: with `markFixes`, the MusicXML importer gives the `turn` of a
   `<delayed-inverted-turn>` the lower form, so it draws inverted (E568), still delayed; without it, the upper form, as
   upstream does. See "Mark corrections (`markFixes`)" below.
@@ -269,8 +276,10 @@ fork's importer (`MusicXmlInput::SetIDFromNode(s)` in `src/iomusxml.cpp`) assign
 - **Only the first `<direction-type>` is read for rehearsal, pedal, coda, segno and octave shift.** Upstream
   reads these (and brackets and principal-voice lines) from the direction's first `<direction-type>` only; one in
   a later `<direction-type>` is not imported at all, so neither it nor its id appears. Words, dynamics, metronome
-  and wedge are read from every `<direction-type>`. The fork does not change this: Folio writes one
-  `<direction>` per drawn object, with the object's id on its child.
+  and wedge are read from every `<direction-type>`. The fork does not change this, but for one case: with
+  `markFixes`, a `<pedal>` is read from any `<direction-type>` (see "Mark corrections (`markFixes`)"), so the pedal
+  of a worded pedal line, which Folio's reader writes after the line's `<words>` in one `<direction>`, is imported.
+  Otherwise Folio writes one `<direction>` per drawn object, with the object's id on its child.
 
 ## Mark ids
 
@@ -440,10 +449,11 @@ each measure in document order (voices after `<backup>` come later). It pairs th
     dashes' `<staff>` plus the staves of earlier parts counted twice (upstream adds them twice, `:2628`, `:2639`),
     or, without `<staff>`, 1 plus the staves of earlier parts. With none, it extends nothing. The extender it opens
     takes a stop's key (`:2649`): its `<staff>` plus the staves of earlier parts, or 1 without one.
-- **Pedal lines** (`preparedatafunctor.cpp:977-1018`, after import). Every `<pedal>` but `continue` in a direction's
-  first `<direction-type>` makes a `pedal` (`iomusxml.cpp:2951-2997`), unless the `<direction>` also holds a
-  `<wedge>` that is not a stop, `crescendo` or `diminuendo` (any other `type`, such as `continue`, or none; see
-  Hairpins); `number` is not read. A stop's timestamp is a tenth of a beat before its place (`:2988`).
+- **Pedal lines** (`preparedatafunctor.cpp:978-1068`, after import). Every `<pedal>` but `continue` in a direction's
+  first `<direction-type>` (with `markFixes`, in any; see below) makes a `pedal` (`iomusxml.cpp:2951-2997`), unless
+  the `<direction>` also holds a `<wedge>` that is not a stop, `crescendo` or `diminuendo` (any other `type`, such as
+  `continue`, or none; see Hairpins); `number` is not read. A stop's timestamp is a tenth of a beat before its place
+  (`:2988`).
   - Every pedal with `line="yes"` (start, change or stop) is listed, in score order; at the end of each measure, each
     start (`down`) still listed is ended by the first listed pedal on the same staff that is not a start, and both
     leave the list.
@@ -455,6 +465,16 @@ each measure in document order (voices after `<backup>` come later). It pairs th
   - With `markFixes`, a `line="yes" sign="yes"` pedal (`pedline`; see "Mark corrections (`markFixes`)") pairs the
     same way; a `change` written that way becomes a `pedline` bounce, which draws a star and Ped. and still ends the
     line.
+  - With `markFixes` (`preparedatafunctor.cpp:983-1027`), a pedal that is not a start ends only a start before it in
+    the score: one in an earlier measure, or in its own measure with a timestamp no later than its own (when either
+    has no timestamp, as MEI with `startid` may, one listed before it). So a stop on the beat a line starts (a tenth
+    of a beat earlier) does not end that line. And a pedal that is not a start and that no start took leaves the list
+    at the end of its measure: every start before it has been visited, so none can take it later. So the stop a
+    change leaves ends no later line; the line from the change to that stop is still not drawn.
+  - With `markFixes`, a `<pedal>` is read from any of its direction's `<direction-type>`s, the first in document
+    order (`iomusxml.cpp:2957-2959`), so one written after `<words>` in its `<direction>`, as Folio's reader writes a
+    pedal line whose words are not "Ped.", makes a `pedal`, and its stop ends that line, not the next. The `<wedge>`
+    exception above still applies.
 - **Wavy lines** (`iomusxml.cpp:4200-4252`; score-wide, cleared at `:1551-1556`). A `<wavy-line type="start">` opens
   a trill line keyed by its `number` as written, a missing one being 0, so `number="1"` and no number do not pair.
   - The note's first `<wavy-line type="stop">` closes every open line with its number, in any part, ending it at the
@@ -845,11 +865,11 @@ of each visible score.
 ## Mark corrections (`markFixes`)
 
 Upstream's MusicXML importer draws some marks wrongly, or drops them. The fork option `markFixes` (a bool, default
-false), which Folio's Composer sets, corrects them. Every correction in the importer runs only with it: without it,
-every MusicXML file draws as upstream draws it, unless it names the tick or up-bow glyph directly (see "On by default"
-below), so Folio's parity check (`npm run parity:verovio`), which leaves the option out, still finds its corpus
-identical. Folio's `npm run parity:mark-fixes` engraves that corpus with the option on and off, and fails on any
-difference outside its named table. The corrections:
+false), which Folio's Composer sets, corrects them. Every correction in the importer, and the pedal pairing after it,
+runs only with it: without it, every MusicXML file draws as upstream draws it, unless it names the tick or up-bow
+glyph directly (see "On by default" below), so Folio's parity check (`npm run parity:verovio`), which leaves the
+option out, still finds its corpus identical. Folio's `npm run parity:mark-fixes` engraves that corpus with the option
+on and off, and fails on any difference outside its named table. The corrections:
 
 - **Breath-mark and caesura values.** Upstream draws every `<breath-mark>` as a comma and every `<caesura>` as the
   plain caesura, whatever its value. With `markFixes`, the importer sets the `breath`'s or `caesura`'s `glyph.num`
@@ -935,13 +955,31 @@ difference outside its named table. The corrections:
   without the option, as an `<inverted-turn>` does.
 - **A pedal with sign and line.** Upstream reads a `<pedal>`'s `line` but not its `sign`, so a pedal written
   `line="yes" sign="yes"`, as Folio's reader exports a pedal line, draws a bare line with its opening hook. With
-  `markFixes`, such a pedal takes the `pedline` form (`iomusxml.cpp:2966-2972`): `View::DrawPedal` draws its Ped.
-  sign, and `View::DrawPedalLine` its line from just after the sign (`view_control.cpp:1139-1145`), without the
-  opening hook (`:1161-1166`), to the closing hook at its stop. So the reader's exported pedal lines now draw their
-  sign. A pedal with `line="yes"` and `sign` missing or `no` keeps the `line` form, and a pedal with no line draws
-  its signs as before. Pedal lines pair as "How a stop is paired with its start" says. With `markFixes`, a
+  `markFixes`, such a pedal takes the `pedline` form (`iomusxml.cpp:2966-2972`): `View::DrawPedal` draws its sign,
+  and `View::DrawPedalLine` its line from just after the sign (`view_control.cpp:1139-1145`), without the opening
+  hook (`:1161-1166`), to the closing hook at its stop. So the reader's exported pedal lines now draw their sign. A
+  pedal with `line="yes"` and `sign` missing or `no` keeps the `line` form, and a pedal with no line draws its signs
+  as before. Pedal lines pair as "How a stop is paired with its start" says. With `markFixes`, a
   `line="yes" sign="yes"` pedal (`pedline`) pairs the same way; a `change` written that way becomes a `pedline`
   bounce, which draws a star and Ped. and still ends the line.
+  - The sign is the pedal's glyph: Ped. (E650), or P. (E651) for a pedal with an `abbreviated` attribute (whatever
+    its value), or Sost. (E659) for a `sostenuto` pedal (S., E65A, when it also has `abbreviated`). Its line still
+    starts after the width of Ped. (`view_control.cpp:1141-1144`), whatever the sign, as upstream draws a `pedline`.
+  - The pedals of one staff without `default-y` share one height in a system (one `vgrp`), set by the lowest of
+    them, and Ped. reaches lower than a line's hook. So with `markFixes` a Ped. sign lowers that system's pedals on
+    the staff by about 1.2 staff spaces (220 units at 180 a staff space), unless another of them already draws a
+    sign there.
+- **Pedal lines keep their stops.** Upstream ends a pedal line at the first listed pedal on its staff that is not a
+  start, wherever it is, and keeps listed a stop that no start took. So after a line with a `change`, whose stop
+  then has no start, every later pedal line on that staff is lost. Upstream also reads a `<pedal>` only from a
+  direction's first `<direction-type>`, so a pedal line written after `<words>` (as Folio's reader writes one whose
+  words are not "Ped.") makes no `pedal`; its stop has no start, and every later line on that staff is lost the same
+  way. With `markFixes`, a pedal that is not a start ends only a start before it in the score, a stop that no start
+  took leaves the list at the end of its measure, and a `<pedal>` is read from any of its direction's
+  `<direction-type>`s (see "How a stop is paired with its start", Pedal lines). The line from a `change` to its stop
+  is still not drawn. The pairing correction runs after import, in `PreparePedalsFunctor`
+  (`preparedatafunctor.cpp:983-1027`), so it also applies to MEI input loaded with `markFixes`; it is the one place
+  the option is read outside the importer.
 
 **On by default:**
 

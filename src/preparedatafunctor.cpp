@@ -3,6 +3,7 @@
 // Author:      David Bauer
 // Created:     2022
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: with markFixes, a pedal stop ends only a line before it, and no stop waits.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "preparedatafunctor.h"
@@ -976,6 +977,55 @@ PreparePedalsFunctor::PreparePedalsFunctor(Doc *doc) : DocFunctor(doc) {}
 
 FunctorCode PreparePedalsFunctor::VisitMeasureEnd(Measure *measure)
 {
+    // Folio: with markFixes, a pedal that is not a start ends only a start that is before it in the score, and one
+    // that no start takes leaves the list at the end of its measure. Upstream (below) keeps it listed, and it ends the
+    // next line on its staff before that line starts, so that line is not drawn and its own stop is left in turn.
+    if (m_doc->GetOptions()->m_markFixes.GetValue()) {
+        using PedalIter = std::list<Pedal *>::iterator;
+        // Whether `pedal` is no earlier in the score than `start`: by measure, then by tstamp (a stop's is a tenth of
+        // a beat before its place), and when either has none (MEI with @startid) by list order. IsOrdered cannot be
+        // used: it reads alignments, which do not exist yet.
+        auto notBefore = [](Pedal *start, Pedal *pedal, bool listedAfter) {
+            const Measure *startMeasure = vrv_cast<Measure *>(start->GetFirstAncestor(MEASURE));
+            const Measure *pedalMeasure = vrv_cast<Measure *>(pedal->GetFirstAncestor(MEASURE));
+            if (startMeasure && pedalMeasure && (startMeasure->GetIndex() != pedalMeasure->GetIndex())) {
+                return (startMeasure->GetIndex() < pedalMeasure->GetIndex());
+            }
+            if (start->HasTstamp() && pedal->HasTstamp()) {
+                return (pedal->GetTstamp() >= start->GetTstamp());
+            }
+            return listedAfter;
+        };
+        PedalIter iter = m_pedalLines.begin();
+        while (iter != m_pedalLines.end()) {
+            if ((*iter)->GetDir() != pedalLog_DIR_down) {
+                ++iter;
+                continue;
+            }
+            bool listedAfter = false;
+            PedalIter up = std::find_if(
+                m_pedalLines.begin(), m_pedalLines.end(), [&iter, &listedAfter, &notBefore](Pedal *pedal) {
+                    if (pedal == *iter) listedAfter = true;
+                    return (((*iter)->GetStaff() == pedal->GetStaff()) && (pedal->GetDir() != pedalLog_DIR_down)
+                        && notBefore(*iter, pedal, listedAfter));
+                });
+            if (up != m_pedalLines.end()) {
+                (*iter)->SetEnd((*up)->GetStart());
+                if ((*up)->GetDir() == pedalLog_DIR_bounce) {
+                    (*iter)->EndsWithBounce(true);
+                }
+                m_pedalLines.erase(up);
+                iter = m_pedalLines.erase(iter);
+            }
+            else {
+                ++iter;
+            }
+        }
+        // A stop never waits: every start before it has been visited, so no later start can take it
+        m_pedalLines.remove_if([](Pedal *pedal) { return (pedal->GetDir() != pedalLog_DIR_down); });
+        return FUNCTOR_CONTINUE;
+    }
+
     // Match down and up pedal lines
     using PedalIter = std::list<Pedal *>::iterator;
     PedalIter iter = m_pedalLines.begin();

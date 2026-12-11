@@ -26,6 +26,7 @@
 // Modified for Folio, 2026-12: with markFixes, a <notations> accidental-mark beside a mordent is not a note accidental.
 // Modified for Folio, 2026-12: with markFixes, a <delayed-inverted-turn> takes the lower (inverted) form.
 // Modified for Folio, 2026-12: with markFixes, a pedal with line="yes" and sign="yes" draws Ped. and its line.
+// Modified for Folio, 2026-12: with markFixes, a pedal is read from any of its direction's direction-types.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -2956,7 +2957,11 @@ void MusicXmlInput::ReadMusicXmlDirection(
     }
 
     // Pedal
-    pugi::xml_node xmlPedal = typeNode.child("pedal");
+    // Folio: with markFixes, the first <pedal> in any of the direction's direction-types, as the words are read, so a
+    // pedal written after <words> is read (upstream reads the first direction-type only)
+    pugi::xml_node xmlPedal = m_doc->GetOptions()->m_markFixes.GetValue()
+        ? node.select_node("direction-type/pedal").node()
+        : typeNode.child("pedal");
     if (xmlPedal) {
         std::string pedalType = xmlPedal.attribute("type").as_string();
         bool pedalLine = xmlPedal.attribute("line").as_bool();
