@@ -31,7 +31,8 @@ each release, above the changes new in it.
   `<stress>` and `<unstress>` (`artic` `stress` or `unstress`); without it, it drops them, as upstream does.
   `Artic::GetArticGlyph` draws `stress` as E4B6 above and E4B7 below, and `unstress` as E4B8 above and E4B9 below, and
   both are placed outside the staff, as the accent is (`Artic::s_outStaffArtic`). Upstream drew no glyph for either.
-  On by default: an MEI `<artic artic="stress|unstress">` draws. See "Mark corrections (`markFixes`)" below.
+  On by default: an MEI `<artic artic="stress|unstress">` draws, outside the staff (one that names its glyph moves
+  there from inside it). See "Mark corrections (`markFixes`)" below.
 - 2026-12-10: `data/Bravura.xml`, `data/Petaluma.xml`, `data/Gootville.xml`, and in each of those fonts' folders
   the new files `E4CF.xml` and `E4D0.xml`: the glyphs `breathMarkTick` (E4CF) and `breathMarkUpbow` (E4D0), added by
   hand. Upstream's font data has neither. On by default: a file that names either glyph draws it. See "Mark
@@ -881,7 +882,8 @@ difference outside its named table. The corrections:
 **On by default:**
 
 - **MEI input:** an MEI `<breath>` with `glyph.num` or `glyph.name` draws that glyph (upstream: a comma), and an MEI
-  `<artic artic="stress|unstress">` draws (upstream: nothing).
+  `<artic artic="stress|unstress">` draws (upstream: nothing). It is placed outside the staff; one that also names a
+  glyph (`glyph.num` or `glyph.name`) drew that glyph upstream too, but placed as a mark inside the staff.
 - **Any input that names the tick or up-bow glyph:** the two glyphs added to Bravura, Petaluma and Gootville are
   found wherever a file names them: a MusicXML `<symbol>` or `smufl` attribute, or an MEI `glyph.name` or `glyph.num`
   on any element. Such a mark draws that glyph in those fonts (upstream finds none, and draws nothing or the
