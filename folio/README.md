@@ -27,6 +27,9 @@ modification note in the file and a line in the change log below.
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-11: `src/iomusxml.cpp`: with `markFixes`, the MusicXML importer makes a `fermata` from every `<fermata>` in
+  the `<notations>` it reads of a note or rest, each with its id, shape and form; without it, from the first only, as
+  upstream does. See "Mark corrections (`markFixes`)" below.
 - 2026-12-11: `src/iomusxml.cpp`, `src/artic.cpp`: with `markFixes`, the MusicXML importer makes an `artic` from each
   `<stress>` and `<unstress>` (`artic` `stress` or `unstress`); without it, it drops them, as upstream does.
   `Artic::GetArticGlyph` draws `stress` as E4B6 above and E4B7 below, and `unstress` as E4B8 above and E4B9 below, and
@@ -878,6 +881,11 @@ difference outside its named table. The corrections:
   unstress glyphs from the fallback font (Leipzig by default). A `<stress>` or `<unstress>` written in `<technical>`,
   which MusicXML does not allow, is read as the other children of `<technical>` are: without `markFixes`, as upstream
   reads it (an `artic` with no value, which draws nothing); with it, as that mark.
+- **Every fermata on a note.** Upstream's importer reads only the first `<fermata>` in a note's or rest's
+  `<notations>`, and drops the others. With `markFixes`, each one makes a `fermata`, read as the first is: its id
+  (kept, as upstream keeps a fermata's), its shape and its form. So an upright and an inverted fermata on one note
+  draw above and below it. They are read from the one `<notations>` the importer reads of the note, as every mark is
+  (see "Mark ids"). A barline's fermatas were already all read.
 
 **On by default:**
 

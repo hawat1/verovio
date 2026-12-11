@@ -21,6 +21,7 @@
 // Modified for Folio, 2026-12: harmony, figured bass, octave-shift, pedal, bracket and principal-voice keep their id.
 // Modified for Folio, 2026-12: with markFixes, breath-mark and caesura values set the glyph.num they are drawn with.
 // Modified for Folio, 2026-12: with markFixes, <stress> and <unstress> become artics (upstream drops them).
+// Modified for Folio, 2026-12: with markFixes, every <fermata> of a note's <notations> makes a fermata (upstream: one).
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -4126,14 +4127,17 @@ void MusicXmlInput::ReadMusicXmlNote(
     }
 
     // fermatas
-    pugi::xml_node xmlFermata = notations.node().child("fermata");
-    if (xmlFermata) {
+    // Folio: with markFixes, every <fermata> of the <notations> read makes a fermata; without it, the first only, as
+    // upstream reads it
+    for (pugi::xml_node xmlFermata = notations.node().child("fermata"); xmlFermata;
+         xmlFermata = xmlFermata.next_sibling("fermata")) {
         Fermata *fermata = new Fermata();
         m_controlElements.push_back({ m_measureCounts.at(measure), fermata });
         fermata->SetStartid(m_ID);
         fermata->SetStaff(staff->AttNInteger::StrToXsdPositiveIntegerList(std::to_string(notationStaffN)));
         if (xmlFermata.attribute("id")) fermata->SetID(xmlFermata.attribute("id").as_string());
         this->ShapeFermata(fermata, xmlFermata);
+        if (!m_doc->GetOptions()->m_markFixes.GetValue()) break;
     }
 
     // glissando and slide
