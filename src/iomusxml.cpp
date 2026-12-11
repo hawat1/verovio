@@ -29,7 +29,8 @@
 // Modified for Folio, 2026-12: with markFixes, a pedal is read from any of its direction's direction-types.
 // Modified for Folio, 2026-12: with markFixes, a harmony with <staff> keeps that staff, and hidden degrees add no text.
 // Modified for Folio, 2026-12: with markFixes, a string number with no fret, on a staff not tablature, draws circled.
-// Modified for Folio, 2026-12: read relative-x/relative-y on marks drawn at a point (arpeggios only with markFixes).
+// Modified for Folio, 2026-12: read relative-x/relative-y on marks drawn at a point (arpeggios only with markFixes,
+//   non-arpeggio brackets not at all).
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -4474,9 +4475,10 @@ void MusicXmlInput::ReadMusicXmlNote(
             Arpeg *arpeggio = new Arpeg();
             // The <arpeggiate> or <non-arpeggiate> that makes the arpeggio gives the id; those joining it give none
             this->SetMarkID(arpeggio, node, xmlArpeggiate.node());
-            // Folio: with markFixes, it gives its offsets too (Folio's reader writes relative-x="20" on a right
-            // non-arpeggio bracket, which upstream draws on the left: reading it is a correction, so it is opt-in)
-            if (m_doc->GetOptions()->m_markFixes.GetValue()) {
+            // Folio: with markFixes, an <arpeggiate> gives its offsets too (upstream reads none). A <non-arpeggiate>
+            // gives none, with or without it: Folio's reader writes relative-x="20" on a right bracket, which would
+            // move it onto its chord's note heads, not past them
+            if (m_doc->GetOptions()->m_markFixes.GetValue() && std::strncmp(xmlArpeggiate.node().name(), "non", 3)) {
                 this->SetOffsetsFromNode(arpeggio, xmlArpeggiate.node());
             }
             arpeggio->GetPlistInterface()->AddRef("#" + elementID);

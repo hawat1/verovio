@@ -31,7 +31,8 @@ each release, above the changes new in it.
   element it makes for a mark drawn at a point: an articulation, a technical mark drawn as one, a fermata, a breath
   mark, a caesura, a trill mark (with a line, `relative-y` only), a mordent, a turn, a fingering, a string number, a
   chord symbol, a figured bass, a pedal drawn as a sign, a segno or coda, and a lyric (each of its syllables); with
-  `markFixes`, an arpeggio too. Upstream reads none of them. See "MusicXML offsets" below.
+  `markFixes`, an `<arpeggiate>` too. A `<non-arpeggiate>` bracket reads none, with or without it. Upstream reads
+  none of them. See "MusicXML offsets" below.
 - 2026-12-11: `src/iomusxml.cpp`: with `markFixes`, the MusicXML importer makes a `<technical><string>` on a staff
   that is not tablature, with no `<fret>` in the same `<technical>`, a `fing` holding its number in a circled `rend`,
   drawn as a fingering is. Upstream, and the fork without `markFixes`, drop it there. See "Mark corrections
@@ -397,7 +398,8 @@ already draws, in vu (half a staff space, so vu = tenths / 5); y is up in both. 
 | `<mordent>`, `<inverted-mordent>`, `<schleifer>`, `<haydn>` | `mordent` | `ho` | `vo` |
 | `<turn>`, `<inverted-turn>`, `<delayed-turn>`, `<delayed-inverted-turn>`, `<vertical-turn>`, `<inverted-vertical-turn>` | `turn` | `ho` | `vo` |
 | `<fingering>`; `<string>`, which makes a `fing` only with `markFixes` (see "Mark corrections (`markFixes`)") | `fing` | `ho` | `vo` |
-| `<arpeggiate>`, `<non-arpeggiate>`, **with `markFixes` only** (see "Mark corrections (`markFixes`)"): the one that makes the `arpeg`, the first read (see "Mark ids"); those that join it give none | `arpeg` | `ho` | `vo` |
+| `<arpeggiate>`, **with `markFixes` only** (see "Mark corrections (`markFixes`)"): the one that makes the `arpeg`, the first read (see "Mark ids"); those that join it give none | `arpeg` | `ho` | `vo` |
+| `<non-arpeggiate>`, with or without `markFixes` (see "Mark corrections (`markFixes`)") | `arpeg` drawn as a bracket | not read | not read |
 | `<harmony>` | `harm` | `ho` | `vo` |
 | `<figured-bass>` | `harm` holding its `fb` | `ho` | `vo` (its extender: see below) |
 | `<pedal>` without `line="yes"`, drawn as a sign (Ped., a star) | `pedal` | `ho` | `vo` |
@@ -1048,12 +1050,17 @@ on and off, and fails on any difference outside its named table. The corrections
   staff: MusicXML defines `<fret>` for tablature, and the pair, which some guitar programs write on every note of
   a standard staff, is tablature data, not a string number meant to be printed. Folio writes no `<fret>`.
 - **Arpeggio offsets.** Upstream reads no offsets on an arpeggio, and the fork reads those of every other mark drawn
-  at a point without the option (see "MusicXML offsets"). Folio's reader exports a non-arpeggio bracket on the right
-  of its chord as `<non-arpeggiate relative-x="20">` on its bottom and top notes, which upstream draws on the left, and
-  a parity score carries one (`folio-export/keyboard-signs-bracket-right-score`), so reading an arpeggio's offsets
-  changes how that score draws: a correction. With `markFixes`, the `<arpeggiate>` or `<non-arpeggiate>` that makes
-  an `arpeg` gives it its `relative-x`/`relative-y` as `ho`/`vo` (`iomusxml.cpp:4477-4481`), and the bracket is drawn
-  2 staff spaces to the right.
+  at a point without the option (see "MusicXML offsets"). An arpeggio's would change a parity score: Folio's reader
+  exports a non-arpeggio bracket on the right of its chord as `<non-arpeggiate relative-x="20">` on its bottom and
+  top notes, which upstream draws on the left, and `folio-export/keyboard-signs-bracket-right-score` carries one. So
+  only with `markFixes` does an `<arpeggiate>` that makes an `arpeg` give it its `relative-x`/`relative-y` as
+  `ho`/`vo` (`iomusxml.cpp:4478-4483`).
+  - A `<non-arpeggiate>` gives none, with or without `markFixes`, so the reader's right bracket is still drawn on the
+    left of its chord, as upstream draws it. Read, its `relative-x="20"` moves the bracket 2 staff spaces right, which
+    does not clear the chord: `View::DrawArpeg` draws the bracket as three rects, its stroke a staff space left of the
+    note heads and its hooks, half a staff space long, pointing right at them (`view_control.cpp:1564-1570`). So
+    moved, its stroke lands about 0.2 staff space inside the right edge of a chord of quarter notes, and its hooks
+    still point right. A bracket on the right needs an encoding of its own.
 
 **On by default:**
 
