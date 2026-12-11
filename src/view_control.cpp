@@ -6,6 +6,7 @@
 // Modified for Folio, 2026-12: DrawTextEnclosure moves an enclosure with its element's ho/vo offset.
 // Modified for Folio, 2026-12: DrawHairpin moves an end placed at a linked dynamic or hairpin by startho/endho.
 // Modified for Folio, 2026-12: DrawBreath draws the breath's glyph (Breath::GetBreathGlyph), not always the comma.
+// Modified for Folio, 2026-12: DrawGliss moves the line by its vo offset (upstream replaced the offset y).
 /////////////////////////////////////////////////////////////////////////////
 
 #include "view.h"
@@ -2157,10 +2158,10 @@ void View::DrawGliss(DeviceContext *dc, Gliss *gliss, int x1, int x2, Staff *sta
     assert(gliss);
     assert(staff);
 
+    // Folio: the vo offset is added once both ends are placed, below (upstream added it here, and every branch below
+    // then replaced y1 and y2, so a gliss's vo was never drawn)
     int y1 = staff->GetDrawingY();
     int y2 = staff->GetDrawingY();
-    this->CalcOffsetY(dc, y1);
-    this->CalcOffsetY(dc, y2);
 
     /************** parent layers **************/
 
@@ -2219,6 +2220,10 @@ void View::DrawGliss(DeviceContext *dc, Gliss *gliss, int x1, int x2, Staff *sta
         x2 -= unit;
         y2 = y1 + (x2 - x1) * sin(angle);
     }
+
+    // Folio: both ends move by the vo offset, so the line moves whole and keeps its angle
+    this->CalcOffsetY(dc, y1);
+    this->CalcOffsetY(dc, y2);
 
     int lineWidth = m_doc->GetDrawingStemWidth(staff->m_drawingStaffSize) * 1.5;
     if (gliss->HasLwidth()) {

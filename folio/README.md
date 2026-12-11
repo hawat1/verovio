@@ -27,6 +27,9 @@ modification note in the file and a line in the change log below.
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-11: `src/view_control.cpp`: `View::DrawGliss` adds a glissando's `vo` to both of its ends once they are
+  placed, so the line moves whole and keeps its angle. Upstream added it to a y that every branch then replaced, so
+  a `gliss` was drawn without its `vo`. Nothing changes for a `gliss` without one.
 - 2026-12-11: `src/iomusxml.cpp`: the MusicXML importer reads `relative-x`/`relative-y` as the `ho`/`vo` of the
   element it makes for a mark drawn at a point: an articulation, a technical mark drawn as one, a fermata, a breath
   mark, a caesura, a trill mark (with a line, `relative-y` only), a mordent, a turn, a fingering, a string number, a
