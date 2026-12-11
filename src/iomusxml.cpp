@@ -16,6 +16,7 @@
 // Modified for Folio, 2026-12: <print> breaks come from the first part read; new-system="no" keeps the measure.
 // Modified for Folio, 2026-12: credit-words keep their id and font-size (points) and break into lines; footer is first.
 // Modified for Folio, 2026-12: articulations, technical marks and fingerings keep their id or take a derived one.
+// Modified for Folio, 2026-12: ornaments, breath marks, caesuras and tremolos keep their id or take a derived one.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -3270,6 +3271,7 @@ void MusicXmlInput::ReadMusicXmlNote(
         if (HasAttributeWithValue(tremolo.node(), "type", "start")) {
             if (!isChord) {
                 FTrem *fTrem = new FTrem();
+                this->SetMarkID(fTrem, node, tremolo.node());
                 this->AddLayerElement(layer, fTrem);
                 m_elementStackMap.at(layer).push_back(fTrem);
                 int beamFloatNum = tremolo.node().text().as_int(); // number of floating beams
@@ -3288,6 +3290,7 @@ void MusicXmlInput::ReadMusicXmlNote(
             tremSlashNum = tremolo.node().text().as_int();
             if (!isChord) {
                 BTrem *bTrem = new BTrem();
+                this->SetMarkID(bTrem, node, tremolo.node());
                 this->AddLayerElement(layer, bTrem);
                 m_elementStackMap.at(layer).push_back(bTrem);
                 if (HasAttributeWithValue(tremolo.node(), "type", "unmeasured")) {
@@ -4006,6 +4009,7 @@ void MusicXmlInput::ReadMusicXmlNote(
     pugi::xpath_node xmlBreath = notations.node().select_node("articulations/breath-mark");
     if (xmlBreath) {
         Breath *breath = new Breath();
+        this->SetMarkID(breath, node, xmlBreath.node());
         m_controlElements.push_back({ m_measureCounts.at(measure), breath });
         breath->SetStaff(staff->AttNInteger::StrToXsdPositiveIntegerList(std::to_string(notationStaffN)));
         breath->SetPlace(
@@ -4018,6 +4022,7 @@ void MusicXmlInput::ReadMusicXmlNote(
     pugi::xpath_node xmlCaesura = notations.node().select_node("articulations/caesura");
     if (xmlCaesura) {
         Caesura *caesura = new Caesura();
+        this->SetMarkID(caesura, node, xmlCaesura.node());
         m_controlElements.push_back({ m_measureCounts.at(measure), caesura });
         caesura->SetStaff(staff->AttNInteger::StrToXsdPositiveIntegerList(std::to_string(notationStaffN)));
         caesura->SetPlace(
@@ -4108,6 +4113,7 @@ void MusicXmlInput::ReadMusicXmlNote(
     pugi::xpath_node xmlMordent = notations.node().select_node("ornaments/*[contains(name(), 'mordent')]");
     if (xmlMordent) {
         Mordent *mordent = new Mordent();
+        this->SetMarkID(mordent, node, xmlMordent.node());
         m_controlElements.push_back({ m_measureCounts.at(measure), mordent });
         mordent->SetStaff(staff->AttNInteger::StrToXsdPositiveIntegerList(std::to_string(notationStaffN)));
         mordent->SetStartid(m_ID);
@@ -4161,6 +4167,7 @@ void MusicXmlInput::ReadMusicXmlNote(
         = notations.node().select_node("ornaments/*[contains(name(), 'schleifer') or contains(name(), 'haydn')]");
     if (xmlExtOrnament) {
         Mordent *mordent = new Mordent();
+        this->SetMarkID(mordent, node, xmlExtOrnament.node());
         m_controlElements.push_back({ m_measureCounts.at(measure), mordent });
         mordent->SetStaff(staff->AttNInteger::StrToXsdPositiveIntegerList(std::to_string(notationStaffN)));
         mordent->SetStartid(m_ID);
@@ -4179,6 +4186,8 @@ void MusicXmlInput::ReadMusicXmlNote(
     pugi::xpath_node xmlTrillLine = notations.node().select_node("ornaments/wavy-line[@type='start']");
     if (xmlTrill || xmlTrillLine) {
         Trill *trill = new Trill();
+        // The trill mark gives the id; a wavy line with no trill mark gives its own
+        this->SetMarkID(trill, node, xmlTrill ? xmlTrill.node() : xmlTrillLine.node());
         m_controlElements.push_back({ m_measureCounts.at(measure), trill });
         trill->SetStaff(staff->AttNInteger::StrToXsdPositiveIntegerList(std::to_string(notationStaffN)));
         trill->SetStartid(m_ID);
@@ -4230,6 +4239,7 @@ void MusicXmlInput::ReadMusicXmlNote(
     pugi::xpath_node xmlTurn = notations.node().select_node("ornaments/*[contains(name(), 'turn')]");
     if (xmlTurn) {
         Turn *turn = new Turn();
+        this->SetMarkID(turn, node, xmlTurn.node());
         m_controlElements.push_back({ m_measureCounts.at(measure), turn });
         turn->SetStaff(staff->AttNInteger::StrToXsdPositiveIntegerList(std::to_string(notationStaffN)));
         turn->SetStartid(m_ID);

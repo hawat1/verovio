@@ -27,6 +27,13 @@ change log below.
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-10: `src/iomusxml.cpp`: the MusicXML importer gives each `trill`, `mordent`, `turn`, `breath`, `caesura`,
+  `bTrem` and `fTrem` it makes the `id` of its mark element, or when it has none an id derived from its `<note>`'s,
+  as for articulations (the line below): a trill's from its `<trill-mark>`, or from its start `<wavy-line>` when it
+  has no trill mark (MusicXML 4.0 allows no `id` on `<wavy-line>`, so that id is derived); a mordent's from its
+  `<mordent>`, `<inverted-mordent>`, `<schleifer>` or `<haydn>`; a turn's from its turn element; a `breath`'s from
+  its `<breath-mark>` and a `caesura`'s from its `<caesura>`; a `bTrem`'s or `fTrem`'s from its `<tremolo>` (the
+  start, for an `fTrem`). Upstream gave them generated ids. See "Mark ids" below.
 - 2026-12-10: `src/iomusxml.cpp`, `include/vrv/iomusxml.h`: the MusicXML importer gives each `artic` it makes from
   `<articulations>` or `<technical>`, and each `fing` it makes from `<fingering>`, the mark element's `id`, or when
   it has none an id derived from its `<note>`'s: `<note id>.<element name>`, with `.<n>` for the n-th element of that
@@ -249,12 +256,26 @@ or in those Verovio generates (a letter and base-36 digits), so a derived id can
 | `<detached-legato>` | Two `artic`s, a staccato and a tenuto | The staccato's kept or derived; the tenuto's the same plus `.tenuto` |
 | A child of `<technical>` but `<fingering>`, `<string>`, `<fret>` and `<thumb-position>`: `up-bow`, `down-bow`, `harmonic`, `open-string`, `stopped`, `snap-pizzicato`, … | `artic` with `type="technical"`, as for articulations | Kept or derived |
 | `<fingering>` | `fing`, one per element | Kept or derived |
+| `<trill-mark>` | `trill`, with its line when the note also starts a `<wavy-line>` | Kept or derived |
+| A start `<wavy-line>` on a note with no `<trill-mark>` | `trill` drawn as its line alone | Kept or derived: `n12.wavy-line`. MusicXML 4.0 allows no `id` on `<wavy-line>`, so in valid MusicXML it is derived. A stop `<wavy-line>`, and a start on a note with a trill mark, give none |
+| `<mordent>`, `<inverted-mordent>` | `mordent` | Kept or derived |
+| `<schleifer>`, `<haydn>` | `mordent` drawing that ornament's glyph | Kept or derived |
+| `<turn>`, `<inverted-turn>`, `<delayed-turn>`, `<delayed-inverted-turn>`, `<vertical-turn>`, `<inverted-vertical-turn>` | `turn` | Kept or derived |
+| `<breath-mark>` | `breath` | Kept or derived |
+| `<caesura>` | `caesura` | Kept or derived |
+| `<tremolo>` of type `single` (the default) or `unmeasured` | `bTrem` holding the note, or the chord, for a chord's first note | Kept or derived; a later chord note's gives none |
+| `<tremolo type="start">` | `fTrem` holding this note (or chord) and the next | Kept or derived; a later chord note's, and the stop's, give none |
 
 **What the importer reads of a note's marks** (upstream; the fork does not change it). The marks in this section are
-read from the note's first `<notations>` that does not have `print-object="no"`; marks in any other `<notations>`
-are not imported, though they count for ordinals (rule 3). Of that `<notations>`, only the first breath mark,
-caesura, mordent, turn and trill mark are read. Folio writes a note's marks in one `<notations>`, with at most one of
-each of those five.
+read from the note's first `<notations>` that does not have `print-object="no"`, but for the two reads at the end of
+this paragraph; marks in any other `<notations>` are not imported, though they count for ordinals (rule 3). Of that
+`<notations>`, only the first breath mark, caesura, mordent, turn and trill mark are read. Folio writes a note's
+marks in one `<notations>`, with at most one of each of those five. Of that `<notations>`, likewise, only the first
+`<schleifer>` or `<haydn>`, the first start and the first stop `<wavy-line>`, and the first `<tremolo>` are read.
+Two reads look at every `<notations>` of the note, hidden ones included: `<tuplet>` starts and stops (a tuplet whose
+start is in a hidden `<notations>` is imported, with its number and bracket hidden), and `<tremolo type="start">`,
+which keeps its note from starting a beam even when it is not the `<tremolo>` read above, though only that one makes
+an `fTrem`.
 
 ## MusicXML offsets
 
