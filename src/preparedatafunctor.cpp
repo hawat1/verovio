@@ -5,6 +5,8 @@
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: with markFixes, a pedal stop ends only a line before it, and no stop waits.
 // Modified for Folio, 2026-12: a pedal line takes the ho of the pedal that ends it as its endho.
+// Modified for Folio, 2026-12: with markFixes, a pedal change that ends a line starts the next piece, before the next
+//   start on its staff (EndsAtNotch, StartsAtNotch).
 /////////////////////////////////////////////////////////////////////////////
 
 #include "preparedatafunctor.h"
@@ -997,35 +999,95 @@ FunctorCode PreparePedalsFunctor::VisitMeasureEnd(Measure *measure)
             }
             return listedAfter;
         };
-        PedalIter iter = m_pedalLines.begin();
-        while (iter != m_pedalLines.end()) {
-            if ((*iter)->GetDir() != pedalLog_DIR_down) {
-                ++iter;
-                continue;
+        // Whether `first` is listed before `second`
+        auto listedBefore = [this](const Pedal *first, const Pedal *second) {
+            for (const Pedal *pedal : m_pedalLines) {
+                if (pedal == first) return true;
+                if (pedal == second) return false;
             }
-            bool listedAfter = false;
-            PedalIter up = std::find_if(
-                m_pedalLines.begin(), m_pedalLines.end(), [&iter, &listedAfter, &notBefore](Pedal *pedal) {
-                    if (pedal == *iter) listedAfter = true;
-                    return (((*iter)->GetStaff() == pedal->GetStaff()) && (pedal->GetDir() != pedalLog_DIR_down)
-                        && notBefore(*iter, pedal, listedAfter));
-                });
-            if (up != m_pedalLines.end()) {
-                (*iter)->SetEnd((*up)->GetStart());
-                if ((*up)->GetDir() == pedalLog_DIR_bounce) {
-                    (*iter)->EndsWithBounce(true);
+            return false;
+        };
+        // Folio: a change that has ended a line is listed as a start, and waits for its own end (m_notchedLines)
+        auto isWaiting = [this](Pedal *pedal) { return (m_notchedLines.count(pedal) > 0); };
+        // A change that becomes a start is looked at again, wherever it is listed
+        bool newStart = true;
+        while (newStart) {
+            newStart = false;
+            PedalIter iter = m_pedalLines.begin();
+            while (iter != m_pedalLines.end()) {
+                Pedal *start = *iter;
+                const bool waiting = isWaiting(start);
+                if ((start->GetDir() != pedalLog_DIR_down) && !waiting) {
+                    ++iter;
+                    continue;
                 }
-                // Folio: the ho of the pedal that ends the line (a stop's or change's relative-x) is the line's endho
-                if ((*up)->HasHo()) (*iter)->SetEndho((*up)->GetHo());
-                m_pedalLines.erase(up);
-                iter = m_pedalLines.erase(iter);
-            }
-            else {
-                ++iter;
+                // The search for a change's end skips the change itself, and a waiting change ends no line
+                bool listedAfter = false;
+                PedalIter up = std::find_if(m_pedalLines.begin(), m_pedalLines.end(),
+                    [&start, &listedAfter, &notBefore, &isWaiting](Pedal *pedal) {
+                        if (pedal == start) {
+                            listedAfter = true;
+                            return false;
+                        }
+                        return ((start->GetStaff() == pedal->GetStaff()) && (pedal->GetDir() != pedalLog_DIR_down)
+                            && !isWaiting(pedal) && notBefore(start, pedal, listedAfter));
+                    });
+                if (waiting) {
+                    // A waiting change is ended only by a pedal on its staff that comes before the next start there.
+                    // When a start comes first, it leaves the list as no start, and the line it ended keeps its hook.
+                    const bool startFirst = std::any_of(m_pedalLines.begin(), m_pedalLines.end(),
+                        [this, &start, &up, &notBefore, &listedBefore](Pedal *pedal) {
+                            if ((pedal == start) || (pedal->GetDir() != pedalLog_DIR_down)) return false;
+                            if (pedal->GetStaff() != start->GetStaff()) return false;
+                            // A start before the change does not bound it
+                            if (!notBefore(start, pedal, listedBefore(start, pedal))) return false;
+                            // With no end listed yet, a later start bounds it: every pedal before that start is listed
+                            if (up == m_pedalLines.end()) return true;
+                            return !notBefore(*up, pedal, listedBefore(*up, pedal));
+                        });
+                    if (startFirst) {
+                        m_notchedLines.erase(start);
+                        iter = m_pedalLines.erase(iter);
+                        continue;
+                    }
+                }
+                if (up != m_pedalLines.end()) {
+                    start->SetEnd((*up)->GetStart());
+                    if ((*up)->GetDir() == pedalLog_DIR_bounce) {
+                        start->EndsWithBounce(true);
+                    }
+                    // Folio: the ho of the pedal that ends the line (a stop's or change's relative-x) is its endho
+                    if ((*up)->HasHo()) start->SetEndho((*up)->GetHo());
+                    if (waiting) {
+                        // The change's line starts at the notch, at the change's own ho, and the line it ended ends
+                        // there; it is drawn at that line's height (vo) unless it has its own
+                        Pedal *line = m_notchedLines.at(start);
+                        line->EndsAtNotch(true);
+                        start->StartsAtNotch(true);
+                        if (start->HasHo()) start->SetStartho(start->GetHo());
+                        if (!start->HasVo() && line->HasVo()) start->SetVo(line->GetVo());
+                        m_notchedLines.erase(start);
+                    }
+                    if ((*up)->GetDir() == pedalLog_DIR_bounce) {
+                        // The change ends this line and starts the next piece: it stays listed, as a start
+                        m_notchedLines[*up] = start;
+                        newStart = true;
+                    }
+                    else {
+                        m_pedalLines.erase(up);
+                    }
+                    iter = m_pedalLines.erase(iter);
+                }
+                else {
+                    ++iter;
+                }
             }
         }
-        // A stop never waits: every start before it has been visited, so no later start can take it
-        m_pedalLines.remove_if([](Pedal *pedal) { return (pedal->GetDir() != pedalLog_DIR_down); });
+        // A stop never waits: every start before it has been visited, so no later start can take it. A change that
+        // waits as a start stays listed.
+        m_pedalLines.remove_if([&isWaiting](Pedal *pedal) {
+            return ((pedal->GetDir() != pedalLog_DIR_down) && !isWaiting(pedal));
+        });
         return FUNCTOR_CONTINUE;
     }
 

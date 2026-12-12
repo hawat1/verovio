@@ -27,6 +27,14 @@ modification note in the file and a line in the change log below.
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-12: `include/vrv/pedal.h`, `src/pedal.cpp`, `include/vrv/preparedatafunctor.h`,
+  `src/preparedatafunctor.cpp`, `src/view_control.cpp`: with `markFixes`, `PreparePedalsFunctor` lets a pedal
+  `change` that ends a line start the next piece, ended by the next change or the stop on its staff before the next
+  start there (`Pedal::EndsAtNotch`, `Pedal::StartsAtNotch`); `View::DrawPedalLine` joins the two pieces in a notch
+  one staff space wide and one high, in place of their hooks, and `View::DrawPedal` draws no sign for a `pedline`
+  change that starts a piece. Upstream, and the fork without `markFixes`, end the line at its first change and draw
+  nothing after it. And with no option, `View::DrawPedalLine` starts a `pedline` (or `pedstar`) line after the width
+  of the sign it draws, where upstream always takes Ped.'s width. See "Mark corrections (`markFixes`)" below.
 - 2026-12-12: `src/iomusxml.cpp`, `src/preparedatafunctor.cpp`, `src/view_control.cpp`: the MusicXML importer reads
   the `relative-x` of a `<pedal line="yes">` that starts a line (`type="start"` or `"sostenuto"`) as the line's
   `startho` (`SetLineStartOffsets`, which reads its `relative-y` as `vo`, as before), and that of a stop or change as
@@ -492,7 +500,7 @@ already draws, in vu (half a staff space, so vu = tenths / 5); y is up in both. 
 | `<bracket>`: a start (not `stop`), and a stop | `bracketSpan` | start: `startho` (its start hook and the line's start move); stop: `endho` (its end hook and the line's end move), given to every line the stop closes (the earliest bracket or principal-voice line still open) | start: `vo` (its line and hooks); stop: not read |
 | `<principal-voice>`: a start (not `stop`), and a stop (no sign is drawn: see "Mark ids") | `bracketSpan` | start: `startho` (its start hook moves); stop: `endho` (its end hook moves), given to every line the stop closes (the earliest bracket or principal-voice line still open) | start: `vo` (its hooks); stop: not read |
 | `<pedal line="yes">` that starts a line (`type="start"` or `"sostenuto"`) | `pedal` | `startho` (the line's start, and a `pedline`'s sign with it) | `vo` (the line, and a `pedline`'s sign with it) |
-| `<pedal line="yes">` that does not start one (`type="stop"` or `"change"`) | its own `pedal`, which draws no line | `ho`, which the line it ends takes as its `endho`, so that line's end moves (see "How a stop is paired with its start", Pedal lines); with `markFixes`, a change written `sign="yes"` draws its star and Ped. moved by it | not read |
+| `<pedal line="yes">` that does not start one (`type="stop"` or `"change"`) | its own `pedal`, which draws no line | `ho`, which the line it ends takes as its `endho`, so that line's end moves (see "How a stop is paired with its start", Pedal lines); with `markFixes`, a change that starts the next piece also takes it as that piece's `startho`, so its notch moves whole, and a change written `sign="yes"` that starts none draws its star and Ped. moved by it | not read |
 | `<glissando type="start">`, `<slide type="start">` | `gliss` | `startho` (the start end alone; the angle, and each end's clearance from its note and from an accidental, come from the ends as laid out, before the offsets: see "Start and end offsets in MEI") | `startvo` (the start end alone) |
 | `<glissando type="stop">`, `<slide type="stop">` | the `gliss` it closes | `endho` (the stop end alone) | `endvo` (the stop end alone) |
 | `<wavy-line type="start">` | `trill` | `startho` (the line's start), with or without a `<trill-mark>` | `vo` on a note with no `<trill-mark>` (with one, the mark's `relative-y` places both) |
@@ -643,20 +651,34 @@ each measure in document order (voices after `<backup>` come later). It pairs th
     start (`down`) still listed is ended by the first listed pedal on the same staff that is not a start, and both
     leave the list. The start takes the `ho` of the pedal that ends it (a stop's or change's `relative-x`; see
     "MusicXML offsets") as its `endho`, and the pairing with `markFixes` below copies it the same way.
-  - A `change` ends the line it meets and opens none: nothing is drawn from the change to the stop.
+  - Without `markFixes`, a `change` ends the line it meets and opens none: nothing is drawn from the change to the
+    stop. With it, the change starts the next piece (see below).
   - A pedal that is not a start and that no start takes, such as the stop after a change, stays listed. It ends the
     next line that starts on its staff, before that line's start, so that line is not drawn (Verovio warns that it
     "could not be set as running"), and that line's own stop stays listed in turn, so every later line on that staff
     is lost the same way.
   - With `markFixes`, a `line="yes" sign="yes"` pedal (`pedline`; see "Mark corrections (`markFixes`)") pairs the
-    same way; a `change` written that way becomes a `pedline` bounce, which draws a star and Ped. and still ends the
-    line.
+    same way; a `change` written that way becomes a `pedline` bounce. When it starts the next piece (below) it draws
+    no sign; when it does not, it draws a star and Ped., and ends the line.
   - With `markFixes` (`preparedatafunctor.cpp:983-1027`), a pedal that is not a start ends only a start before it in
     the score: one in an earlier measure, or in its own measure with a timestamp no later than its own (when either
     has no timestamp, as MEI with `startid` may, one listed before it). So a stop on the beat a line starts (a tenth
     of a beat earlier) does not end that line. And a pedal that is not a start and that no start took leaves the list
-    at the end of its measure: every start before it has been visited, so none can take it later. So the stop a
-    change leaves ends no later line; the line from the change to that stop is still not drawn.
+    at the end of its measure: every start before it has been visited, so none can take it later.
+  - With `markFixes`, a `change` that ends a line starts the next piece, so the line goes on through its changes to
+    its stop, one piece to each start and each change. The change stays listed, as a start: the first listed pedal
+    after it on its staff that is not a start (a stop, or the next change) ends its piece, as a stop ends a line, and
+    that pedal's `ho` is the piece's `endho`; the change's own `ho` (its `relative-x`) is the piece's `startho`, so the
+    two pieces meet at the moved change. Each piece is drawn in its own pedal's group: the first in the start's, each
+    later one in its change's (`g#<id>`, or `id-<id> spanning` on a later system). They meet in a notch one staff
+    space wide and one high, on the side the hooks are on, in place of the closing and opening hooks: the line before
+    ends half a staff space before the change and rises to the peak at the change, and the change's piece falls from
+    it and goes on half a staff space after it (`View::DrawPedalLine`). A change's piece is drawn at the height of the
+    line it continues: it takes that line's `vo` (its start's `relative-y`) when it has none of its own.
+  - With `markFixes`, a change is ended only by a pedal on its staff that comes before the next start there. When the
+    next start comes first, or the score ends, the change starts no piece: the line before it ends at it with its
+    closing hook, as without `markFixes`, and a `pedline` change draws its star and Ped. So a change with no stop
+    after it never takes the stop of a later line.
   - With `markFixes`, a `<pedal>` is read from any of its direction's `<direction-type>`s, the first in document
     order (`iomusxml.cpp:2977-2979`), so one written after `<words>` in its `<direction>`, as Folio's reader writes a
     pedal line whose words are not "Ped.", makes a `pedal`, and its stop ends that line, not the next. The `<wedge>`
@@ -1149,10 +1171,14 @@ corpus with the option on and off, and fails on any difference outside its named
   pedal with `line="yes"` and `sign` missing or `no` keeps the `line` form, and a pedal with no line draws its signs
   as before. Pedal lines pair as "How a stop is paired with its start" says. With `markFixes`, a
   `line="yes" sign="yes"` pedal (`pedline`) pairs the same way; a `change` written that way becomes a `pedline`
-  bounce, which draws a star and Ped. and still ends the line.
+  bounce, which draws the notch and no sign when it starts the next piece (see "A pedal line through its changes"
+  below), and otherwise a star and Ped., and ends the line.
   - The sign is the pedal's glyph: Ped. (E650), or P. (E651) for a pedal with an `abbreviated` attribute (whatever
-    its value), or Sost. (E659) for a `sostenuto` pedal (S., E65A, when it also has `abbreviated`). Its line still
-    starts after the width of Ped. (`view_control.cpp:1142-1145`), whatever the sign, as upstream draws a `pedline`.
+    its value), or Sost. (E659) for a `sostenuto` pedal (S., E65A, when it also has `abbreviated`). Its line starts
+    half a staff space after the width of that sign (`View::DrawPedalLine`, with `pedal->GetPedalGlyph()`). Upstream
+    starts a `pedline` after the width of Ped., whatever the sign, so its line overlaps a wider Sost. and leaves a gap
+    after a narrower P. or S. This is not under `markFixes`: it reaches every `pedline`, which MusicXML makes only with
+    `markFixes`, and an MEI `pedline` or `pedstar`.
   - The pedals of one staff without `default-y` share one height in a system (one `vgrp`), set by the lowest of
     them, and Ped. reaches lower than a line's hook. So with `markFixes` a Ped. sign lowers that system's pedals on
     the staff by about 1.2 staff spaces (220 units at 180 a staff space), unless another of them already draws a
@@ -1164,10 +1190,22 @@ corpus with the option on and off, and fails on any difference outside its named
   words are not "Ped.") makes no `pedal`; its stop has no start, and every later line on that staff is lost the same
   way. With `markFixes`, a pedal that is not a start ends only a start before it in the score, a stop that no start
   took leaves the list at the end of its measure, and a `<pedal>` is read from any of its direction's
-  `<direction-type>`s (see "How a stop is paired with its start", Pedal lines). The line from a `change` to its stop
-  is still not drawn. The pairing correction runs after import, in `PreparePedalsFunctor`
-  (`preparedatafunctor.cpp:983-1027`), so it also applies to MEI input loaded with `markFixes`; it is the one place
-  the option is read outside the importer.
+  `<direction-type>`s (see "How a stop is paired with its start", Pedal lines). The pairing correction runs after
+  import, in `PreparePedalsFunctor` (`preparedatafunctor.cpp:983-1027`), so it also applies to MEI input loaded with
+  `markFixes`; with the next correction, it is where the option is read outside the importer.
+- **A pedal line through its changes.** Upstream ends a pedal line at its first `change` and draws nothing after it,
+  so a line with changes stops at the first one. With `markFixes`, a change that ends a line starts the next piece,
+  which runs to the next change or the stop, so the line goes on through its changes; the two pieces meet in a notch
+  (an inverted V) one staff space wide and one high, on the side the hooks are on, in place of the closing and
+  opening hooks (`View::DrawPedalLine`; its two slanted strokes are SVG `polygon`s of the line's thickness). Each
+  piece is drawn in its own pedal's group, so a change's group holds the falling half of its notch and the piece
+  after it. A change's `relative-x` moves the notch whole: it is the `endho` of the piece before and the `startho`
+  of its own. On a Signs and line pedal, a change draws the notch and no sign, whether it is written `sign="yes"` or
+  `"no"`. A change with no stop after it before the next line on its staff starts no piece: the line ends at it with
+  its hook, and a `pedline` change draws its star and Ped., as without `markFixes`. The pairing is in
+  `PreparePedalsFunctor` (see "How a stop is paired with its start", Pedal lines), and the flags it sets are
+  `Pedal::EndsAtNotch` and `Pedal::StartsAtNotch`; `View::DrawPedal` draws no sign for a `pedline` change that starts
+  a piece. MEI input loaded with `markFixes` is paired the same way.
 - **A chord symbol on its own staff.** Upstream puts every `harm` it makes from a `<harmony>` on a list that the next
   `<note>` read empties, giving each the note's staff (`iomusxml.cpp:4604-4609`), whatever the `<harmony>`'s
   `<staff>`. Its measure and beat are set when it is read. So a chord symbol written for the bass staff before a

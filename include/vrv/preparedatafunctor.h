@@ -3,6 +3,7 @@
 // Author:      David Bauer
 // Created:     2022
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: PreparePedalsFunctor keeps each waiting pedal change with the line it ended.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_PREPAREDATAFUNCTOR_H__
@@ -610,6 +611,8 @@ public:
 private:
     // The current pedals to be linked / grouped
     std::list<Pedal *> m_pedalLines;
+    // Folio: with markFixes, each change that has ended a line and is listed as a start, with the line it ended
+    std::map<Pedal *, Pedal *> m_notchedLines;
 };
 
 //----------------------------------------------------------------------------

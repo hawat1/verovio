@@ -4,6 +4,7 @@
 // Created:     2016
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: OffsetSpanningInterface (startho, endho, startvo, endvo), as a hairpin has it.
+// Modified for Folio, 2026-12: EndsAtNotch and StartsAtNotch, false after Reset.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "pedal.h"
@@ -73,6 +74,8 @@ void Pedal::Reset()
     this->ResetVerticalGroup();
 
     m_endsWithBounce = false;
+    m_endsAtNotch = false;
+    m_startsAtNotch = false;
 }
 
 char32_t Pedal::GetPedalGlyph() const

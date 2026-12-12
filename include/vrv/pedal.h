@@ -4,6 +4,7 @@
 // Created:     2016
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: OffsetSpanningInterface (startho, endho, startvo, endvo), as a hairpin has it.
+// Modified for Folio, 2026-12: EndsAtNotch and StartsAtNotch, a pedal line's ends at a change (with markFixes).
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_PEDAL_H__
@@ -77,6 +78,18 @@ public:
     ///@}
 
     /**
+     * @name Setters and getters of the notch flags (Folio)
+     */
+    ///@{
+    /** Folio: with markFixes, this line ends at a change that starts the next piece (README "Pedal lines"). */
+    bool EndsAtNotch() const { return m_endsAtNotch; }
+    void EndsAtNotch(bool endsAtNotch) { m_endsAtNotch = endsAtNotch; }
+    /** Folio: with markFixes, this pedal is a change, and its own line starts at the notch. */
+    bool StartsAtNotch() const { return m_startsAtNotch; }
+    void StartsAtNotch(bool startsAtNotch) { m_startsAtNotch = startsAtNotch; }
+    ///@}
+
+    /**
      * Get the SMuFL glyph for the pedal based on function or glyph.num
      */
     char32_t GetPedalGlyph() const;
@@ -105,6 +118,11 @@ private:
      * Flag indicating if following pedal mark is a bounce
      */
     bool m_endsWithBounce;
+    /**
+     * Folio: the notch flags (see EndsAtNotch and StartsAtNotch)
+     */
+    bool m_endsAtNotch;
+    bool m_startsAtNotch;
 };
 
 } // namespace vrv

@@ -15,6 +15,8 @@
 // Modified for Folio, 2026-12: DrawGliss places its ends and angle, then startho/startvo and endho/endvo move each end.
 // Modified for Folio, 2026-12: DrawTie moves a tie's start by startvo and its end by endvo, with its control points.
 // Modified for Folio, 2026-12: DrawPedal moves a pedline's sign by its startho, with the start of its line.
+// Modified for Folio, 2026-12: DrawPedalLine joins a line and the line of the change that ends it in a notch (with
+//   markFixes), and starts a pedline after the width of the sign it draws; a pedline change at a notch draws no sign.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "view.h"
@@ -1162,17 +1164,28 @@ void View::DrawPedalLine(
         endRadius = pedal->GetEnd()->GetDrawingRadius(m_doc);
     }
 
+    // Folio: with markFixes, a line that ends at a change meets the change's own line there in a notch, one staff
+    // space wide and one high, in place of the two hooks: each piece draws its half, on the piece that holds its true
+    // end or start (README "Pedal lines")
+    const bool notchAtEnd
+        = pedal->EndsAtNotch() && ((spanningType == SPANNING_START_END) || (spanningType == SPANNING_END));
+    const bool notchAtStart
+        = pedal->StartsAtNotch() && ((spanningType == SPANNING_START_END) || (spanningType == SPANNING_START));
+
     // Adjust the start if necessary
     if (spanningType == SPANNING_START_END || spanningType == SPANNING_START) {
         x1 -= startRadius;
         // With pedline we need to take into account the initial symbol
-        if ((pedal->GetForm() == PEDALSTYLE_pedline) || (pedal->GetForm() == PEDALSTYLE_pedstar)) {
-            x1 += m_doc->GetGlyphWidth(SMUFL_E650_keyboardPedalPed, staff->m_drawingStaffSize, false);
+        // Folio: the width of the sign the pedal draws (upstream: always Ped.'s); a change's line draws no sign
+        if (!notchAtStart && ((pedal->GetForm() == PEDALSTYLE_pedline) || (pedal->GetForm() == PEDALSTYLE_pedstar))) {
+            x1 += m_doc->GetGlyphWidth(pedal->GetPedalGlyph(), staff->m_drawingStaffSize, false);
         }
     }
     // Adjust the end if necessary
     if (spanningType == SPANNING_START_END || spanningType == SPANNING_END) {
-        x2 -= endRadius - m_doc->GetDrawingStemWidth(staff->m_drawingStaffSize);
+        x2 -= endRadius;
+        // Folio: a line that ends at a notch ends at the change's x, as the change's line starts there
+        if (!notchAtEnd) x2 += m_doc->GetDrawingStemWidth(staff->m_drawingStaffSize);
     }
     // Folio: an end that startho or endho moves before its start is drawn one staff space after it, never backwards
     if (pedal->HasStartho() || pedal->HasEndho()) {
@@ -1191,14 +1204,22 @@ void View::DrawPedalLine(
 
     // Opening bracket - but only if not a pedline value
     if ((spanningType == SPANNING_START_END) || (spanningType == SPANNING_START)) {
-        if ((pedal->GetForm() != PEDALSTYLE_pedline && pedal->GetForm() != PEDALSTYLE_pedstar)) {
+        if (notchAtStart) {
+            // Folio: the notch's falling half, from its peak at the change's x to the line half a staff space after
+            this->DrawObliquePolygon(dc, x1, y + bracketSize - lineWidth, x1 + bracketSize / 2, y, lineWidth);
+        }
+        else if ((pedal->GetForm() != PEDALSTYLE_pedline && pedal->GetForm() != PEDALSTYLE_pedstar)) {
             this->DrawFilledRectangle(dc, x1, y, x1 + bracketSize / 2, y + lineWidth);
             this->DrawFilledRectangle(dc, x1, y, x1 + lineWidth, y + bracketSize);
         }
     }
     // Closing bracket
     if ((spanningType == SPANNING_START_END) || (spanningType == SPANNING_END)) {
-        if (pedal->GetForm() != PEDALSTYLE_pedstar) {
+        if (notchAtEnd) {
+            // Folio: the notch's rising half, from the line half a staff space before the change's x to its peak
+            this->DrawObliquePolygon(dc, x2 - bracketSize / 2, y, x2, y + bracketSize - lineWidth, lineWidth);
+        }
+        else if (pedal->GetForm() != PEDALSTYLE_pedstar) {
             this->DrawFilledRectangle(dc, x2 - bracketSize / 2, y, x2, y + lineWidth);
             this->DrawFilledRectangle(dc, x2 - lineWidth, y, x2, y + bracketSize);
         }
@@ -2588,6 +2609,8 @@ void View::DrawPedal(DeviceContext *dc, Pedal *pedal, Measure *measure, System *
 
     bool drawSymbol = (form != PEDALSTYLE_line);
     if (pedal->GetDir() == pedalLog_DIR_up && form == PEDALSTYLE_pedline) drawSymbol = false;
+    // Folio: with markFixes, a pedline change that starts the next piece draws the notch and no sign
+    if ((form == PEDALSTYLE_pedline) && pedal->StartsAtNotch()) drawSymbol = false;
 
     // Draw a symbol, if it's not a line
     if (drawSymbol) {
