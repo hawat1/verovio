@@ -43,6 +43,8 @@
 //   their relative-x to the line's start and end (startho, endho).
 // Modified for Folio, 2026-12: a glissando's or slide's start and stop give their relative-x/relative-y to that end
 //   alone (startho/startvo, endho/endvo).
+// Modified for Folio, 2026-12: a tie's start and stop give their relative-x/relative-y to that end (startho/startvo,
+//   endho/endvo), a deferred stop through its kept node; a let-ring tie reads none.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -879,12 +881,12 @@ void MusicXmlInput::OpenTie(Note *note, Tie *tie, int layerNum)
     m_tieStack.push_back(musicxml::OpenTie(tie, note, layerNum));
 }
 
-void MusicXmlInput::CloseTie(Note *note, int layerNum)
+void MusicXmlInput::CloseTie(Note *note, int layerNum, pugi::xml_node tieNode)
 {
     // Add notes matching an open tie to m_tieStopStack.
     for (const musicxml::OpenTie &tie : m_tieStack) {
         if (this->MatchTieNotes(tie.m_note, note)) {
-            m_tieStopStack.push_back(musicxml::CloseTie(note, layerNum));
+            m_tieStopStack.push_back(musicxml::CloseTie(note, layerNum, tieNode));
         }
     }
 }
@@ -2379,6 +2381,8 @@ void MusicXmlInput::MatchTies(bool matchLayers)
                 && (iter->m_note->GetScoreTimeOnset() < jter->m_note->GetScoreTimeOnset())
                 && (!matchLayers || (iter->m_layerNum == jter->m_layerNum))) {
                 iter->m_tie->SetEndid("#" + jter->m_note->GetID());
+                // Folio: the deferred stop's relative-x and relative-y move the end (endho, endvo)
+                this->SetSpanEndOffsets(iter->m_tie, jter->m_node);
                 tieMatched = true;
                 break;
             }
@@ -5125,10 +5129,13 @@ void MusicXmlInput::ReadMusicXmlTies(const pugi::xml_node &node, Layer *layer, N
             if (!m_tieStack.empty() && this->MatchTieNotes(m_tieStack.back().m_note, note)
                 && (m_tieStack.back().m_layerNum == layer->GetN())) {
                 m_tieStack.back().m_tie->SetEndid("#" + note->GetID());
+                // Folio: the stop's relative-x and relative-y move the end (endho, endvo)
+                this->SetSpanEndOffsets(m_tieStack.back().m_tie, xmlTie);
                 m_tieStack.pop_back();
             }
             else {
-                this->CloseTie(note, layer->GetN());
+                // Folio: the stop keeps its node, to give its offsets to the tie it is matched to (MatchTies)
+                this->CloseTie(note, layer->GetN(), xmlTie);
             }
         }
         // if we have start attribute - start new tie
@@ -5140,6 +5147,8 @@ void MusicXmlInput::ReadMusicXmlTies(const pugi::xml_node &node, Layer *layer, N
             tie->SetCurvedir(InferCurvedir(xmlTie));
             tie->SetLform(tie->AttLineRendBase::StrToLineform(xmlTie.attribute("line-type").as_string()));
             if (xmlTie.attribute("id")) tie->SetID(xmlTie.attribute("id").as_string());
+            // Folio: the start's relative-x and relative-y move the start (startho, startvo), as a slur's
+            this->SetSpanStartOffsets(tie, xmlTie);
             // add it to the stack
             m_controlElements.push_back({ m_measureCounts.at(measure), tie });
             this->OpenTie(note, tie, layer->GetN());

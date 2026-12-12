@@ -13,6 +13,7 @@
 //   drawn, moved by its ho.
 // Modified for Folio, 2026-12: DrawTrillExtension starts a trill's line at its mark, moved by the trill's ho.
 // Modified for Folio, 2026-12: DrawGliss places its ends and angle, then startho/startvo and endho/endvo move each end.
+// Modified for Folio, 2026-12: DrawTie moves a tie's start by startvo and its end by endvo, with its control points.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "view.h"
@@ -20,6 +21,7 @@
 //----------------------------------------------------------------------------
 
 #include <cassert>
+#include <cmath>
 #include <sstream>
 
 //----------------------------------------------------------------------------
@@ -1091,6 +1093,18 @@ void View::DrawTie(DeviceContext *dc, Tie *tie, int x1, int x2, Staff *staff, ch
 
     Point bezier[4];
     if (!tie->CalculatePosition(m_doc, staff, x1, x2, spanningType, bezier)) return;
+
+    // Folio: the start moves by startvo and the end by endvo, and the control points with them, as a slur's that is
+    // not shaped by hand (View::CalcOffsetBezier); startho and endho are already in x1 and x2
+    const double diff = double(bezier[3].x - bezier[0].x);
+    const double factorStart = (diff != 0.0) ? double(bezier[3].x - bezier[1].x) / diff : 1.0;
+    const double factorEnd = (diff != 0.0) ? double(bezier[2].x - bezier[0].x) / diff : 1.0;
+    this->CalcOffsetSpanningStartY(dc, bezier[0].y, spanningType);
+    this->CalcOffsetSpanningStartY(dc, bezier[1].y, spanningType, factorStart);
+    this->CalcOffsetSpanningEndY(dc, bezier[1].y, spanningType, std::abs(1.0 - factorStart));
+    this->CalcOffsetSpanningStartY(dc, bezier[2].y, spanningType, std::abs(1.0 - factorEnd));
+    this->CalcOffsetSpanningEndY(dc, bezier[2].y, spanningType, factorEnd);
+    this->CalcOffsetSpanningEndY(dc, bezier[3].y, spanningType);
 
     // Here adjust only y because x1 and x2 have already been adjusted
     for (Point &point : bezier) this->CalcOffsetY(dc, point.y);

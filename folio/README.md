@@ -27,6 +27,14 @@ modification note in the file and a line in the change log below.
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-12: `src/iomusxml.cpp`, `include/vrv/iomusxml.h`, `src/view_control.cpp`: the MusicXML importer reads a
+  `<tied type="start">`'s `relative-x`/`relative-y` as its `tie`'s `startho`/`startvo`, and a `<tied type="stop">`'s
+  as the `endho`/`endvo` of the tie it closes; a stop matched only at the end of its measure keeps its node until then
+  (`musicxml::CloseTie`). A `<tied type="let-ring">` reads none. `View::DrawTie` moves a tie's start by `startvo` and
+  its end by `endvo`, and its control points with them as a slur's that is not shaped by hand
+  (`View::CalcOffsetBezier`), then all four by `vo` as before; `startho` and `endho` were drawn already. Upstream
+  reads no tie offset from MusicXML and draws no tie's `startvo` or `endvo`. On by default: an MEI `tie` or `lv` with
+  `startvo` or `endvo` draws its ends moved by them. See "MusicXML offsets" below.
 - 2026-12-12: `src/iomusxml.cpp`, `src/view_control.cpp`: the MusicXML importer reads a start `<glissando>`'s or
   `<slide>`'s `relative-x`/`relative-y` as its `gliss`'s `startho`/`startvo`, and a stop's as the `endho`/`endvo` of
   the `gliss` it closes, so each end moves alone. `folio-6.4.1.10` read the start's `relative-y` as `vo`, which moves
@@ -453,6 +461,9 @@ already draws, in vu (half a staff space, so vu = tenths / 5); y is up in both. 
 | `<wedge type="stop">` | the same `hairpin` | `endho` (the stop end moves) | not read |
 | `<slur type="start">` | `slur` | `startho` | `startvo` |
 | `<slur type="stop">` | the same `slur` | `endho` | `endvo` |
+| `<tied type="start">` | `tie` | `startho` | `startvo` (the control points follow, as a slur's) |
+| `<tied type="stop">`, matched at once or at the end of its measure | the `tie` it closes | `endho` | `endvo` |
+| `<tied type="let-ring">` | `lv` | not read | not read |
 | `<note>` (not a rest) | `note` | `ho` (head, stem and accidentals move) | not read |
 | A child of `<articulations>` drawn as an articulation, and a child of `<technical>` drawn as one (`up-bow`, …; see "Mark ids") | `artic`; both of a `<detached-legato>`'s | `ho` | `vo` |
 | `<fermata>`, of a note, a rest or a barline | `fermata` | `ho` | `vo` |

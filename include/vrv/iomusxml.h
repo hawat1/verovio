@@ -13,6 +13,7 @@
 // Modified for Folio, 2026-12: SetMarkID gives a mark its element's id, or one derived from its note's id.
 // Modified for Folio, 2026-12: ReadMusicXmlHarmony takes the staff offset; ConvertDegreeToText may skip hidden degrees.
 // Modified for Folio, 2026-12: SetLineStartOffsets, SetLineEndOffsets, SetSpanStartOffsets and SetSpanEndOffsets.
+// Modified for Folio, 2026-12: a deferred tie stop (musicxml::CloseTie) keeps its node to give its offsets later.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_IOMUSXML_H__
@@ -283,14 +284,17 @@ namespace musicxml {
     };
 
     struct CloseTie {
-        CloseTie(Note *note, int layerNum)
+        CloseTie(Note *note, int layerNum, pugi::xml_node node)
         {
             m_note = note;
             m_layerNum = layerNum;
+            m_node = node;
         }
 
         Note *m_note = NULL;
         int m_layerNum = 0;
+        /* The <tied type="stop">, whose offsets go to the tie when a start is matched to it (Folio) */
+        pugi::xml_node m_node;
     };
 
     struct Accidental {
@@ -536,7 +540,7 @@ private:
      */
     ///@{
     void OpenTie(Note *note, Tie *tie, int layerNum);
-    void CloseTie(Note *note, int layerNum);
+    void CloseTie(Note *note, int layerNum, pugi::xml_node tieNode);
     void OpenSlur(Measure *measure, short int number, Slur *slur, curvature_CURVEDIR dir, pugi::xml_node slurNode);
     void CloseSlur(
         Measure *measure, short int number, LayerElement *element, curvature_CURVEDIR dir, pugi::xml_node slurNode);
