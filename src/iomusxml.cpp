@@ -2676,7 +2676,9 @@ void MusicXmlInput::ReadMusicXmlDirection(
                                 ->SetTstamp2(std::pair<int, double>(measureDifference, timeStamp));
                     }
                     // Folio: the stop's relative-x moves the end of the dashes it closes (the dir's or dynam's endho)
-                    this->SetLineEndOffsets(iter->first, dashes.node());
+                    if (iter->first->HasInterface(INTERFACE_OFFSET_SPANNING)) {
+                        this->SetLineEndOffsets(iter->first, dashes.node());
+                    }
                     iter = m_openDashesStack.erase(iter);
                 }
                 else {
