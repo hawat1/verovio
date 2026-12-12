@@ -27,6 +27,12 @@ modification note in the file and a line in the change log below.
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-12: `src/iomusxml.cpp`: the MusicXML importer reads `relative-x` on both ends of an `<octave-shift>`, a
+  `<bracket>` and a `<principal-voice>`. A start's becomes the line's `startho`, which moves its start (its
+  `relative-y` is still the line's `vo`); a stop's becomes the `endho` of every line the stop closes, which moves that
+  line's end: each octave still open on its staff or with its `number`, or the earliest bracket or principal-voice line
+  still open. A stop's `relative-y` is not read. Upstream reads none of them. Not gated: a file without them draws as
+  before. See "MusicXML offsets" below.
 - 2026-12-12: `include/vrv/octave.h`, `include/vrv/pedal.h`, `include/vrv/bracketspan.h`, `include/vrv/gliss.h`,
   `include/vrv/trill.h`, `include/vrv/dir.h`, `include/vrv/dynam.h`, `src/octave.cpp`, `src/pedal.cpp`,
   `src/bracketspan.cpp`, `src/gliss.cpp`, `src/trill.cpp`, `src/dir.cpp`, `src/dynam.cpp`, `src/iomei.cpp`,
@@ -430,9 +436,9 @@ already draws, in vu (half a staff space, so vu = tenths / 5); y is up in both. 
 | `<pedal>` without `line="yes"`, drawn as a sign (Ped., a star) | `pedal` | `ho` | `vo` |
 | `<segno>`, `<coda>`, in a `<direction>` without `<words>` (with words, they are drawn in the words' `dir`) | `repeatMark` | `ho` | `vo` |
 | `<lyric>` | each `syl` of its `verse` | `ho` (not its hyphen or extender: see below) | `vo` |
-| `<octave-shift>` that is not a stop | `octave` | not read: relative-y only; both ends wait for build L (see below) | `vo` (its number, line and hook move together) |
-| `<bracket>` that is not a stop | `bracketSpan` | not read: relative-y only; both ends wait for build L | `vo` (its line and hooks) |
-| `<principal-voice>` that is not a stop (no sign is drawn: see "Mark ids") | `bracketSpan` | not read: relative-y only; both ends wait for build L | `vo` (its hooks) |
+| `<octave-shift>`: a start (not `stop`), and a stop | `octave` | start: `startho` (its number and the line's start move); stop: `endho` (the line's end and its hook move), given to every line the stop closes (each octave still open on its staff, or with its `number`) | start: `vo` (its number, line and hook move together); stop: not read |
+| `<bracket>`: a start (not `stop`), and a stop | `bracketSpan` | start: `startho` (its start hook and the line's start move); stop: `endho` (its end hook and the line's end move), given to every line the stop closes (the earliest bracket or principal-voice line still open) | start: `vo` (its line and hooks); stop: not read |
+| `<principal-voice>`: a start (not `stop`), and a stop (no sign is drawn: see "Mark ids") | `bracketSpan` | start: `startho` (its start hook moves); stop: `endho` (its end hook moves), given to every line the stop closes (the earliest bracket or principal-voice line still open) | start: `vo` (its hooks); stop: not read |
 | `<pedal line="yes">` that starts a line (`type="start"` or `"sostenuto"`); a stop or change reads neither | `pedal` | not read: relative-y only; both ends wait for build L | `vo` (the line, and a `pedline`'s sign with it) |
 | `<glissando type="start">`, `<slide type="start">` | `gliss` | not read: relative-y only; both ends wait for build L | `vo` (both ends; see the change log for `View::DrawGliss`) |
 | `<wavy-line type="start">` on a note with no `<trill-mark>` (with one, see `<trill-mark>`) | `trill` | not read: relative-y only; both ends wait for build L | `vo` |

@@ -35,6 +35,8 @@
 //   voice, line pedal, glissando, slide, and a wavy line with no trill mark).
 // Modified for Folio, 2026-12: SetLineStartOffsets, SetLineEndOffsets, SetSpanStartOffsets and SetSpanEndOffsets, the
 //   helpers that give a line its start and end offsets.
+// Modified for Folio, 2026-12: an octave shift, bracket and principal voice read relative-x on both ends: a start's is
+//   the line's startho, a stop's the endho of every line it closes.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -2627,6 +2629,8 @@ void MusicXmlInput::ReadMusicXmlDirection(
                 if (measureDifference >= 0) {
                     m_bracketStack.front().first->SetTstamp2(std::pair<int, double>(measureDifference, timeStamp));
                 }
+                // Folio: the stop's relative-x moves the end of the line it closes (endho)
+                this->SetLineEndOffsets(m_bracketStack.front().first, bracket);
                 m_bracketStack.erase(m_bracketStack.begin());
             }
         }
@@ -2634,10 +2638,8 @@ void MusicXmlInput::ReadMusicXmlDirection(
             BracketSpan *bracketSpan = new BracketSpan();
             // Folio: a bracket that is not a stop gives its id; a stop's is not used, as it makes no element
             this->SetIDFromNode(bracketSpan, bracket);
-            // Folio: and its relative-y, as a line start's; relative-x is not read, as the line is drawn moved by vo
-            // alone (View::DrawBracketSpan)
-            data_MEASUREMENTSIGNED bracketVo;
-            if (this->ReadTenths(bracket, "relative-y", bracketVo)) bracketSpan->SetVo(bracketVo);
+            // Folio: and its offsets, as a line start's: relative-x moves the start (startho), relative-y the line (vo)
+            this->SetLineStartOffsets(bracketSpan, bracket);
             musicxml::OpenSpanner openBracket(voiceNumber, m_measureCounts.at(measure));
             bracketSpan->SetColor(bracket.attribute("color").as_string());
             bracketSpan->SetLform(
@@ -2978,11 +2980,14 @@ void MusicXmlInput::ReadMusicXmlDirection(
                     Octave *octave = dynamic_cast<Octave *>(iter->second);
                     if (octave->HasEndid()) continue;
                     std::vector<int> staffAttr = octave->GetStaff();
+                    // Folio: the stop's relative-x moves the end of every line it closes (endho)
                     if (std::find(staffAttr.begin(), staffAttr.end(), staffNum) != staffAttr.end()) {
                         octave->SetEndid(m_ID);
+                        this->SetLineEndOffsets(octave, xmlShift);
                     }
                     else if (xmlShift.attribute("number").as_string() == octave->GetN()) {
                         octave->SetEndid(m_ID);
+                        this->SetLineEndOffsets(octave, xmlShift);
                     }
                     else {
                         LogWarning("MusicXML import: octave for '%s' could not be closed", octave->GetID().c_str());
@@ -2994,10 +2999,8 @@ void MusicXmlInput::ReadMusicXmlDirection(
             Octave *octave = new Octave();
             // Folio: an octave shift that is not a stop gives its id; a stop's is not used, as it makes no element
             this->SetIDFromNode(octave, xmlShift);
-            // Folio: and its relative-y, as a line start's; relative-x is not read, as the line is drawn moved by vo
-            // alone (View::DrawOctave)
-            data_MEASUREMENTSIGNED octaveVo;
-            if (this->ReadTenths(xmlShift, "relative-y", octaveVo)) octave->SetVo(octaveVo);
+            // Folio: and its offsets, as a line start's: relative-x moves the start (startho), relative-y the line (vo)
+            this->SetLineStartOffsets(octave, xmlShift);
             octave->SetColor(xmlShift.attribute("color").as_string());
             octave->SetDisPlace(octave->AttOctaveDisplacement::StrToStaffrelBasic(placeStr.c_str()));
             octave->SetN(xmlShift.attribute("number").as_string());
@@ -3095,6 +3098,8 @@ void MusicXmlInput::ReadMusicXmlDirection(
             if (measureDifference >= 0) {
                 m_bracketStack.front().first->SetTstamp2(std::pair<int, double>(measureDifference, timeStamp));
             }
+            // Folio: the stop's relative-x moves the end of the line it closes (endho)
+            this->SetLineEndOffsets(m_bracketStack.front().first, lead);
             m_bracketStack.erase(m_bracketStack.begin());
         }
         else {
@@ -3102,10 +3107,8 @@ void MusicXmlInput::ReadMusicXmlDirection(
             BracketSpan *bracketSpan = new BracketSpan();
             // Folio: a principal-voice that is not a stop gives its id; a stop's is not used, as it makes no element
             this->SetIDFromNode(bracketSpan, lead);
-            // Folio: and its relative-y, as a line start's; relative-x is not read, as the line is drawn moved by vo
-            // alone (View::DrawBracketSpan)
-            data_MEASUREMENTSIGNED leadVo;
-            if (this->ReadTenths(lead, "relative-y", leadVo)) bracketSpan->SetVo(leadVo);
+            // Folio: and its offsets, as a line start's: relative-x moves the start (startho), relative-y the line (vo)
+            this->SetLineStartOffsets(bracketSpan, lead);
             musicxml::OpenSpanner openBracket(voiceNumber, m_measureCounts.at(measure));
             bracketSpan->SetColor(lead.attribute("color").as_string());
             // bracketSpan->SetPlace(bracketSpan->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str()));
