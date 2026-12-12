@@ -27,6 +27,19 @@ modification note in the file and a line in the change log below.
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-12: `src/iomusxml.cpp`: a `<principal-voice type="stop">` with no open bracket or principal-voice line (none
+  started, or the one started already closed by a bracket stop) is dropped, with a warning. Upstream reads the front
+  of the empty list, which is undefined behaviour (in the WebAssembly build, a runtime error that fails the load). The
+  guard could be offered upstream, with the owner's yes.
+- 2026-12-12: `src/view_control.cpp`: `View::DrawControlElementConnector` starts a `dir`'s, `dynam`'s or `tempo`'s
+  dashes where its text is drawn, moved by its `ho`. Upstream starts them at the right edge of the text as laid out,
+  before its `ho`, so the dashes of moved words started away from them or under them. Not gated: it changes only an
+  element with both `ho` and dashes, which upstream's importer never makes; on by default for MEI. The fix could be
+  offered upstream, with the owner's yes.
+- 2026-12-12: `src/iomusxml.cpp`: the MusicXML importer reads the `relative-x` of a stop that closes a word's or
+  dynamic's dashes, a `<dashes type="stop">` or a `<bracket type="stop">`, as the `endho` of every `dir` or `dynam`
+  it closes, which moves the end of its dashes; the stop's `relative-y` is not read. Upstream reads neither. Not
+  gated: a file without them draws as before. See "MusicXML offsets" below.
 - 2026-12-12: `src/iomusxml.cpp`: the MusicXML importer reads `relative-x` on both ends of an `<octave-shift>`, a
   `<bracket>` and a `<principal-voice>`. A start's becomes the line's `startho`, which moves its start (its
   `relative-y` is still the line's `vo`); a stop's becomes the `endho` of every line the stop closes, which moves that
@@ -415,6 +428,7 @@ already draws, in vu (half a staff space, so vu = tenths / 5); y is up in both. 
 |---|---|---|---|
 | `<words>` (a direction drawn as a `dir`) | `dir` | `ho` | `vo` |
 | `<dynamics>`, in a `<direction>` or in `<notations>` | `dynam` | `ho` | `vo` |
+| A `<dashes type="stop">`, or a `<bracket type="stop">`, that closes a word's or dynamic's dashes | the `dir` or `dynam` the words make | `endho` of every one it closes (the end of its dashes moves; see "How a stop is paired with its start", Dashes) | not read |
 | `<rehearsal>` | `reh` | `ho` | `vo` (its box or circle moves with it) |
 | `<metronome>` (and words drawn in the same `tempo`) | `tempo` | `ho` | `vo` |
 | `<wedge>` that starts a hairpin | `hairpin` | `startho` (the start end moves) | `vo` (the whole hairpin moves) |
@@ -557,6 +571,11 @@ each measure in document order (voices after `<backup>` come later). It pairs th
     dashes' `<staff>` plus the staves of earlier parts counted twice (upstream adds them twice, `:2646`, `:2657`),
     or, without `<staff>`, 1 plus the staves of earlier parts. With none, it extends nothing. The extender it opens
     takes a stop's key (`:2667`): its `<staff>` plus the staves of earlier parts, or 1 without one.
+  - A stop's `relative-x` becomes the `endho` of every `dir` or `dynam` it closes, which moves the end of its dashes
+    (a bracket stop's moves the bracket's end too); its `relative-y` is not read. The dashes start where the words are
+    drawn, after their own `relative-x` (`View::DrawControlElementConnector`). Verovio spreads the dashes evenly
+    between their start and their end, so no dash marks either end: moving an end spaces them all again, and their
+    midpoint moves by half as much.
 - **Pedal lines** (`preparedatafunctor.cpp:978-1068`, after import). Every `<pedal>` but `continue` in a direction's
   first `<direction-type>` (with `markFixes`, in any; see below) makes a `pedal` (`iomusxml.cpp:2974-3040`), unless
   the `<direction>` also holds a `<wedge>` that is not a stop, `crescendo` or `diminuendo` (any other `type`, such as

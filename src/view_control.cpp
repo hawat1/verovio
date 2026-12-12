@@ -9,6 +9,8 @@
 // Modified for Folio, 2026-12: DrawGliss moves the line by its vo offset (upstream replaced the offset y).
 // Modified for Folio, 2026-12: DrawBracketSpan and DrawPedalLine draw an end that startho/endho moves before its start
 //   one staff space after it.
+// Modified for Folio, 2026-12: DrawControlElementConnector starts a dir's, dynam's or tempo's dashes where its text is
+//   drawn, moved by its ho.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "view.h"
@@ -1269,6 +1271,8 @@ void View::DrawControlElementConnector(
     if ((spanningType == SPANNING_START) || (spanningType == SPANNING_START_END)) {
         if (element->GetCurrentFloatingPositioner() && element->GetCurrentFloatingPositioner()->HasContentBB()) {
             x1 = element->GetCurrentFloatingPositioner()->GetContentRight();
+            // Folio: the content box is where the text is laid out, before its ho; start where the moved text ends
+            this->CalcOffsetX(dc, x1);
         }
     }
 

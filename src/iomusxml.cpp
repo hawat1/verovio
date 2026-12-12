@@ -37,6 +37,8 @@
 //   helpers that give a line its start and end offsets.
 // Modified for Folio, 2026-12: an octave shift, bracket and principal voice read relative-x on both ends: a start's is
 //   the line's startho, a stop's the endho of every line it closes.
+// Modified for Folio, 2026-12: a stop that closes a word's dashes gives its relative-x to the dir or dynam (endho); a
+//   principal-voice stop with no open line is dropped.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -2673,6 +2675,8 @@ void MusicXmlInput::ReadMusicXmlDirection(
                             dynamic_cast<Dir *>(iter->first)
                                 ->SetTstamp2(std::pair<int, double>(measureDifference, timeStamp));
                     }
+                    // Folio: the stop's relative-x moves the end of the dashes it closes (the dir's or dynam's endho)
+                    this->SetLineEndOffsets(iter->first, dashes.node());
                     iter = m_openDashesStack.erase(iter);
                 }
                 else {
@@ -3093,14 +3097,21 @@ void MusicXmlInput::ReadMusicXmlDirection(
         short int voiceNumber = lead.attribute("number").as_int();
         voiceNumber = (voiceNumber < 1) ? 1 : voiceNumber;
         if (HasAttributeWithValue(lead, "type", "stop")) {
-            const int measureDifference
-                = m_measureCounts.at(measure) - m_bracketStack.front().second.m_lastMeasureCount;
-            if (measureDifference >= 0) {
-                m_bracketStack.front().first->SetTstamp2(std::pair<int, double>(measureDifference, timeStamp));
+            // Folio: a stop with no open line (none started, or the one started already closed by a bracket stop) is
+            // dropped; upstream reads the front of the empty list
+            if (m_bracketStack.empty()) {
+                LogWarning("MusicXML import: a principal-voice stop with no open line was dropped");
             }
-            // Folio: the stop's relative-x moves the end of the line it closes (endho)
-            this->SetLineEndOffsets(m_bracketStack.front().first, lead);
-            m_bracketStack.erase(m_bracketStack.begin());
+            else {
+                const int measureDifference
+                    = m_measureCounts.at(measure) - m_bracketStack.front().second.m_lastMeasureCount;
+                if (measureDifference >= 0) {
+                    m_bracketStack.front().first->SetTstamp2(std::pair<int, double>(measureDifference, timeStamp));
+                }
+                // Folio: the stop's relative-x moves the end of the line it closes (endho)
+                this->SetLineEndOffsets(m_bracketStack.front().first, lead);
+                m_bracketStack.erase(m_bracketStack.begin());
+            }
         }
         else {
             // std::string symbol = lead.node().attribute("symbol").as_string();
