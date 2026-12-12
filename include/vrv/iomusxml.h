@@ -12,6 +12,7 @@
 // Modified for Folio, 2026-12: ReadMusicXmlPrint takes the measure, to keep it with the one before it.
 // Modified for Folio, 2026-12: SetMarkID gives a mark its element's id, or one derived from its note's id.
 // Modified for Folio, 2026-12: ReadMusicXmlHarmony takes the staff offset; ConvertDegreeToText may skip hidden degrees.
+// Modified for Folio, 2026-12: SetLineStartOffsets, SetLineEndOffsets, SetSpanStartOffsets and SetSpanEndOffsets.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_IOMUSXML_H__
@@ -61,6 +62,7 @@ class Measure;
 class MeterSigGrp;
 class Octave;
 class OffsetInterface;
+class OffsetSpanningInterface;
 class Pedal;
 class ScoreDef;
 class Section;
@@ -610,6 +612,14 @@ private:
     void SetSlurBezier(Slur *slur, const pugi::xml_node start, const pugi::xml_node stop) const;
     void SetHairpinStartOffsets(Hairpin *hairpin, const pugi::xml_node node) const;
     void SetHairpinEndOffsets(Hairpin *hairpin, const pugi::xml_node node) const;
+    /** Folio: a level line's start. relative-x becomes startho and relative-y vo, as a hairpin's. */
+    void SetLineStartOffsets(ControlElement *line, const pugi::xml_node node) const;
+    /** Folio: a level line's stop. relative-x becomes the endho of the line it closes; relative-y is not read. */
+    void SetLineEndOffsets(ControlElement *line, const pugi::xml_node node) const;
+    /** Folio: a line free at both ends (glissando, slide, tie). The start's become startho and startvo. */
+    void SetSpanStartOffsets(OffsetSpanningInterface *line, const pugi::xml_node node) const;
+    /** Folio: the stop's become endho and endvo. */
+    void SetSpanEndOffsets(OffsetSpanningInterface *line, const pugi::xml_node node) const;
     ///@}
 
     /*

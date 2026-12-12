@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2016
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: OffsetSpanningInterface (startho, endho, startvo, endvo), as a hairpin has it.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "octave.h"
@@ -28,6 +29,7 @@ static const ClassRegistrar<Octave> s_factory("octave", OCTAVE);
 
 Octave::Octave()
     : ControlElement(OCTAVE)
+    , OffsetSpanningInterface()
     , TimeSpanningInterface()
     , AttExtender()
     , AttLineRend()
@@ -35,6 +37,7 @@ Octave::Octave()
     , AttNNumberLike()
     , AttOctaveDisplacement()
 {
+    this->RegisterInterface(OffsetSpanningInterface::GetAttClasses(), OffsetSpanningInterface::IsInterface());
     this->RegisterInterface(TimeSpanningInterface::GetAttClasses(), TimeSpanningInterface::IsInterface());
     this->RegisterAttClass(ATT_EXTENDER);
     this->RegisterAttClass(ATT_LINEREND);
@@ -50,6 +53,7 @@ Octave::~Octave() {}
 void Octave::Reset()
 {
     ControlElement::Reset();
+    OffsetSpanningInterface::Reset();
     TimeSpanningInterface::Reset();
     this->ResetExtender();
     this->ResetLineRend();

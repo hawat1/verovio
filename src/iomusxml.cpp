@@ -33,6 +33,8 @@
 //   non-arpeggio brackets not at all).
 // Modified for Folio, 2026-12: read relative-y, not relative-x, on a line start (octave shift, bracket, principal
 //   voice, line pedal, glissando, slide, and a wavy line with no trill mark).
+// Modified for Folio, 2026-12: SetLineStartOffsets, SetLineEndOffsets, SetSpanStartOffsets and SetSpanEndOffsets, the
+//   helpers that give a line its start and end offsets.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -815,6 +817,49 @@ void MusicXmlInput::SetHairpinEndOffsets(Hairpin *hairpin, const pugi::xml_node 
     // The stop's relative-y is not read: the start's relative-y already places the whole hairpin
     data_MEASUREMENTSIGNED value;
     if (this->ReadTenths(node, "relative-x", value)) hairpin->SetEndho(value);
+}
+
+void MusicXmlInput::SetLineStartOffsets(ControlElement *line, const pugi::xml_node node) const
+{
+    assert(line);
+    OffsetSpanningInterface *interface = line->GetOffsetSpanningInterface();
+    assert(interface);
+
+    // As a hairpin's: the start's relative-x moves the start (startho), and its relative-y the whole line (vo), as a
+    // level line draws no startvo
+    data_MEASUREMENTSIGNED value;
+    if (this->ReadTenths(node, "relative-x", value)) interface->SetStartho(value);
+    if (this->ReadTenths(node, "relative-y", value)) line->SetVo(value);
+}
+
+void MusicXmlInput::SetLineEndOffsets(ControlElement *line, const pugi::xml_node node) const
+{
+    assert(line);
+    OffsetSpanningInterface *interface = line->GetOffsetSpanningInterface();
+    assert(interface);
+
+    // The stop's relative-y is not read: the start's relative-y already places the whole line
+    data_MEASUREMENTSIGNED value;
+    if (this->ReadTenths(node, "relative-x", value)) interface->SetEndho(value);
+}
+
+void MusicXmlInput::SetSpanStartOffsets(OffsetSpanningInterface *line, const pugi::xml_node node) const
+{
+    assert(line);
+
+    // A line free at both ends: each end moves on its own, as a slur's do
+    data_MEASUREMENTSIGNED value;
+    if (this->ReadTenths(node, "relative-x", value)) line->SetStartho(value);
+    if (this->ReadTenths(node, "relative-y", value)) line->SetStartvo(value);
+}
+
+void MusicXmlInput::SetSpanEndOffsets(OffsetSpanningInterface *line, const pugi::xml_node node) const
+{
+    assert(line);
+
+    data_MEASUREMENTSIGNED value;
+    if (this->ReadTenths(node, "relative-x", value)) line->SetEndho(value);
+    if (this->ReadTenths(node, "relative-y", value)) line->SetEndvo(value);
 }
 
 //////////////////////////////////////////////////////////////////////////////

@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2016
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: OffsetSpanningInterface (startho, endho, startvo, endvo), as a hairpin has it.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_DIR_H__
@@ -24,6 +25,7 @@ class TextElement;
  * This class models the MEI <dir> element.
  */
 class Dir : public ControlElement,
+            public OffsetSpanningInterface,
             public TextListInterface,
             public TextDirInterface,
             public TimeSpanningInterface,
@@ -48,6 +50,11 @@ public:
      * @name Getter to interfaces
      */
     ///@{
+    OffsetSpanningInterface *GetOffsetSpanningInterface() override { return vrv_cast<OffsetSpanningInterface *>(this); }
+    const OffsetSpanningInterface *GetOffsetSpanningInterface() const override
+    {
+        return vrv_cast<const OffsetSpanningInterface *>(this);
+    }
     TextDirInterface *GetTextDirInterface() override { return vrv_cast<TextDirInterface *>(this); }
     const TextDirInterface *GetTextDirInterface() const override { return vrv_cast<const TextDirInterface *>(this); }
     TimePointInterface *GetTimePointInterface() override { return vrv_cast<TimePointInterface *>(this); }

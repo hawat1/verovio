@@ -5,6 +5,8 @@
 // Copyright (c) Laurent Pugin. All rights reserved.
 // Modified for Folio, 2026-12: read and write measure@width (AttWidth).
 // Modified for Folio, 2026-12: read and write breath@glyph.auth, glyph.uri, glyph.name and glyph.num.
+// Modified for Folio, 2026-12: read and write startho, endho, startvo and endvo (OffsetSpanningInterface) on
+//   bracketSpan, dir, dynam, gliss, octave, pedal and trill.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomei.h"
@@ -2126,6 +2128,7 @@ void MEIOutput::WriteBracketSpan(pugi::xml_node currentNode, BracketSpan *bracke
     assert(bracketSpan);
 
     this->WriteControlElement(currentNode, bracketSpan);
+    this->WriteOffsetSpanningInterface(currentNode, bracketSpan);
     this->WriteTimeSpanningInterface(currentNode, bracketSpan);
     bracketSpan->WriteBracketSpanLog(currentNode);
     bracketSpan->WriteLineRend(currentNode);
@@ -2168,6 +2171,7 @@ void MEIOutput::WriteDir(pugi::xml_node currentNode, Dir *dir)
     assert(dir);
 
     this->WriteControlElement(currentNode, dir);
+    this->WriteOffsetSpanningInterface(currentNode, dir);
     this->WriteTextDirInterface(currentNode, dir);
     this->WriteTimeSpanningInterface(currentNode, dir);
     dir->WriteLang(currentNode);
@@ -2181,6 +2185,7 @@ void MEIOutput::WriteDynam(pugi::xml_node currentNode, Dynam *dynam)
     assert(dynam);
 
     this->WriteControlElement(currentNode, dynam);
+    this->WriteOffsetSpanningInterface(currentNode, dynam);
     this->WriteTextDirInterface(currentNode, dynam);
     this->WriteTimeSpanningInterface(currentNode, dynam);
     dynam->WriteEnclosingChars(currentNode);
@@ -2219,6 +2224,7 @@ void MEIOutput::WriteGliss(pugi::xml_node currentNode, Gliss *gliss)
     assert(gliss);
 
     this->WriteControlElement(currentNode, gliss);
+    this->WriteOffsetSpanningInterface(currentNode, gliss);
     this->WriteTimeSpanningInterface(currentNode, gliss);
     gliss->WriteLineRend(currentNode);
     gliss->WriteLineRendBase(currentNode);
@@ -2290,6 +2296,7 @@ void MEIOutput::WriteOctave(pugi::xml_node currentNode, Octave *octave)
     assert(octave);
 
     this->WriteControlElement(currentNode, octave);
+    this->WriteOffsetSpanningInterface(currentNode, octave);
     this->WriteTimeSpanningInterface(currentNode, octave);
     octave->WriteExtender(currentNode);
     octave->WriteLineRend(currentNode);
@@ -2313,6 +2320,7 @@ void MEIOutput::WritePedal(pugi::xml_node currentNode, Pedal *pedal)
     assert(pedal);
 
     this->WriteControlElement(currentNode, pedal);
+    this->WriteOffsetSpanningInterface(currentNode, pedal);
     this->WriteTimeSpanningInterface(currentNode, pedal);
     pedal->WriteExtSymAuth(currentNode);
     pedal->WriteExtSymNames(currentNode);
@@ -2435,6 +2443,7 @@ void MEIOutput::WriteTrill(pugi::xml_node currentNode, Trill *trill)
     assert(trill);
 
     this->WriteControlElement(currentNode, trill);
+    this->WriteOffsetSpanningInterface(currentNode, trill);
     this->WriteTimeSpanningInterface(currentNode, trill);
     trill->WriteEnclosingChars(currentNode);
     trill->WriteExtender(currentNode);
@@ -6300,6 +6309,7 @@ bool MEIInput::ReadBracketSpan(Object *parent, pugi::xml_node bracketSpan)
     BracketSpan *vrvBracketSpan = new BracketSpan();
     this->ReadControlElement(bracketSpan, vrvBracketSpan);
 
+    this->ReadOffsetSpanningInterface(bracketSpan, vrvBracketSpan);
     this->ReadTimeSpanningInterface(bracketSpan, vrvBracketSpan);
     vrvBracketSpan->ReadBracketSpanLog(bracketSpan);
     vrvBracketSpan->ReadLineRend(bracketSpan);
@@ -6358,6 +6368,7 @@ bool MEIInput::ReadDir(Object *parent, pugi::xml_node dir, bool isStageDir)
     Dir *vrvDir = new Dir(isStageDir);
     this->ReadControlElement(dir, vrvDir);
 
+    this->ReadOffsetSpanningInterface(dir, vrvDir);
     this->ReadTextDirInterface(dir, vrvDir);
     this->ReadTimeSpanningInterface(dir, vrvDir);
     vrvDir->ReadLang(dir);
@@ -6375,6 +6386,7 @@ bool MEIInput::ReadDynam(Object *parent, pugi::xml_node dynam)
     Dynam *vrvDynam = new Dynam();
     this->ReadControlElement(dynam, vrvDynam);
 
+    this->ReadOffsetSpanningInterface(dynam, vrvDynam);
     this->ReadTextDirInterface(dynam, vrvDynam);
     this->ReadTimeSpanningInterface(dynam, vrvDynam);
     vrvDynam->ReadEnclosingChars(dynam);
@@ -6425,6 +6437,7 @@ bool MEIInput::ReadGliss(Object *parent, pugi::xml_node gliss)
     Gliss *vrvGliss = new Gliss();
     this->ReadControlElement(gliss, vrvGliss);
 
+    this->ReadOffsetSpanningInterface(gliss, vrvGliss);
     this->ReadTimeSpanningInterface(gliss, vrvGliss);
     vrvGliss->ReadLineRend(gliss);
     vrvGliss->ReadLineRendBase(gliss);
@@ -6532,6 +6545,7 @@ bool MEIInput::ReadOctave(Object *parent, pugi::xml_node octave)
     Octave *vrvOctave = new Octave();
     this->ReadControlElement(octave, vrvOctave);
 
+    this->ReadOffsetSpanningInterface(octave, vrvOctave);
     this->ReadTimeSpanningInterface(octave, vrvOctave);
     vrvOctave->ReadExtender(octave);
     vrvOctave->ReadLineRend(octave);
@@ -6563,6 +6577,7 @@ bool MEIInput::ReadPedal(Object *parent, pugi::xml_node pedal)
     Pedal *vrvPedal = new Pedal();
     this->ReadControlElement(pedal, vrvPedal);
 
+    this->ReadOffsetSpanningInterface(pedal, vrvPedal);
     this->ReadTimeSpanningInterface(pedal, vrvPedal);
     vrvPedal->ReadExtSymAuth(pedal);
     vrvPedal->ReadExtSymNames(pedal);
@@ -6688,6 +6703,7 @@ bool MEIInput::ReadTrill(Object *parent, pugi::xml_node trill)
     Trill *vrvTrill = new Trill();
     this->ReadControlElement(trill, vrvTrill);
 
+    this->ReadOffsetSpanningInterface(trill, vrvTrill);
     this->ReadTimeSpanningInterface(trill, vrvTrill);
     vrvTrill->ReadEnclosingChars(trill);
     vrvTrill->ReadExtender(trill);

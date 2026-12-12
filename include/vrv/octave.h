@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2016
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: OffsetSpanningInterface (startho, endho, startvo, endvo), as a hairpin has it.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_OCTAVE_H__
@@ -23,6 +24,7 @@ namespace vrv {
  * This class models the MEI <octave> element.
  */
 class Octave : public ControlElement,
+               public OffsetSpanningInterface,
                public TimeSpanningInterface,
                public AttExtender,
                public AttLineRend,
@@ -46,6 +48,11 @@ public:
      * @name Getter to interfaces
      */
     ///@{
+    OffsetSpanningInterface *GetOffsetSpanningInterface() override { return vrv_cast<OffsetSpanningInterface *>(this); }
+    const OffsetSpanningInterface *GetOffsetSpanningInterface() const override
+    {
+        return vrv_cast<const OffsetSpanningInterface *>(this);
+    }
     TimePointInterface *GetTimePointInterface() override { return vrv_cast<TimePointInterface *>(this); }
     const TimePointInterface *GetTimePointInterface() const override
     {

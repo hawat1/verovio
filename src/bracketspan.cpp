@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2018
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: OffsetSpanningInterface (startho, endho, startvo, endvo), as a hairpin has it.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "bracketspan.h"
@@ -28,8 +29,14 @@ namespace vrv {
 static const ClassRegistrar<BracketSpan> s_factory("bracketSpan", BRACKETSPAN);
 
 BracketSpan::BracketSpan()
-    : ControlElement(BRACKETSPAN), TimeSpanningInterface(), AttBracketSpanLog(), AttLineRend(), AttLineRendBase()
+    : ControlElement(BRACKETSPAN)
+    , OffsetSpanningInterface()
+    , TimeSpanningInterface()
+    , AttBracketSpanLog()
+    , AttLineRend()
+    , AttLineRendBase()
 {
+    this->RegisterInterface(OffsetSpanningInterface::GetAttClasses(), OffsetSpanningInterface::IsInterface());
     this->RegisterInterface(TimeSpanningInterface::GetAttClasses(), TimeSpanningInterface::IsInterface());
     this->RegisterAttClass(ATT_BRACKETSPANLOG);
     this->RegisterAttClass(ATT_LINEREND);
@@ -43,6 +50,7 @@ BracketSpan::~BracketSpan() {}
 void BracketSpan::Reset()
 {
     ControlElement::Reset();
+    OffsetSpanningInterface::Reset();
     TimeSpanningInterface::Reset();
     this->ResetBracketSpanLog();
     this->ResetLineRend();

@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2016
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: OffsetSpanningInterface (startho, endho, startvo, endvo), as a hairpin has it.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "pedal.h"
@@ -36,6 +37,7 @@ static const ClassRegistrar<Pedal> s_factory("pedal", PEDAL);
 
 Pedal::Pedal()
     : ControlElement(PEDAL)
+    , OffsetSpanningInterface()
     , TimeSpanningInterface()
     , AttExtSymAuth()
     , AttExtSymNames()
@@ -44,6 +46,7 @@ Pedal::Pedal()
     , AttPlacementRelStaff()
     , AttVerticalGroup()
 {
+    this->RegisterInterface(OffsetSpanningInterface::GetAttClasses(), OffsetSpanningInterface::IsInterface());
     this->RegisterInterface(TimeSpanningInterface::GetAttClasses(), TimeSpanningInterface::IsInterface());
     this->RegisterAttClass(ATT_EXTSYMAUTH);
     this->RegisterAttClass(ATT_EXTSYMNAMES);
@@ -60,6 +63,7 @@ Pedal::~Pedal() {}
 void Pedal::Reset()
 {
     ControlElement::Reset();
+    OffsetSpanningInterface::Reset();
     TimeSpanningInterface::Reset();
     this->ResetExtSymAuth();
     this->ResetExtSymNames();

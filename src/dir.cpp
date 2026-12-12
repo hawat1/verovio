@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2016
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: OffsetSpanningInterface (startho, endho, startvo, endvo), as a hairpin has it.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "dir.h"
@@ -33,6 +34,7 @@ static const ClassRegistrar<Dir> s_factoryStageDir(
 
 Dir::Dir(bool isStageDir)
     : ControlElement(DIR)
+    , OffsetSpanningInterface()
     , TextListInterface()
     , TextDirInterface()
     , TimeSpanningInterface()
@@ -41,6 +43,7 @@ Dir::Dir(bool isStageDir)
     , AttLineRendBase()
     , AttVerticalGroup()
 {
+    this->RegisterInterface(OffsetSpanningInterface::GetAttClasses(), OffsetSpanningInterface::IsInterface());
     this->RegisterInterface(TextDirInterface::GetAttClasses(), TextDirInterface::IsInterface());
     this->RegisterInterface(TimeSpanningInterface::GetAttClasses(), TimeSpanningInterface::IsInterface());
     this->RegisterAttClass(ATT_LANG);
@@ -57,6 +60,7 @@ Dir::~Dir() {}
 void Dir::Reset()
 {
     ControlElement::Reset();
+    OffsetSpanningInterface::Reset();
     TextDirInterface::Reset();
     TimeSpanningInterface::Reset();
     this->ResetExtender();

@@ -27,6 +27,17 @@ modification note in the file and a line in the change log below.
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-12: `include/vrv/octave.h`, `include/vrv/pedal.h`, `include/vrv/bracketspan.h`, `include/vrv/gliss.h`,
+  `include/vrv/trill.h`, `include/vrv/dir.h`, `include/vrv/dynam.h`, `src/octave.cpp`, `src/pedal.cpp`,
+  `src/bracketspan.cpp`, `src/gliss.cpp`, `src/trill.cpp`, `src/dir.cpp`, `src/dynam.cpp`, `src/iomei.cpp`,
+  `src/view_control.cpp`, `include/vrv/iomusxml.h`, `src/iomusxml.cpp`: an `octave`, `pedal`, `bracketSpan`, `gliss`,
+  `trill`, `dir` and `dynam` have `startho`, `endho`, `startvo` and `endvo` (`OffsetSpanningInterface`, as a
+  `hairpin` has them), read and written in MEI, and are drawn with their start moved by `startho` and their end by
+  `endho`. `View::DrawBracketSpan` and `View::DrawPedalLine` draw an end that these move before its start one staff
+  space after the start. Upstream reads none of the four on these elements: it keeps them as attributes it does not
+  know and writes them back. On by default: an MEI line with `startho` or `endho` draws moved by it. The MusicXML
+  importer gains `SetLineStartOffsets`, `SetLineEndOffsets`, `SetSpanStartOffsets` and `SetSpanEndOffsets`, which
+  nothing calls yet. See "MusicXML offsets" below.
 - 2026-12-11: release `folio-6.4.1.10`, built with `bash folio/build.sh 10` from the commit that adds this line. New
   in it: the changes dated 2026-12-11 and 2026-12-10 below; those dated 2026-12-09 and earlier shipped in
   `folio-6.4.1.9` and earlier releases.
@@ -473,6 +484,24 @@ already draws, in vu (half a staff space, so vu = tenths / 5); y is up in both. 
   not listed are drawn without their `relative-x`/`relative-y`, as upstream, and so are lines' `relative-x` (see
   above). Upstream added a pedal's `relative-y` to its `vgrp` key, which now comes from `default-y` alone (see the
   change log): a pedal moves as the table says.
+
+**Start and end offsets in MEI.** An `octave`, `bracketSpan`, `pedal`, `gliss`, `trill`, `dir` and `dynam` read and
+write `startho`, `endho`, `startvo` and `endvo` in MEI, as a `hairpin` does, and draw `startho` and `endho`:
+`View::DrawTimeSpanningElement` moves a line's start by `startho` and its end by `endho`, on the system where that end
+is drawn. An octave's number moves with its start and its hook with its end, and each hook of a bracket or pedal line
+with the end it is drawn at; a wavy line (a `trill`'s) is drawn in whole glyphs from its start, so it gains or loses
+glyphs at its end. A `dir`'s or `dynam`'s dashes start where its text ends (`View::DrawControlElementConnector`), so
+its `startho` draws nothing differently and its `endho` moves the end of its dashes, not its text. No level line draws
+`startvo` or `endvo` (each is drawn level, moved by `vo`), nor yet does a `gliss`: they are kept and written back. The
+MusicXML importer sets none of the four on these elements yet (see the table above). Not all four are in MEI 5's schema
+for every one of these elements: `att.pedal.vis` holds none of them, and `att.octave.vis`, `att.trill.vis`,
+`att.dir.vis` and `att.dynam.vis` hold `startho` and `endho` only, so every spanning offset on a `pedal`, and `startvo`
+and `endvo` on an `octave`, `trill`, `dir` or `dynam`, are outside it; `att.bracketSpan.vis` and `att.gliss.vis` hold
+all four. Verovio reads and writes them all the same, and Folio does not load MEI. An end moved before its start is
+drawn at its shortest, never backwards: when a `bracketSpan` or `pedal` has `startho` or `endho`,
+`View::DrawBracketSpan` and `View::DrawPedalLine` draw its end at least one staff space after its start.
+`View::DrawOctave` already draws a line shorter than half a staff space as its number and hook alone, a wavy line with
+no length draws no glyph (`View::DrawSmuflLine`), and dashes with no room draw none.
 
 ### How a stop is paired with its start
 

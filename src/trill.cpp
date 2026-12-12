@@ -3,6 +3,7 @@
 // Author:      Klaus Rettinghaus
 // Created:     2017
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: OffsetSpanningInterface (startho, endho, startvo, endvo), as a hairpin has it.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "trill.h"
@@ -28,6 +29,7 @@ static const ClassRegistrar<Trill> s_factory("trill", TRILL);
 
 Trill::Trill()
     : ControlElement(TRILL)
+    , OffsetSpanningInterface()
     , TimeSpanningInterface()
     , AttEnclosingChars()
     , AttExtender()
@@ -38,6 +40,7 @@ Trill::Trill()
     , AttOrnamentAccid()
     , AttPlacementRelStaff()
 {
+    this->RegisterInterface(OffsetSpanningInterface::GetAttClasses(), OffsetSpanningInterface::IsInterface());
     this->RegisterInterface(TimeSpanningInterface::GetAttClasses(), TimeSpanningInterface::IsInterface());
     this->RegisterAttClass(ATT_ENCLOSINGCHARS);
     this->RegisterAttClass(ATT_EXTENDER);
@@ -56,6 +59,7 @@ Trill::~Trill() {}
 void Trill::Reset()
 {
     ControlElement::Reset();
+    OffsetSpanningInterface::Reset();
     TimeSpanningInterface::Reset();
     this->ResetEnclosingChars();
     this->ResetExtender();

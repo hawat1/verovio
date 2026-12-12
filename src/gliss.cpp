@@ -3,6 +3,7 @@
 // Author:      Klaus Rettinghaus
 // Created:     2020
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: OffsetSpanningInterface (startho, endho, startvo, endvo), as a hairpin has it.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "gliss.h"
@@ -26,8 +27,15 @@ namespace vrv {
 
 static const ClassRegistrar<Gliss> s_factory("gliss", GLISS);
 
-Gliss::Gliss() : ControlElement(GLISS), TimeSpanningInterface(), AttLineRend(), AttLineRendBase(), AttNNumberLike()
+Gliss::Gliss()
+    : ControlElement(GLISS)
+    , OffsetSpanningInterface()
+    , TimeSpanningInterface()
+    , AttLineRend()
+    , AttLineRendBase()
+    , AttNNumberLike()
 {
+    this->RegisterInterface(OffsetSpanningInterface::GetAttClasses(), OffsetSpanningInterface::IsInterface());
     this->RegisterInterface(TimeSpanningInterface::GetAttClasses(), TimeSpanningInterface::IsInterface());
     this->RegisterAttClass(ATT_LINEREND);
     this->RegisterAttClass(ATT_LINERENDBASE);
@@ -41,6 +49,7 @@ Gliss::~Gliss() {}
 void Gliss::Reset()
 {
     ControlElement::Reset();
+    OffsetSpanningInterface::Reset();
     TimeSpanningInterface::Reset();
     this->ResetLineRend();
     this->ResetLineRendBase();

@@ -7,6 +7,8 @@
 // Modified for Folio, 2026-12: DrawHairpin moves an end placed at a linked dynamic or hairpin by startho/endho.
 // Modified for Folio, 2026-12: DrawBreath draws the breath's glyph (Breath::GetBreathGlyph), not always the comma.
 // Modified for Folio, 2026-12: DrawGliss moves the line by its vo offset (upstream replaced the offset y).
+// Modified for Folio, 2026-12: DrawBracketSpan and DrawPedalLine draw an end that startho/endho moves before its start
+//   one staff space after it.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "view.h"
@@ -610,6 +612,11 @@ void View::DrawBracketSpan(
         if (!bracketSpan->GetEnd()->Is(TIMESTAMP_ATTR)) {
             x2 += bracketSpan->GetEnd()->GetDrawingRadius(m_doc);
         }
+        // Folio: an end that startho or endho moves before its start is drawn one staff space after it, never
+        // backwards
+        if (bracketSpan->HasStartho() || bracketSpan->HasEndho()) {
+            x2 = std::max(x2, x1 + m_doc->GetDrawingDoubleUnit(staff->m_drawingStaffSize));
+        }
         if (bracketSpan->GetLendsym() != LINESTARTENDSYMBOL_none) {
             // Right hook
             Point hookRight[3];
@@ -1147,6 +1154,10 @@ void View::DrawPedalLine(
     // Adjust the end if necessary
     if (spanningType == SPANNING_START_END || spanningType == SPANNING_END) {
         x2 -= endRadius - m_doc->GetDrawingStemWidth(staff->m_drawingStaffSize);
+    }
+    // Folio: an end that startho or endho moves before its start is drawn one staff space after it, never backwards
+    if (pedal->HasStartho() || pedal->HasEndho()) {
+        x2 = std::max(x2, x1 + m_doc->GetDrawingDoubleUnit(staff->m_drawingStaffSize));
     }
 
     if (graphic) {
