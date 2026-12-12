@@ -39,6 +39,8 @@
 //   the line's startho, a stop's the endho of every line it closes.
 // Modified for Folio, 2026-12: a stop that closes a word's dashes gives its relative-x to the dir or dynam (endho); a
 //   principal-voice stop with no open line is dropped.
+// Modified for Folio, 2026-12: a trill mark's relative-x is read beside its line too; a wavy line's start and stop give
+//   their relative-x to the line's start and end (startho, endho).
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -4433,19 +4435,18 @@ void MusicXmlInput::ReadMusicXmlNote(
         Trill *trill = new Trill();
         // The trill mark gives the id; a wavy line with no trill mark gives its own
         this->SetMarkID(trill, node, xmlTrill ? xmlTrill.node() : xmlTrillLine.node());
-        // Folio: the trill mark gives its offsets. With a line, relative-y only: the line is drawn moved by vo alone
-        // (View::DrawTrillExtension), so an ho would part the mark from its line. A wavy line with no trill mark gives
-        // its own relative-y, as a line start's
-        if (xmlTrill && xmlTrillLine) {
-            data_MEASUREMENTSIGNED value;
-            if (this->ReadTenths(xmlTrill.node(), "relative-y", value)) trill->SetVo(value);
-        }
-        else if (xmlTrill) {
-            this->SetOffsetsFromNode(trill, xmlTrill.node());
-        }
-        else {
-            data_MEASUREMENTSIGNED value;
-            if (this->ReadTenths(xmlTrillLine.node(), "relative-y", value)) trill->SetVo(value);
+        // Folio: the trill mark gives its offsets (ho and vo), with or without a line: the line starts at the moved
+        // mark (View::DrawTrillExtension). A start wavy line gives its relative-x to the line's start (startho); its
+        // relative-y, as a line start's, only with no trill mark, since with one the mark's places both
+        if (xmlTrill) this->SetOffsetsFromNode(trill, xmlTrill.node());
+        if (xmlTrillLine) {
+            if (xmlTrill) {
+                data_MEASUREMENTSIGNED value;
+                if (this->ReadTenths(xmlTrillLine.node(), "relative-x", value)) trill->SetStartho(value);
+            }
+            else {
+                this->SetLineStartOffsets(trill, xmlTrillLine.node());
+            }
         }
         m_controlElements.push_back({ m_measureCounts.at(measure), trill });
         trill->SetStaff(staff->AttNInteger::StrToXsdPositiveIntegerList(std::to_string(notationStaffN)));
@@ -4479,6 +4480,8 @@ void MusicXmlInput::ReadMusicXmlNote(
     if (!m_trillStack.empty() && notations.node().select_node("ornaments/wavy-line[@type='stop']")) {
         short int extNumber
             = notations.node().select_node("ornaments/wavy-line[@type='stop']").node().attribute("number").as_int();
+        // Folio: the stop, whose relative-x moves the end of each line it closes (endho)
+        const pugi::xml_node xmlTrillStop = notations.node().select_node("ornaments/wavy-line[@type='stop']").node();
         std::vector<std::pair<Trill *, musicxml::OpenSpanner>>::iterator iter = m_trillStack.begin();
         while (iter != m_trillStack.end()) {
             const int measureDifference = m_measureCounts.at(measure) - iter->second.m_lastMeasureCount;
@@ -4486,6 +4489,7 @@ void MusicXmlInput::ReadMusicXmlNote(
                 (iter->first)
                     ->SetTstamp2(std::pair<int, double>(
                         measureDifference, (double)(m_durTotal) * (double)m_meterUnit / (double)(4 * m_ppq) + 1));
+                this->SetLineEndOffsets(iter->first, xmlTrillStop);
                 iter = m_trillStack.erase(iter);
             }
             else {

@@ -27,6 +27,15 @@ modification note in the file and a line in the change log below.
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-12: `src/iomusxml.cpp`, `src/view_control.cpp`: the MusicXML importer reads a `<trill-mark>`'s
+  `relative-x` as its `trill`'s `ho` on a note that also starts a `<wavy-line>`, as it does on one that does not, and
+  `View::DrawTrillExtension` starts the line, on the system where it starts, at the mark moved by that `ho`, so the
+  mark and its line move together. A start `<wavy-line>`'s `relative-x` becomes its `trill`'s `startho`, with or
+  without a trill mark, and a stop `<wavy-line>`'s the `endho` of each trill line it closes; a wavy line is drawn in
+  whole glyphs from its start, so its length changes in whole glyphs. `folio-6.4.1.10` read none of these three.
+  Upstream reads none of them, and draws a `trill`'s line from where its mark would be without its `ho`. On by
+  default: an MEI `trill` with `ho` and an extender draws its line from the moved mark. The view change could be
+  offered upstream, with the owner's yes. See "MusicXML offsets" below.
 - 2026-12-12: `src/iomusxml.cpp`: a `<principal-voice type="stop">` with no open bracket or principal-voice line (none
   started, or the one started already closed by a bracket stop) is dropped, with a warning. Upstream reads the front
   of the empty list, which is undefined behaviour (in the WebAssembly build, a runtime error that fails the load). The
@@ -439,7 +448,7 @@ already draws, in vu (half a staff space, so vu = tenths / 5); y is up in both. 
 | A child of `<articulations>` drawn as an articulation, and a child of `<technical>` drawn as one (`up-bow`, …; see "Mark ids") | `artic`; both of a `<detached-legato>`'s | `ho` | `vo` |
 | `<fermata>`, of a note, a rest or a barline | `fermata` | `ho` | `vo` |
 | `<breath-mark>`, `<caesura>` | `breath`, `caesura` | `ho` | `vo` |
-| `<trill-mark>` | `trill` | `ho`, but not read on a note that starts a `<wavy-line>` (see below) | `vo` (its line moves with it) |
+| `<trill-mark>` | `trill` | `ho` (its line, if any, starts at the moved mark: see below) | `vo` (its line moves with it) |
 | `<mordent>`, `<inverted-mordent>`, `<schleifer>`, `<haydn>` | `mordent` | `ho` | `vo` |
 | `<turn>`, `<inverted-turn>`, `<delayed-turn>`, `<delayed-inverted-turn>`, `<vertical-turn>`, `<inverted-vertical-turn>` | `turn` | `ho` | `vo` |
 | `<fingering>`; `<string>`, which makes a `fing` only with `markFixes` (see "Mark corrections (`markFixes`)") | `fing` | `ho` | `vo` |
@@ -455,7 +464,8 @@ already draws, in vu (half a staff space, so vu = tenths / 5); y is up in both. 
 | `<principal-voice>`: a start (not `stop`), and a stop (no sign is drawn: see "Mark ids") | `bracketSpan` | start: `startho` (its start hook moves); stop: `endho` (its end hook moves), given to every line the stop closes (the earliest bracket or principal-voice line still open) | start: `vo` (its hooks); stop: not read |
 | `<pedal line="yes">` that starts a line (`type="start"` or `"sostenuto"`); a stop or change reads neither | `pedal` | not read: relative-y only; both ends wait for build L | `vo` (the line, and a `pedline`'s sign with it) |
 | `<glissando type="start">`, `<slide type="start">` | `gliss` | not read: relative-y only; both ends wait for build L | `vo` (both ends; see the change log for `View::DrawGliss`) |
-| `<wavy-line type="start">` on a note with no `<trill-mark>` (with one, see `<trill-mark>`) | `trill` | not read: relative-y only; both ends wait for build L | `vo` |
+| `<wavy-line type="start">` | `trill` | `startho` (the line's start), with or without a `<trill-mark>` | `vo` on a note with no `<trill-mark>` (with one, the mark's `relative-y` places both) |
+| `<wavy-line type="stop">` | each `trill` whose line it closes | `endho` (the line's end) | not read |
 
 - **Only `relative-x`/`relative-y`.** `default-x`/`default-y` are positions from the measure or staff, not
   offsets from the engraver's position, so they are not read as offsets. `default-y` only feeds the key `vgrp`
@@ -479,11 +489,16 @@ already draws, in vu (half a staff space, so vu = tenths / 5); y is up in both. 
   order, that has a `relative-x`, and its `relative-y` from the first that has a `relative-y`. The two can come from
   different children. Words drawn in both a `dynam` and a `tempo` give their offsets to both. Children drawn as
   separate elements (words and a wedge) each give their own.
-- **A trill mark with a line gives `relative-y` only.** On a note that also starts a `<wavy-line>`, the trill mark's
-  `relative-y` becomes the `trill`'s `vo`, which moves the mark and its line together, and its `relative-x` is not
-  read: Verovio draws the line moved by `vo` alone (`View::DrawTrillExtension`, `view_control.cpp:1195`), so an `ho`
-  would part the mark from its line. The `<wavy-line>`'s own offsets are not read there; on a note with no trill
-  mark, the wavy line gives its `relative-y`, as a line does (see below).
+- **A trill mark gives both offsets, and its line starts at the moved mark.** A `<trill-mark>`'s `relative-x` and
+  `relative-y` become its `trill`'s `ho` and `vo`, with or without a line. `View::DrawTrill` draws the mark moved by
+  both, and `View::DrawTrillExtension` starts the line at the moved mark (on the system where the line starts) and
+  draws it moved by `vo`, so the mark and its line move together. A wavy line's start gives `relative-x` to the line's
+  start (`startho`), with or without a trill mark, so with one the line's start moves by both; its `relative-y` becomes
+  the `vo` only on a note with no trill mark (with one, the mark's `relative-y` places both). Its stop gives
+  `relative-x` to the line's end (`endho`) of each trill line it closes; its `relative-y` is not read. A line's length
+  changes in whole glyphs: Verovio draws a wavy line as whole glyphs from its start (`View::DrawSmuflLine`), so its
+  end is the nearest whole glyph to where the offsets put it, and a line whose end is moved before its start draws no
+  glyph.
 - **Lines give `relative-y` only, from their start.** An octave shift, a bracket, a principal voice, a pedal line, a
   glissando or slide, and a wavy line with no trill mark take their start's `relative-y` as their `vo`, which moves
   the whole line: Verovio draws each of them moved by `vo` alone (`View::DrawOctave`, `DrawBracketSpan`,

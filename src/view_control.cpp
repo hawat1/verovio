@@ -11,6 +11,7 @@
 //   one staff space after it.
 // Modified for Folio, 2026-12: DrawControlElementConnector starts a dir's, dynam's or tempo's dashes where its text is
 //   drawn, moved by its ho.
+// Modified for Folio, 2026-12: DrawTrillExtension starts a trill's line at its mark, moved by the trill's ho.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "view.h"
@@ -1226,6 +1227,8 @@ void View::DrawTrillExtension(
         if (trill->GetStart()->Is(TIMESTAMP_ATTR)) offsetFactor = 1;
         x1 += m_doc->GetGlyphWidth(SMUFL_E566_ornamentTrill, staff->m_drawingStaffSize, false) / offsetFactor;
     }
+    // Folio: on its true start, the line starts at the mark, which View::DrawTrill draws moved by the trill's ho
+    if ((spanningType == SPANNING_START) || (spanningType == SPANNING_START_END)) this->CalcOffsetX(dc, x1);
 
     // Adjust the x2 for endid
     if (!trill->GetEnd()->Is(TIMESTAMP_ATTR)) {
