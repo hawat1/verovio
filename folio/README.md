@@ -540,8 +540,10 @@ its `startho` draws nothing differently and its `endho` moves the end of its das
 `startvo` or `endvo` (each is drawn level, moved by `vo`): they are kept and written back. A `gliss` draws all four,
 each end by its own: `View::DrawGliss` places the line as upstream does, its angle and each end's clearance from its
 note and from an accidental coming from the ends as laid out, and then moves its start by `startho` and `startvo` and
-its end by `endho` and `endvo` (on a system where the line is broken, an end at the break moves by no `ho` and by the
-mean of `startvo` and `endvo`); `vo` then moves both ends. The
+its end by `endho` and `endvo`. Where the line is broken, an end at a break moves by no `ho`: on the first and last
+systems it moves by the mean of `startvo` and `endvo`, and on a system between two breaks the piece's start moves by
+`startvo` and its end by `endvo` (`View::CalcOffsetSpanningStartY`, `CalcOffsetSpanningEndY`). `vo` then moves both
+ends. The
 MusicXML importer sets none of the four on these elements yet (see the table above). Not all four are in MEI 5's schema
 for every one of these elements: `att.pedal.vis` holds none of them, and `att.octave.vis`, `att.trill.vis`,
 `att.dir.vis` and `att.dynam.vis` hold `startho` and `endho` only, so every spanning offset on a `pedal`, and `startvo`
@@ -552,7 +554,11 @@ start is drawn at its shortest, never backwards: when a `bracketSpan` or `pedal`
 `View::DrawOctave` already draws a line shorter than half a staff space as its number and hook alone, a wavy line with
 no length draws no glyph (`View::DrawSmuflLine`), and dashes with no room draw none. A `gliss` is free at both ends, as
 a slur is, and is drawn as stored: nothing holds its end after its start, so an end moved before its start draws the
-line back to it, and the start stays where its own offsets put it.
+line back to it, and the start stays where its own offsets put it. On a broken line a piece's end at the break stays
+where it is, so a short piece can draw back past it: the last piece, whose `endho` moves its end left by more than the
+piece is long, runs back from the break over the clef at its system's start, and the first, whose `startho` moves its
+start right past the break end, runs back to that end from beyond it. A wavy `gliss` drawn back is turned over, its
+glyphs upside down.
 
 ### How a stop is paired with its start
 
