@@ -14,6 +14,7 @@
 // Modified for Folio, 2026-12: DrawTrillExtension starts a trill's line at its mark, moved by the trill's ho.
 // Modified for Folio, 2026-12: DrawGliss places its ends and angle, then startho/startvo and endho/endvo move each end.
 // Modified for Folio, 2026-12: DrawTie moves a tie's start by startvo and its end by endvo, with its control points.
+// Modified for Folio, 2026-12: DrawPedal moves a pedline's sign by its startho, with the start of its line.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "view.h"
@@ -2634,6 +2635,10 @@ void View::DrawPedal(DeviceContext *dc, Pedal *pedal, Measure *measure, System *
 
             this->SetOffsetStaffSize(pedal, staffSize);
             this->CalcOffset(dc, x, y);
+            // Folio: a pedline's sign is drawn at the start of its line, and moves with that start (startho)
+            if ((form == PEDALSTYLE_pedline) && (pedal->GetDir() == pedalLog_DIR_down)) {
+                this->CalcOffsetSpanningStartX(dc, x, SPANNING_START_END);
+            }
 
             dc->SetFont(m_doc->GetDrawingSmuflFont(staffSize, false));
             this->DrawSmuflString(dc, x, y, str, alignment, staffSize);

@@ -27,6 +27,15 @@ modification note in the file and a line in the change log below.
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-12: `src/iomusxml.cpp`, `src/preparedatafunctor.cpp`, `src/view_control.cpp`: the MusicXML importer reads
+  the `relative-x` of a `<pedal line="yes">` that starts a line (`type="start"` or `"sostenuto"`) as the line's
+  `startho` (`SetLineStartOffsets`, which reads its `relative-y` as `vo`, as before), and that of a stop or change as
+  that pedal's own `ho`; `PreparePedalsFunctor` gives a line the `ho` of the pedal that ends it as its `endho`, with
+  and without `markFixes`; and `View::DrawPedal` moves a `pedline`'s sign by its `startho`, with the start of its
+  line. A stop's or change's `relative-y` is still not read. Upstream's importer reads no `relative-x` on a pedal
+  line, and upstream draws nothing with the `ho` of an MEI line `pedal` that is not a start. On by default: a pedal
+  line with `relative-x` on its start or stop, and an MEI line `pedal` ended by a pedal with `ho`, draw moved by it.
+  See "MusicXML offsets" below.
 - 2026-12-12: `src/iomusxml.cpp`, `include/vrv/iomusxml.h`, `src/view_control.cpp`: the MusicXML importer reads a
   `<tied type="start">`'s `relative-x`/`relative-y` as its `tie`'s `startho`/`startvo`, and a `<tied type="stop">`'s
   as the `endho`/`endvo` of the tie it closes; a stop matched only at the end of its measure keeps its node until then
@@ -482,7 +491,8 @@ already draws, in vu (half a staff space, so vu = tenths / 5); y is up in both. 
 | `<octave-shift>`: a start (not `stop`), and a stop | `octave` | start: `startho` (its number and the line's start move); stop: `endho` (the line's end and its hook move), given to every line the stop closes (each octave still open on its staff, or with its `number`) | start: `vo` (its number, line and hook move together); stop: not read |
 | `<bracket>`: a start (not `stop`), and a stop | `bracketSpan` | start: `startho` (its start hook and the line's start move); stop: `endho` (its end hook and the line's end move), given to every line the stop closes (the earliest bracket or principal-voice line still open) | start: `vo` (its line and hooks); stop: not read |
 | `<principal-voice>`: a start (not `stop`), and a stop (no sign is drawn: see "Mark ids") | `bracketSpan` | start: `startho` (its start hook moves); stop: `endho` (its end hook moves), given to every line the stop closes (the earliest bracket or principal-voice line still open) | start: `vo` (its hooks); stop: not read |
-| `<pedal line="yes">` that starts a line (`type="start"` or `"sostenuto"`); a stop or change reads neither | `pedal` | not read: relative-y only; both ends wait for build L | `vo` (the line, and a `pedline`'s sign with it) |
+| `<pedal line="yes">` that starts a line (`type="start"` or `"sostenuto"`) | `pedal` | `startho` (the line's start, and a `pedline`'s sign with it) | `vo` (the line, and a `pedline`'s sign with it) |
+| `<pedal line="yes">` that does not start one (`type="stop"` or `"change"`) | its own `pedal`, which draws no line | `ho`, which the line it ends takes as its `endho`, so that line's end moves (see "How a stop is paired with its start", Pedal lines); with `markFixes`, a change written `sign="yes"` draws its star and Ped. moved by it | not read |
 | `<glissando type="start">`, `<slide type="start">` | `gliss` | `startho` (the start end alone; the angle, and each end's clearance from its note and from an accidental, come from the ends as laid out, before the offsets: see "Start and end offsets in MEI") | `startvo` (the start end alone) |
 | `<glissando type="stop">`, `<slide type="stop">` | the `gliss` it closes | `endho` (the stop end alone) | `endvo` (the stop end alone) |
 | `<wavy-line type="start">` | `trill` | `startho` (the line's start), with or without a `<trill-mark>` | `vo` on a note with no `<trill-mark>` (with one, the mark's `relative-y` places both) |
@@ -631,7 +641,8 @@ each measure in document order (voices after `<backup>` come later). It pairs th
   (`:3031`).
   - Every pedal with `line="yes"` (start, change or stop) is listed, in score order; at the end of each measure, each
     start (`down`) still listed is ended by the first listed pedal on the same staff that is not a start, and both
-    leave the list.
+    leave the list. The start takes the `ho` of the pedal that ends it (a stop's or change's `relative-x`; see
+    "MusicXML offsets") as its `endho`, and the pairing with `markFixes` below copies it the same way.
   - A `change` ends the line it meets and opens none: nothing is drawn from the change to the stop.
   - A pedal that is not a start and that no start takes, such as the stop after a change, stays listed. It ends the
     next line that starts on its staff, before that line's start, so that line is not drawn (Verovio warns that it

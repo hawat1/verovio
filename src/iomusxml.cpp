@@ -45,6 +45,7 @@
 //   alone (startho/startvo, endho/endvo).
 // Modified for Folio, 2026-12: a tie's start and stop give their relative-x/relative-y to that end (startho/startvo,
 //   endho/endvo), a deferred stop through its kept node; a let-ring tie reads none.
+// Modified for Folio, 2026-12: a line pedal's start reads relative-x as startho; a stop's or change's, as its own ho.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -3046,15 +3047,19 @@ void MusicXmlInput::ReadMusicXmlDirection(
             Pedal *pedal = new Pedal();
             // Folio: every pedal made gives its own id, a stop's included (a stop is a pedal of its own)
             this->SetIDFromNode(pedal, xmlPedal);
-            // Folio: a pedal drawn as a sign takes its offsets. A line pedal's start takes its relative-y only: the
-            // line is drawn moved by vo alone (View::DrawPedalLine), so an ho would part a pedline's sign from its
-            // line. A line pedal that is not a start draws no line, and its offsets are not read
+            // Folio: a pedal drawn as a sign takes its offsets. A line pedal's start gives the line its start offsets:
+            // relative-x its startho (its start, and a pedline's sign with it: View::DrawPedal) and relative-y its vo
+            // (the whole line). A line pedal that is not a start draws no line: it keeps its relative-x as its own ho,
+            // which PreparePedalsFunctor gives the line it ends as that line's endho, and its relative-y is not read
             if (!pedalLine) {
                 this->SetOffsetsFromNode(pedal, xmlPedal);
             }
             else if ((pedalType == "start") || (pedalType == "sostenuto")) {
-                data_MEASUREMENTSIGNED pedalVo;
-                if (this->ReadTenths(xmlPedal, "relative-y", pedalVo)) pedal->SetVo(pedalVo);
+                this->SetLineStartOffsets(pedal, xmlPedal);
+            }
+            else if ((pedalType == "stop") || (pedalType == "change")) {
+                data_MEASUREMENTSIGNED pedalHo;
+                if (this->ReadTenths(xmlPedal, "relative-x", pedalHo)) pedal->SetHo(pedalHo);
             }
             pedal->SetColor(xmlPedal.attribute("color").as_string());
             // pedal->SetN(xmlPedal.attribute("number").as_string());

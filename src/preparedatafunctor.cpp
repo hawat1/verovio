@@ -4,6 +4,7 @@
 // Created:     2022
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: with markFixes, a pedal stop ends only a line before it, and no stop waits.
+// Modified for Folio, 2026-12: a pedal line takes the ho of the pedal that ends it as its endho.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "preparedatafunctor.h"
@@ -1014,6 +1015,8 @@ FunctorCode PreparePedalsFunctor::VisitMeasureEnd(Measure *measure)
                 if ((*up)->GetDir() == pedalLog_DIR_bounce) {
                     (*iter)->EndsWithBounce(true);
                 }
+                // Folio: the ho of the pedal that ends the line (a stop's or change's relative-x) is the line's endho
+                if ((*up)->HasHo()) (*iter)->SetEndho((*up)->GetHo());
                 m_pedalLines.erase(up);
                 iter = m_pedalLines.erase(iter);
             }
@@ -1042,6 +1045,8 @@ FunctorCode PreparePedalsFunctor::VisitMeasureEnd(Measure *measure)
             if ((*up)->GetDir() == pedalLog_DIR_bounce) {
                 (*iter)->EndsWithBounce(true);
             }
+            // Folio: the ho of the pedal that ends the line (a stop's or change's relative-x) is the line's endho
+            if ((*up)->HasHo()) (*iter)->SetEndho((*up)->GetHo());
             m_pedalLines.erase(up);
             iter = m_pedalLines.erase(iter);
         }
