@@ -41,6 +41,8 @@
 //   principal-voice stop with no open line is dropped.
 // Modified for Folio, 2026-12: a trill mark's relative-x is read beside its line too; a wavy line's start and stop give
 //   their relative-x to the line's start and end (startho, endho).
+// Modified for Folio, 2026-12: a glissando's or slide's start and stop give their relative-x/relative-y to that end
+//   alone (startho/startvo, endho/endvo).
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -4319,10 +4321,8 @@ void MusicXmlInput::ReadMusicXmlNote(
             gliss->SetStaff(staff->AttNInteger::StrToXsdPositiveIntegerList(std::to_string(notationStaffN)));
             gliss->SetType(xmlGlissando.name());
             if (xmlGlissando.attribute("id")) gliss->SetID(xmlGlissando.attribute("id").as_string());
-            // Folio: a start's relative-y, as a line start's; relative-x is not read, as the line is drawn moved by vo
-            // alone (View::DrawGliss)
-            data_MEASUREMENTSIGNED glissVo;
-            if (this->ReadTenths(xmlGlissando, "relative-y", glissVo)) gliss->SetVo(glissVo);
+            // Folio: the start's relative-x and relative-y move the start end alone (startho, startvo), as a slur's
+            this->SetSpanStartOffsets(gliss, xmlGlissando);
             m_glissStack.push_back(gliss);
         }
         else if (!m_glissStack.empty()) {
@@ -4331,6 +4331,8 @@ void MusicXmlInput::ReadMusicXmlNote(
             while (iter != m_glissStack.end()) {
                 if ((atoi(((*iter)->GetN()).c_str()) == extNumber) && ((*iter)->GetType() == xmlGlissando.name())) {
                     (*iter)->SetEndid(noteID);
+                    // Folio: the stop's relative-x and relative-y move the stop end alone (endho, endvo)
+                    this->SetSpanEndOffsets(*iter, xmlGlissando);
                     iter = m_glissStack.erase(iter);
                 }
                 else {

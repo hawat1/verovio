@@ -12,6 +12,7 @@
 // Modified for Folio, 2026-12: DrawControlElementConnector starts a dir's, dynam's or tempo's dashes where its text is
 //   drawn, moved by its ho.
 // Modified for Folio, 2026-12: DrawTrillExtension starts a trill's line at its mark, moved by the trill's ho.
+// Modified for Folio, 2026-12: DrawGliss places its ends and angle, then startho/startvo and endho/endvo move each end.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "view.h"
@@ -2192,6 +2193,15 @@ void View::DrawGliss(DeviceContext *dc, Gliss *gliss, int x1, int x2, Staff *sta
         return;
     }
 
+    // Folio: the angle, and an end's clearance from its note and accidental, come from the ends as laid out: take back
+    // the startho and endho View::DrawTimeSpanningElement added to x1 and x2, and move each end once both are placed
+    int startShift = 0;
+    int endShift = 0;
+    this->CalcOffsetSpanningStartX(dc, startShift, spanningType);
+    this->CalcOffsetSpanningEndX(dc, endShift, spanningType);
+    x1 -= startShift;
+    x2 -= endShift;
+
     const int unit = m_doc->GetDrawingUnit(staff->m_drawingStaffSize);
     const int firstLoc = note1->GetDrawingLoc();
     const int secondLoc = note2->GetDrawingLoc();
@@ -2238,6 +2248,13 @@ void View::DrawGliss(DeviceContext *dc, Gliss *gliss, int x1, int x2, Staff *sta
         x2 -= unit;
         y2 = y1 + (x2 - x1) * sin(angle);
     }
+
+    // Folio: each end moves by its own offsets, the start by startho and startvo and the end by endho and endvo (an end
+    // at a system break by no ho, and by the mean of startvo and endvo), with nothing to hold an end after its start
+    this->CalcOffsetSpanningStartX(dc, x1, spanningType);
+    this->CalcOffsetSpanningStartY(dc, y1, spanningType);
+    this->CalcOffsetSpanningEndX(dc, x2, spanningType);
+    this->CalcOffsetSpanningEndY(dc, y2, spanningType);
 
     // Folio: both ends move by the vo offset, so the line moves whole and keeps its angle
     this->CalcOffsetY(dc, y1);

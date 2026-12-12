@@ -27,6 +27,15 @@ modification note in the file and a line in the change log below.
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-12: `src/iomusxml.cpp`, `src/view_control.cpp`: the MusicXML importer reads a start `<glissando>`'s or
+  `<slide>`'s `relative-x`/`relative-y` as its `gliss`'s `startho`/`startvo`, and a stop's as the `endho`/`endvo` of
+  the `gliss` it closes, so each end moves alone. `folio-6.4.1.10` read the start's `relative-y` as `vo`, which moves
+  both ends, and read nothing else. `View::DrawGliss` places the line as upstream does, its angle and each end's
+  clearance from its note and from an accidental coming from the ends as laid out, and then moves each end by its own
+  offsets, then both by `vo`. The change that gave a `gliss` the four (below) drew `startho`/`endho` from ends already
+  moved, so the angle followed them, and an end placed before an accidental lost its `endho`. Upstream reads none of
+  the four on a `gliss`. On by default: an MEI `gliss` with any of the four draws each end moved by its own. A `gliss`
+  is drawn as stored: nothing holds its end after its start. See "MusicXML offsets" below.
 - 2026-12-12: `src/iomusxml.cpp`, `src/view_control.cpp`: the MusicXML importer reads a `<trill-mark>`'s
   `relative-x` as its `trill`'s `ho` on a note that also starts a `<wavy-line>`, as it does on one that does not, and
   `View::DrawTrillExtension` starts the line, on the system where it starts, at the mark moved by that `ho`, so the
@@ -463,7 +472,8 @@ already draws, in vu (half a staff space, so vu = tenths / 5); y is up in both. 
 | `<bracket>`: a start (not `stop`), and a stop | `bracketSpan` | start: `startho` (its start hook and the line's start move); stop: `endho` (its end hook and the line's end move), given to every line the stop closes (the earliest bracket or principal-voice line still open) | start: `vo` (its line and hooks); stop: not read |
 | `<principal-voice>`: a start (not `stop`), and a stop (no sign is drawn: see "Mark ids") | `bracketSpan` | start: `startho` (its start hook moves); stop: `endho` (its end hook moves), given to every line the stop closes (the earliest bracket or principal-voice line still open) | start: `vo` (its hooks); stop: not read |
 | `<pedal line="yes">` that starts a line (`type="start"` or `"sostenuto"`); a stop or change reads neither | `pedal` | not read: relative-y only; both ends wait for build L | `vo` (the line, and a `pedline`'s sign with it) |
-| `<glissando type="start">`, `<slide type="start">` | `gliss` | not read: relative-y only; both ends wait for build L | `vo` (both ends; see the change log for `View::DrawGliss`) |
+| `<glissando type="start">`, `<slide type="start">` | `gliss` | `startho` (the start end alone; the angle, and each end's clearance from its note and from an accidental, come from the ends as laid out, before the offsets: see "Start and end offsets in MEI") | `startvo` (the start end alone) |
+| `<glissando type="stop">`, `<slide type="stop">` | the `gliss` it closes | `endho` (the stop end alone) | `endvo` (the stop end alone) |
 | `<wavy-line type="start">` | `trill` | `startho` (the line's start), with or without a `<trill-mark>` | `vo` on a note with no `<trill-mark>` (with one, the mark's `relative-y` places both) |
 | `<wavy-line type="stop">` | each `trill` whose line it closes | `endho` (the line's end) | not read |
 
@@ -527,16 +537,22 @@ is drawn. An octave's number moves with its start and its hook with its end, and
 with the end it is drawn at; a wavy line (a `trill`'s) is drawn in whole glyphs from its start, so it gains or loses
 glyphs at its end. A `dir`'s or `dynam`'s dashes start where its text ends (`View::DrawControlElementConnector`), so
 its `startho` draws nothing differently and its `endho` moves the end of its dashes, not its text. No level line draws
-`startvo` or `endvo` (each is drawn level, moved by `vo`), nor yet does a `gliss`: they are kept and written back. The
+`startvo` or `endvo` (each is drawn level, moved by `vo`): they are kept and written back. A `gliss` draws all four,
+each end by its own: `View::DrawGliss` places the line as upstream does, its angle and each end's clearance from its
+note and from an accidental coming from the ends as laid out, and then moves its start by `startho` and `startvo` and
+its end by `endho` and `endvo` (on a system where the line is broken, an end at the break moves by no `ho` and by the
+mean of `startvo` and `endvo`); `vo` then moves both ends. The
 MusicXML importer sets none of the four on these elements yet (see the table above). Not all four are in MEI 5's schema
 for every one of these elements: `att.pedal.vis` holds none of them, and `att.octave.vis`, `att.trill.vis`,
 `att.dir.vis` and `att.dynam.vis` hold `startho` and `endho` only, so every spanning offset on a `pedal`, and `startvo`
 and `endvo` on an `octave`, `trill`, `dir` or `dynam`, are outside it; `att.bracketSpan.vis` and `att.gliss.vis` hold
-all four. Verovio reads and writes them all the same, and Folio does not load MEI. An end moved before its start is
-drawn at its shortest, never backwards: when a `bracketSpan` or `pedal` has `startho` or `endho`,
+all four. Verovio reads and writes them all the same, and Folio does not load MEI. A level line's end moved before its
+start is drawn at its shortest, never backwards: when a `bracketSpan` or `pedal` has `startho` or `endho`,
 `View::DrawBracketSpan` and `View::DrawPedalLine` draw its end at least one staff space after its start.
 `View::DrawOctave` already draws a line shorter than half a staff space as its number and hook alone, a wavy line with
-no length draws no glyph (`View::DrawSmuflLine`), and dashes with no room draw none.
+no length draws no glyph (`View::DrawSmuflLine`), and dashes with no room draw none. A `gliss` is free at both ends, as
+a slur is, and is drawn as stored: nothing holds its end after its start, so an end moved before its start draws the
+line back to it, and the start stays where its own offsets put it.
 
 ### How a stop is paired with its start
 
