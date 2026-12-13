@@ -14,6 +14,8 @@
 // Modified for Folio, 2026-12: ReadMusicXmlHarmony takes the staff offset; ConvertDegreeToText may skip hidden degrees.
 // Modified for Folio, 2026-12: SetLineStartOffsets, SetLineEndOffsets, SetSpanStartOffsets and SetSpanEndOffsets.
 // Modified for Folio, 2026-12: a deferred tie stop (musicxml::CloseTie) keeps its node to give its offsets later.
+// Modified for Folio, 2026-12: with markFixes, the notes and octave shifts read, where each is in time
+//   (musicxml::TimePosition, OctaveNote, OctaveSpan), for DisplaceOctavesByTime.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_IOMUSXML_H__
@@ -317,6 +319,69 @@ namespace musicxml {
         std::string m_glyphAuth;
     };
 
+    /*
+     * Where a note, or an octave shift's start or stop, is in time in its part (Folio, markFixes): the count of its
+     * measure (as m_measureCounts holds it) and its position there in quarter notes (the measure's time read so far,
+     * over its <divisions>). A direction's <offset> is not added.
+     */
+    struct TimePosition {
+        TimePosition(int measureCount, const Fraction &position)
+        {
+            m_measureCount = measureCount;
+            m_position = position;
+        }
+
+        bool operator<(const TimePosition &other) const
+        {
+            if (m_measureCount != other.m_measureCount) return (m_measureCount < other.m_measureCount);
+            return (m_position < other.m_position);
+        }
+
+        int m_measureCount;
+        Fraction m_position;
+    };
+
+    /*
+     * A note with a pitch, read with markFixes, that an octave shift may displace (Folio): the staff it is drawn on,
+     * its part (by the part's staff offset) and where it is in time. A chord's note is at its chord's position; a
+     * grace note at the running position, with the note it precedes.
+     */
+    struct OctaveNote {
+        OctaveNote(Note *note, int staffN, int partOffset, const TimePosition &time) : m_time(time)
+        {
+            m_note = note;
+            m_staffN = staffN;
+            m_partOffset = partOffset;
+        }
+
+        Note *m_note;
+        int m_staffN;
+        int m_partOffset;
+        TimePosition m_time;
+    };
+
+    /*
+     * An octave shift read with markFixes (Folio): its octave, the staff whose notes it displaces (as m_octDis indexes
+     * it), its part (by the part's staff offset), its displacement (as m_octDis holds it), and where its start and,
+     * once read, the stop that closes it are in time.
+     */
+    struct OctaveSpan {
+        OctaveSpan(Octave *octave, int staffN, int partOffset, int dis, const TimePosition &start) : m_start(start)
+        {
+            m_octave = octave;
+            m_staffN = staffN;
+            m_partOffset = partOffset;
+            m_dis = dis;
+        }
+
+        Octave *m_octave;
+        int m_staffN;
+        int m_partOffset;
+        int m_dis;
+        TimePosition m_start;
+        std::optional<TimePosition> m_stop;
+    };
+
     /* The distances a measure's <print> sets for the system that contains it, in tenths (Folio) */
     struct SystemLayout {
         /* <system-layout><system-distance>: from the previous system's bottom line to this system's top line */
@@ -409,6 +474,21 @@ private:
      * Process all clef change queue and add clefs to corresponding places in the score
      */
     void ProcessClefChangeQueue(Section *section);
+
+    /**
+     * @name Octave shifts by time (Folio, markFixes)
+     * GetTimePosition: where the reading is in time in its part, in `measure` (see musicxml::TimePosition).
+     * DisplaceOctavesByTime, once every part is read: each octave shift displaces the notes drawn on its staff, in its
+     * part, at or after its start and before the stop that closed it (to the end of its part when none did), and its
+     * line runs from the first of them in time to the last: its startid becomes the first (of the notes at one
+     * position, the first read) and, when it has a stop, its endid the last (of those, the last read). One that finds
+     * none keeps the startid and endid read. A note in the time of two octave shifts takes the displacement of the one
+     * that starts later (at one position, the one read later).
+     */
+    ///@{
+    musicxml::TimePosition GetTimePosition(Measure *measure) const;
+    void DisplaceOctavesByTime();
+    ///@}
 
     /**
      * Find the measure created for a given measure count (document position within the part).
@@ -741,6 +821,10 @@ public:
 private:
     /* octave offset */
     std::vector<int> m_octDis;
+    /* With markFixes, the notes with a pitch and the octave shifts read, in reading order, for DisplaceOctavesByTime
+     * (Folio) */
+    std::vector<musicxml::OctaveNote> m_octaveNotes;
+    std::vector<musicxml::OctaveSpan> m_octaveSpans;
     /* measure repeats */
     bool m_mRpt = false;
     /* measure repeats */

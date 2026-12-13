@@ -27,6 +27,15 @@ modification note in the file and a line in the change log below.
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-12: `src/iomusxml.cpp`, `include/vrv/iomusxml.h`: with `markFixes`, an `<octave-shift>` displaces the notes
+  of its time, not those read between its start and its stop. The MusicXML importer keeps each note with a `<pitch>`
+  with the staff it is drawn on and where it is in time (its measure, and its position there in quarter notes), and
+  each octave shift's start and stop with theirs; once every part is read, `DisplaceOctavesByTime` displaces the notes
+  of the staff whose onsets lie from the start's position to before the stop's, in any voice, and gives the line the
+  first and last of them in time as its `startid` and `endid`. Upstream, and the fork without `markFixes`, displace the
+  notes read between the start and the stop, in document order, and end the line at the last note read, so under an
+  octave line over two voices notes are drawn at the wrong octave and the line ends early. See "Mark corrections
+  (`markFixes`)" below.
 - 2026-12-12: `include/vrv/bracketspan.h`, `src/bracketspan.cpp`, `src/iomei.cpp`, `src/floatingobject.cpp`,
   `src/iomusxml.cpp`, `src/view_control.cpp`: a `bracketSpan` has `place` (`AttPlacementRelStaff`), read and written
   in MEI, and `FloatingPositioner` places it by its `place` when it has one, else above; upstream places every
@@ -1282,6 +1291,27 @@ corpus with the option on and off, and fails on any difference outside its named
   `both` end is a hook down, not a stroke both ways. `place` on a `bracketSpan` is outside MEI's schema; Verovio reads
   and writes it, and the positioner reads it with or without `markFixes`, so an MEI `bracketSpan` with
   `place="below"` is drawn below (see the change log). Its ends are drawn by their symbol only with `markFixes`.
+
+- **Octave shifts by time.** Upstream's importer displaces the notes it reads between an `<octave-shift>`'s start and
+  its stop, in document order, and ends the line at the last note read before the stop. MusicXML writes a measure's
+  voices one after another (voice 1, `<backup>`, voice 2), so under an octave line over two voices, notes of voice 2
+  before the start in time are displaced and notes in its time written after the stop are not, and a stop written
+  after voice 2 ends the line at voice 2's last note read. With `markFixes`, the notes displaced are those of the staff
+  whose onsets lie from the start's position to before the stop's, in any voice, and the line runs from the first to
+  the last of them in time. A direction's `<offset>` does not move an octave line's start or stop in time; a
+  cross-staff note follows the staff it is drawn on.
+  - A note's onset is its measure and its position there: the measure's time read so far, in quarter notes (over
+    `<divisions>`), so a chord's notes have their chord's and a grace note goes with the note it precedes. An octave
+    shift's start and stop are where their direction is written. The importer keeps them as it reads, and once every
+    part is read (a stop in a later part can close an octave by its `number`), `DisplaceOctavesByTime` sets each note's
+    `oct` and `oct.ges`, and gives each line the first of its notes in time as its `startid` (of notes at one
+    position, the first read) and the last as its `endid` (of those, the last read). So a line starts and ends at a
+    note: one written before a rest starts at the first note after it.
+  - The stop is read as without the option: it closes every octave still open on its staff or with its `number`, and
+    its `relative-x` moves the end that time finds. An octave shift whose time holds no note keeps the `startid` and
+    `endid` it was read with. One that no stop closes displaces the notes of its staff from its start to the end of its
+    part, as upstream does, and has no `endid`. A note in the time of two octave shifts is displaced by the one that
+    starts later (at one position, the one read later), as upstream's takes the later start's.
 
 **On by default:**
 

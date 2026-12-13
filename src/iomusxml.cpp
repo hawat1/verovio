@@ -48,6 +48,8 @@
 // Modified for Folio, 2026-12: a line pedal's start reads relative-x as startho; a stop's or change's, as its own ho.
 // Modified for Folio, 2026-12: with markFixes, a bracket and a principal-voice line take their direction's placement
 //   (place), and a bracket with no line-type is solid (lform), MusicXML's default.
+// Modified for Folio, 2026-12: with markFixes, an octave shift displaces the notes of its staff in its time, in any
+//   voice, and its line runs from the first of them to the last (DisplaceOctavesByTime), not by document order.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -242,6 +244,47 @@ Measure *MusicXmlInput::FindMeasureByCount(int measureCount) const
     auto measureIter = std::find_if(m_measureCounts.begin(), m_measureCounts.end(),
         [measureCount](const std::pair<Measure *, int> &elem) { return elem.second == measureCount; });
     return (measureIter != m_measureCounts.end()) ? measureIter->first : NULL;
+}
+
+musicxml::TimePosition MusicXmlInput::GetTimePosition(Measure *measure) const
+{
+    // Folio: the measure time read so far, in quarter notes; divisions not read yet (m_ppq < 1) count as 1
+    return musicxml::TimePosition(m_measureCounts.at(measure), Fraction(m_durTotal, std::max(m_ppq, 1)));
+}
+
+void MusicXmlInput::DisplaceOctavesByTime()
+{
+    // Folio: for each note, the octave shift that displaces it: of those whose time holds it, the latest to start (in
+    // reading order, so at one position the one read later)
+    std::vector<const musicxml::OctaveSpan *> displacing(m_octaveNotes.size(), NULL);
+    for (const musicxml::OctaveSpan &span : m_octaveSpans) {
+        // The first of its notes in time (at one position, the first read) and the last (the last read)
+        const musicxml::OctaveNote *first = NULL;
+        const musicxml::OctaveNote *last = NULL;
+        for (int i = 0; i < (int)m_octaveNotes.size(); ++i) {
+            const musicxml::OctaveNote &octaveNote = m_octaveNotes.at(i);
+            if ((octaveNote.m_partOffset != span.m_partOffset) || (octaveNote.m_staffN != span.m_staffN)) continue;
+            if (octaveNote.m_time < span.m_start) continue;
+            if (span.m_stop && !(octaveNote.m_time < *span.m_stop)) continue;
+            if (!first || (octaveNote.m_time < first->m_time)) first = &octaveNote;
+            if (!last || !(octaveNote.m_time < last->m_time)) last = &octaveNote;
+            if (!displacing.at(i) || !(span.m_start < displacing.at(i)->m_start)) displacing.at(i) = &span;
+        }
+        // One whose time holds no note keeps the startid and endid read
+        if (!first) continue;
+        span.m_octave->SetStartid("#" + first->m_note->GetID());
+        // One with no stop keeps no endid, as without markFixes
+        if (span.m_stop) span.m_octave->SetEndid("#" + last->m_note->GetID());
+    }
+    // Each note is displaced as m_octDis displaces it in document order: written octave and sounding octave (an octave
+    // shift whose size gives no displacement, such as size="1", leaves its notes as they are read)
+    for (int i = 0; i < (int)m_octaveNotes.size(); ++i) {
+        if (!displacing.at(i) || (displacing.at(i)->m_dis == 0)) continue;
+        Note *note = m_octaveNotes.at(i).m_note;
+        const int octaveNum = note->GetOct();
+        note->SetOct(octaveNum - displacing.at(i)->m_dis);
+        note->SetOctGes(octaveNum);
+    }
 }
 
 void MusicXmlInput::ProcessClefChangeQueue(Section *section)
@@ -1497,6 +1540,10 @@ bool MusicXmlInput::ReadMusicXml(pugi::xml_node root)
         }
     }
     // here we could check that there is only one staffGrp left in m_staffGrpStack
+
+    // Folio: with markFixes, each octave shift displaces the notes of its time, now that every part is read (a stop in
+    // a later part can close an octave by its number), and before the control elements join their measures
+    if (m_doc->GetOptions()->m_markFixes.GetValue()) this->DisplaceOctavesByTime();
 
     this->ProcessClefChangeQueue(section);
 
@@ -3017,6 +3064,13 @@ void MusicXmlInput::ReadMusicXmlDirection(
                     }
                 }
             }
+            // Folio: with markFixes, each octave the stop has just closed (its endid set above, as without the option)
+            // ends where the stop is written, in time; DisplaceOctavesByTime replaces that endid
+            if (m_doc->GetOptions()->m_markFixes.GetValue()) {
+                for (musicxml::OctaveSpan &span : m_octaveSpans) {
+                    if (!span.m_stop && span.m_octave->HasEndid()) span.m_stop = this->GetTimePosition(measure);
+                }
+            }
         }
         else {
             Octave *octave = new Octave();
@@ -3039,6 +3093,11 @@ void MusicXmlInput::ReadMusicXmlDirection(
             }
             m_controlElements.push_back({ m_measureCounts.at(measure), octave });
             m_octaveStack.push_back(octave);
+            // Folio: with markFixes, it displaces the notes of its staff from where it is written, in time
+            if (m_doc->GetOptions()->m_markFixes.GetValue()) {
+                m_octaveSpans.push_back(musicxml::OctaveSpan(
+                    octave, staffNum, staffOffset, m_octDis[staffNum], this->GetTimePosition(measure)));
+            }
         }
     }
 
@@ -3575,6 +3634,8 @@ void MusicXmlInput::ReadMusicXmlNote(
     else {
         note = new Note();
         element = note;
+        // Folio: with markFixes, a note with a pitch is displaced by the octave shifts of its time (see the pitch)
+        bool octaveByTime = false;
         note->SetVisible(ConvertWordToBool(node.attribute("print-object").as_string()));
         note->SetColor(node.attribute("color").as_string());
         if (!noteID.empty()) {
@@ -3626,7 +3687,13 @@ void MusicXmlInput::ReadMusicXmlNote(
             // The written octave follows the octave shift of the staff the note is drawn on. The sounding octave
             // is also made explicit when the staff of the layer is shifted, since a cross-staff note is not
             // affected by it.
-            if ((m_octDis[notationStaffN] != 0) || (m_octDis[staff->GetN()] != 0)) {
+            // Folio: with markFixes, not by document order: the note is read at its pitch, and kept with its staff
+            // and its time (below), for DisplaceOctavesByTime to displace once every part is read.
+            octaveByTime = m_doc->GetOptions()->m_markFixes.GetValue();
+            if (octaveByTime) {
+                note->SetOct(octaveNum);
+            }
+            else if ((m_octDis[notationStaffN] != 0) || (m_octDis[staff->GetN()] != 0)) {
                 note->SetOct(octaveNum - m_octDis[notationStaffN]);
                 note->SetOctGes(octaveNum);
             }
@@ -3811,6 +3878,13 @@ void MusicXmlInput::ReadMusicXmlNote(
                 chord->SetCue(BOOLEAN_true);
             }
             grace = pugi::xml_node();
+        }
+
+        // Folio: with markFixes, the note is kept for DisplaceOctavesByTime with the staff it is drawn on and its time
+        // (the measure time is not yet past it: a chord's notes all have the first's, and a grace note the running one)
+        if (octaveByTime) {
+            m_octaveNotes.push_back(
+                musicxml::OctaveNote(note, notationStaffN, staffOffset, this->GetTimePosition(measure)));
         }
 
         // single grace note
