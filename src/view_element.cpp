@@ -3,6 +3,8 @@
 // Author:      Laurent Pugin and Chris Niven
 // Created:     2011
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: a figured bass's line height and the cursor's label take the text font (option
+//   textSize); DrawSyl and a verse's label mark their text as lyric (TextDrawingParams::m_lyric).
 /////////////////////////////////////////////////////////////////////////////
 
 #include "view.h"
@@ -1954,6 +1956,7 @@ void View::DrawSyl(DeviceContext *dc, LayerElement *element, Layer *layer, Staff
     params.m_x = x;
     params.m_y = y;
     params.m_staffSize = staff->m_drawingStaffSize;
+    params.m_lyric = true;
     if (m_doc->IsNeumeLines()) {
         params.m_width = syl->GetDrawingWidth();
         params.m_height = syl->GetDrawingHeight();
@@ -2063,6 +2066,7 @@ void View::DrawLyricElement(DeviceContext *dc, LayerElement *element, Layer *lay
             + this->GetSylYRel(lyricElement->GetDrawingVerseN(), staff, lyricElement->GetPlace());
         params.m_staffSize = staff->m_drawingStaffSize;
         params.m_pointSize = labelTxt.GetPointSize();
+        params.m_lyric = true;
 
         dc->SetFont(&labelTxt);
 
@@ -2342,7 +2346,7 @@ int View::GetFYRel(F *f, Staff *staff)
     int line = fb->GetDescendantIndex(f, FIGURE, UNLIMITED_DEPTH);
 
     if (line > 0) {
-        FontInfo *fFont = m_doc->GetDrawingLyricFont(staff->m_drawingStaffSize);
+        FontInfo *fFont = m_doc->GetDrawingTextFont(staff->m_drawingStaffSize);
         int lineHeight = m_doc->GetTextLineHeight(fFont, false);
         y -= (line * lineHeight);
     }
@@ -2483,7 +2487,7 @@ void View::DrawCursor(DeviceContext *dc, LayerElement *element, Layer *layer, St
                 if (!dc->UseGlobalStyling()) {
                     labelTxt.SetFaceName(m_doc->GetResources().GetTextFont());
                 }
-                labelTxt.SetPointSize(m_doc->GetDrawingLyricFont(cursorSize)->GetPointSize());
+                labelTxt.SetPointSize(m_doc->GetDrawingTextFont(cursorSize)->GetPointSize());
                 labelTxt.SetWeight(FONTWEIGHT_bold);
 
                 TextDrawingParams params;

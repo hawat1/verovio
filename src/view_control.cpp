@@ -19,6 +19,8 @@
 //   markFixes), and starts a pedline after the width of the sign it draws; a pedline change at a notch draws no sign.
 // Modified for Folio, 2026-12: with markFixes, DrawBracketSpan draws each end by its symbol: angleup a hook up, arrow a
 //   filled arrowhead and no hook.
+// Modified for Folio, 2026-12: words, dynamics, figured bass, chord symbols, rehearsal marks, tempo and ending labels
+//   take the text font (option textSize), not the lyric font.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "view.h"
@@ -1879,7 +1881,7 @@ void View::DrawControlElementText(DeviceContext *dc, ControlElement *element, Me
         params.m_x = x;
         params.m_y = y;
         params.m_staffSize = staffSize;
-        params.m_pointSize = m_doc->GetDrawingLyricFont(staffSize)->GetPointSize();
+        params.m_pointSize = m_doc->GetDrawingTextFont(staffSize)->GetPointSize();
 
         int xAdjust = 0;
         const bool isBetweenStaves = (place == STAFFREL_between)
@@ -1960,7 +1962,7 @@ void View::DrawDynam(DeviceContext *dc, Dynam *dynam, Measure *measure, System *
         params.m_x = x;
         params.m_y = y;
         params.m_staffSize = staffSize;
-        params.m_pointSize = m_doc->GetDrawingLyricFont(staffSize)->GetPointSize();
+        params.m_pointSize = m_doc->GetDrawingTextFont(staffSize)->GetPointSize();
 
         if (dynam->HasEnclose()) {
             params.m_textEnclose = dynam->GetEnclose();
@@ -2054,11 +2056,11 @@ void View::DrawFb(DeviceContext *dc, Staff *staff, Fb *fb, TextDrawingParams &pa
 
     dc->StartGraphic(fb, "", fb->GetID());
 
-    FontInfo *fontDim = m_doc->GetDrawingLyricFont(staff->m_drawingStaffSize);
+    FontInfo *fontDim = m_doc->GetDrawingTextFont(staff->m_drawingStaffSize);
     const int lineHeight = m_doc->GetTextLineHeight(fontDim, false);
     const int startX = params.m_x;
 
-    fontDim->SetPointSize(m_doc->GetDrawingLyricFont(staff->m_drawingStaffSize)->GetPointSize());
+    fontDim->SetPointSize(m_doc->GetDrawingTextFont(staff->m_drawingStaffSize)->GetPointSize());
 
     dc->SetFont(fontDim);
 
@@ -2441,7 +2443,7 @@ void View::DrawHarm(DeviceContext *dc, Harm *harm, Measure *measure, System *sys
             this->DrawFb(dc, staff, dynamic_cast<Fb *>(harm->GetFirst()), params);
         }
         else {
-            params.m_pointSize = m_doc->GetDrawingLyricFont(staffSize)->GetPointSize();
+            params.m_pointSize = m_doc->GetDrawingTextFont(staffSize)->GetPointSize();
 
             harmTxt.SetPointSize(params.m_pointSize);
 
@@ -2769,7 +2771,7 @@ void View::DrawReh(DeviceContext *dc, Reh *reh, Measure *measure, System *system
         params.m_x = x;
         params.m_y = y;
         params.m_staffSize = staffSize;
-        params.m_pointSize = m_doc->GetDrawingLyricFont(staffSize)->GetPointSize();
+        params.m_pointSize = m_doc->GetDrawingTextFont(staffSize)->GetPointSize();
 
         rehTxt.SetPointSize(params.m_pointSize);
 
@@ -2890,7 +2892,7 @@ void View::DrawTempo(DeviceContext *dc, Tempo *tempo, Measure *measure, System *
         params.m_x = x;
         params.m_y = y;
         params.m_staffSize = staffSize;
-        params.m_pointSize = m_doc->GetDrawingLyricFont(staffSize)->GetPointSize();
+        params.m_pointSize = m_doc->GetDrawingTextFont(staffSize)->GetPointSize();
 
         tempoTxt.SetPointSize(params.m_pointSize);
 
@@ -3290,7 +3292,7 @@ void View::DrawEnding(DeviceContext *dc, Ending *ending, System *system)
 
         dc->StartCustomGraphic("voltaBracket");
 
-        FontInfo currentFont = *m_doc->GetDrawingLyricFont(staffSize);
+        FontInfo currentFont = *m_doc->GetDrawingTextFont(staffSize);
         // currentFont.SetWeight(FONTWEIGHT_bold);
         // currentFont.SetPointSize(currentFont.GetPointSize() * 2 / 3);
         dc->SetFont(&currentFont);

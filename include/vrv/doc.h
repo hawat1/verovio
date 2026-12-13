@@ -4,6 +4,8 @@
 // Created:     2005
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: GenerateFolioRunningElements (page numbers and the running head).
+// Modified for Folio, 2026-12: GetDrawingTextFont and GetMusicToTextFontSizeRatio, the font of text that is not a
+//   lyric (option textSize).
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_DOC_H__
@@ -258,10 +260,21 @@ public:
     ///@}
 
     /**
+     * Folio: the font of text that is not a lyric, as GetDrawingLyricFont, at the text size (option textSize; the lyric
+     * size when it is 0).
+     */
+    FontInfo *GetDrawingTextFont(int staffSize);
+
+    /**
      * Get the ratio between the lyric font size and the music font size.
      * This is used when the music font is used within text.
      */
     double GetMusicToLyricFontSizeRatio() const;
+
+    /**
+     * Folio: as GetMusicToLyricFontSizeRatio, with the text size, for the music font within text that is not a lyric.
+     */
+    double GetMusicToTextFontSizeRatio() const;
 
     /**
      * @name Getters for the object margins (left and right).
@@ -716,12 +729,16 @@ private:
     int m_drawingSmuflFontSize;
     /** Lyric font size  */
     int m_drawingLyricFontSize;
+    /** Folio: the size of text that is not a lyric (option textSize; the lyric size when it is 0) */
+    int m_drawingTextFontSize;
     /** Fingering font size*/
     int m_fingeringFontSize;
     /** Current music font */
     FontInfo m_drawingSmuflFont;
     /** Current lyric font */
     FontInfo m_drawingLyricFont;
+    /** Folio: current font of text that is not a lyric */
+    FontInfo m_drawingTextFont;
     /** Current fingering font */
     FontInfo m_fingeringFont;
 

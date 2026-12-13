@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2015
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: TextDrawingParams::m_lyric, set while lyric text is drawn (option textSize).
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_TEXT_ELEMENT_H__
@@ -104,6 +105,7 @@ public:
         m_actualWidth = 0;
         m_enclose = TEXTRENDITION_NONE;
         m_textEnclose = ENCLOSURE_NONE;
+        m_lyric = false;
     }
     virtual ~TextDrawingParams() {}
 
@@ -124,6 +126,11 @@ public:
     std::vector<TextElement *> m_enclosedRend;
     data_TEXTRENDITION m_enclose;
     data_ENCLOSURE m_textEnclose;
+    /**
+     * Folio: true while a syllable is drawn (View::DrawSyl), or a verse's label (View::DrawLyricElement), which take
+     * the lyric size, so that a music glyph in them is sized from it (option textSize). False by default.
+     */
+    bool m_lyric;
 };
 
 } // namespace vrv

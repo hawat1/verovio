@@ -5,6 +5,8 @@
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: CastOffDocBase tells CastOffPagesFunctor to break pages at pbs (smart, breaksSmartPb).
 // Modified for Folio, 2026-12: GenerateFolioRunningElements adds page numbers and the running head.
+// Modified for Folio, 2026-12: UpdatePageDrawingSizes sets the text size (option textSize), and the fingering size
+//   from it; GetDrawingTextFont and GetMusicToTextFontSizeRatio.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "doc.h"
@@ -167,6 +169,7 @@ void Doc::ResetToSerialization()
 
     m_drawingSmuflFontSize = 0;
     m_drawingLyricFontSize = 0;
+    m_drawingTextFontSize = 0;
 
     m_isCastOff = true;
     m_mensuralCastOff = false;
@@ -2265,9 +2268,20 @@ FontInfo *Doc::GetFingeringFont(int staffSize)
     return &m_fingeringFont;
 }
 
+FontInfo *Doc::GetDrawingTextFont(int staffSize)
+{
+    m_drawingTextFont.SetPointSize(m_drawingTextFontSize * staffSize / 100);
+    return &m_drawingTextFont;
+}
+
 double Doc::GetMusicToLyricFontSizeRatio() const
 {
     return (m_drawingLyricFontSize == 0.0) ? 1.0 : (double)m_drawingSmuflFontSize / (double)m_drawingLyricFontSize;
+}
+
+double Doc::GetMusicToTextFontSizeRatio() const
+{
+    return (m_drawingTextFontSize == 0.0) ? 1.0 : (double)m_drawingSmuflFontSize / (double)m_drawingTextFontSize;
 }
 
 double Doc::GetLeftMargin(const ClassId classId) const
@@ -2524,7 +2538,15 @@ void Doc::UpdatePageDrawingSizes()
     // values for fonts
     m_drawingSmuflFontSize = this->CalcMusicFontSize();
     m_drawingLyricFontSize = m_options->m_unit.GetValue() * m_options->m_lyricSize.GetValue();
-    m_fingeringFontSize = m_drawingLyricFontSize * m_options->m_fingeringScale.GetValue();
+    // Folio: text that is not a lyric takes textSize, drawn at 2 at least, and the lyric size when it is 0 (unset)
+    const double textSize = m_options->m_textSize.GetValue();
+    if (textSize == 0.0) {
+        m_drawingTextFontSize = m_drawingLyricFontSize;
+    }
+    else {
+        m_drawingTextFontSize = m_options->m_unit.GetValue() * std::max(textSize, 2.0);
+    }
+    m_fingeringFontSize = m_drawingTextFontSize * m_options->m_fingeringScale.GetValue();
 
     glyph_size = this->GetGlyphWidth(SMUFL_E0A2_noteheadWhole, 100, 0);
 

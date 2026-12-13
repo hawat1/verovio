@@ -7,6 +7,7 @@
 // Modified for Folio, 2026-12: option svgLayoutData.
 // Modified for Folio, 2026-12: options pageNumbers, pageNumbersFirst and runningHead.
 // Modified for Folio, 2026-12: option markFixes.
+// Modified for Folio, 2026-12: option textSize.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_OPTIONS_H__
@@ -757,6 +758,7 @@ public:
     OptionDbl m_lyricLineThickness;
     OptionBool m_lyricNoStartHyphen;
     OptionDbl m_lyricSize;
+    OptionDbl m_textSize;
     OptionDbl m_lyricTopMinMargin;
     OptionBool m_lyricVerseCollapse;
     OptionDbl m_lyricWordSpace;

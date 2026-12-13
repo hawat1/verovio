@@ -7,6 +7,7 @@
 // Modified for Folio, 2026-12: option svgLayoutData.
 // Modified for Folio, 2026-12: options pageNumbers, pageNumbersFirst and runningHead.
 // Modified for Folio, 2026-12: option markFixes.
+// Modified for Folio, 2026-12: option textSize.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "options.h"
@@ -1450,6 +1451,10 @@ Options::Options()
     m_lyricSize.SetInfo("Lyric size", "The lyrics size in MEI units");
     m_lyricSize.Init(4.5, 2.0, 8.0);
     this->Register(&m_lyricSize, "lyricSize", &m_generalLayout);
+
+    m_textSize.SetInfo("Text size", "The size of text that is not a lyric, in MEI units; 0 follows lyricSize (Folio)");
+    m_textSize.Init(0.0, 0.0, 8.0);
+    this->Register(&m_textSize, "textSize", &m_generalLayout);
 
     m_lyricTopMinMargin.SetInfo("Lyric top min margin", "The minmal margin above the lyrics in MEI units");
     m_lyricTopMinMargin.Init(2.0, 0.0, 8.0);

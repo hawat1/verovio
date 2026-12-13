@@ -4,6 +4,7 @@
 // Created:     2011
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: with svgLayoutData, measures and systems carry their widths, justification and estimate.
+// Modified for Folio, 2026-12: staff labels and measure numbers take the text font (option textSize).
 /////////////////////////////////////////////////////////////////////////////
 
 #include "view.h"
@@ -493,7 +494,7 @@ void View::DrawLayerDefLabels(
     const int yCenter
         = staff->GetDrawingY() - (staffDef->GetLines() * m_doc->GetDrawingDoubleUnit(staff->m_drawingStaffSize) / 2);
     const int staffSize = staff->GetDrawingStaffNotationSize();
-    const int pointSize = m_doc->GetDrawingLyricFont(staffSize)->GetPointSize();
+    const int pointSize = m_doc->GetDrawingTextFont(staffSize)->GetPointSize();
     const int layerDefCount = staffDef->GetChildCount(LAYERDEF);
     const int requiredSpace = pointSize * layerDefCount;
 
@@ -534,7 +535,7 @@ void View::DrawLabels(
     if (!dc->UseGlobalStyling()) {
         labelTxt.SetFaceName(m_doc->GetResources().GetTextFont());
     }
-    labelTxt.SetPointSize(m_doc->GetDrawingLyricFont(staffSize)->GetPointSize());
+    labelTxt.SetPointSize(m_doc->GetDrawingTextFont(staffSize)->GetPointSize());
 
     int lineCount = graphic->GetChildCount(LB) + 1;
     if (lineCount > 1) {
@@ -1074,7 +1075,8 @@ void View::DrawMeasure(DeviceContext *dc, Measure *measure, System *system)
                         += m_doc->GetGlyphHeight(SMUFL_E003_bracketTop, 100, false) + m_doc->GetDrawingUnit(100) / 6;
                 }
                 // hardcoded offset for the mNum based on the lyric font size
-                const int yOffset = m_doc->GetDrawingLyricFont(60)->GetPointSize();
+                // Folio: the text font size (option textSize), which is the lyric size without it
+                const int yOffset = m_doc->GetDrawingTextFont(60)->GetPointSize();
                 this->DrawMNum(dc, mnum, measure, system, std::max(symbolOffset, yOffset));
             }
         }
@@ -1196,7 +1198,7 @@ void View::DrawMNum(DeviceContext *dc, MNum *mnum, Measure *measure, System *sys
         params.m_x = measure->GetDrawingX();
         params.m_y = staff->GetDrawingY() + yOffset;
         params.m_staffSize = staff->m_drawingStaffSize;
-        const int basePointSize = m_doc->GetDrawingLyricFont(staff->m_drawingStaffSize)->GetPointSize();
+        const int basePointSize = m_doc->GetDrawingTextFont(staff->m_drawingStaffSize)->GetPointSize();
         if (mnum->HasFontsize()) {
             data_FONTSIZE *fs = mnum->GetFontsizeAlternate();
             if (fs->GetType() == FONTSIZE_fontSizeNumeric) {
@@ -1211,7 +1213,7 @@ void View::DrawMNum(DeviceContext *dc, MNum *mnum, Measure *measure, System *sys
             }
         }
         else {
-            mnumTxt.SetPointSize(m_doc->GetDrawingLyricFont(80)->GetPointSize());
+            mnumTxt.SetPointSize(m_doc->GetDrawingTextFont(80)->GetPointSize());
         }
         params.m_pointSize = mnumTxt.GetPointSize();
 

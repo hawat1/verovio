@@ -27,6 +27,15 @@ modification note in the file and a line in the change log below.
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-12: `include/vrv/options.h`, `src/options.cpp`, `include/vrv/doc.h`, `src/doc.cpp`,
+  `include/vrv/textelement.h`, `src/view_control.cpp`, `src/view_element.cpp`, `src/view_text.cpp`,
+  `src/view_page.cpp`, `src/view_tab.cpp`: the fork option `textSize` sizes every text that is not a lyric
+  (`Doc::GetDrawingTextFont`): words, dynamics, rehearsal marks, tempo, chord symbols, figured bass, ending labels and
+  fingering, and staff labels, measure numbers, the header and footer text with no size of its own, a guitar
+  tablature's fret numbers and the editor cursor's label. `lyricSize` then sizes the lyrics alone. A music glyph in
+  text is sized from its text (`Doc::GetMusicToTextFontSizeRatio`, or the lyric ratio in a syllable or a verse's
+  label: `TextDrawingParams::m_lyric`). At 0, the default, `textSize` follows `lyricSize`, which upstream sizes all of
+  them from, so nothing changes without it. See "Text size (`textSize`)" below.
 - 2026-12-12: `src/iomusxml.cpp`, `include/vrv/iomusxml.h`: with `markFixes`, an `<octave-shift>` displaces the notes
   of its time, not those read between its start and its stop. The MusicXML importer keeps each note with a `<pitch>`
   with the staff it is drawn on and where it is in time (its measure, and its position there in quarter notes), and
@@ -1014,8 +1023,9 @@ and finds each drawn credit by its id. The fork's importer (the credit block of 
   unit) becomes the `rend`'s `fontsize` in points, drawn at that absolute size whatever the staff size: a point is
   25.4 / 72 mm, so 14 pt is 494 drawing units at any `unit`. Any other value is ignored, and the credit is drawn at
   the running element's own size, as upstream draws every credit: a CSS keyword such as `large`, a number with a unit
-  such as `12px`, an empty value, `0` and a negative number. That size ("Automatic") is the lyric font at staff size
-  100, which follows `unit`: 405 drawing units (about 11.5 pt) at the default `unit` 9, 393 at 8.75.
+  such as `12px`, an empty value, `0` and a negative number. That size ("Automatic") is the text font at staff size
+  100 (see "Text size (`textSize`)": the lyric font when `textSize` is unset), which follows `unit`: 405 drawing units
+  (about 11.5 pt) at the default `unit` 9 and text size 4.5, 393 at 8.75.
 - **Ids.** The `credit-words` `id` becomes the `rend`'s, so the drawn `tspan.rend` carries it. It goes through the
   importer's id check (`SetIDFromNode`, see "MusicXML ids"): of two `credit-words` with one id, the first in the
   document keeps it and the other keeps a generated id, with a warning. Credits are read before the parts, so a
@@ -1334,6 +1344,46 @@ corpus with the option on and off, and fails on any difference outside its named
 
 These, the offsets on marks drawn at a point and lines' `relative-y` (see "MusicXML offsets"), which move only a mark
 or line that writes one, are this release's only drawing changes outside `markFixes`.
+
+## Text size (`textSize`)
+
+Upstream sizes all of a score's text with one option, `lyricSize` (in MEI units; 4.5 by default, from 2 to 8): its
+lyrics and every other text. Folio's Composer sizes a score's lyrics and its other text apart, so the fork adds a
+second option.
+
+- **The option.** `textSize` (a double in MEI units, as `lyricSize`; from 0 to 8, default 0) is the size of every text
+  that is not a lyric. 0 means unset: that text then takes `lyricSize`, as upstream, so without the option every font
+  is the size it was. A size above 0 and under 2 is drawn as 2, the smallest `lyricSize` allows.
+  `Doc::UpdatePageDrawingSizes` sets the text size (`unit` × `textSize`, or the lyric size when it is 0), and
+  `Doc::GetDrawingTextFont` gives the font at it, as `GetDrawingLyricFont` gives the lyric font. Folio's parity check
+  (`npm run parity:verovio`) never sets it.
+- **What it sizes.** Every text the views drew at the lyric size but a lyric's:
+  - words (`dir`), dynamics written as text, rehearsal marks, tempo, chord symbols and figured bass (with the height
+    of a figured bass's lines), and ending labels;
+  - fingering (`fing`), at `fingeringScale` (0.75 by default) of the text size, where upstream takes that scale of
+    the lyric size;
+  - staff labels (with the space between a staff's layer labels), measure numbers (with their height above the
+    staff), the header and footer text with no size of its own (a credit with no `font-size`, Folio's page numbers
+    and running head: see "Credits" and "Page numbers and running head"), a guitar tablature's fret numbers, and the
+    editor cursor's label.
+
+  A text with a size of its own keeps it: a `rend` or `symbol` with a numeric `fontsize` (a music glyph in it aside:
+  see below), a credit with a `font-size`. A relative size (a term such as the page number's `small`, or a percentage) is taken from the text size. A dynamic
+  of letters alone (`f`, `mf`) is drawn in the music font at its staff's size, by neither option.
+- **What `lyricSize` still sizes.** Syllables with their hyphens, extenders and elisions, the space between verses,
+  and a verse's label. Without `textSize`, it sizes every text above as well.
+- **Music glyphs in text.** A music glyph drawn inside text (a metronome's note, a chord symbol's or a figured bass's
+  accidental, the letter of a dynamic written with words, such as the f of "più f", or a `rend` or `symbol` with
+  `glyph.auth="smufl"`) is sized from its text's size by the ratio of the music font's size to the text size
+  (`Doc::GetMusicToTextFontSizeRatio`), where upstream takes the ratio to the lyric size. So under `textSize` a text
+  and its glyphs are drawn as `lyricSize` alone draws them at that size, and a glyph in text with no size of its own
+  keeps the music font's size. In a syllable or a verse's label, a `rend` or `symbol` takes the lyric size's ratio, as
+  before (`TextDrawingParams::m_lyric`, set by `View::DrawSyl` and `View::DrawLyricElement`).
+- **Measure numbers.** The engine's controls for them are the option `mnumInterval` (0, the default: a number at the
+  start of each system, but not on a measure numbered 0 or 1; n: on each measure whose number is a multiple of n) and
+  MusicXML's `<print><measure-numbering>none</measure-numbering>`, which hides every measure number of the score
+  (`MusicXmlInput::ReadMusicXmlPrint`). The importer reads no other value: `system` and `measure` are not read. A
+  number is drawn at 0.8 of the text size, or at its own `fontsize`.
 
 ## Building
 

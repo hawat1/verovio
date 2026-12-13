@@ -3,6 +3,8 @@
 // Author:      Laurent Pugin
 // Created:     2015
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: a dynamic's or chord symbol's music glyphs and the header and footer text take the
+//   text font size (option textSize); a rend's or symbol's music glyph the lyric size in a lyric, else the text size.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "view.h"
@@ -122,7 +124,7 @@ void View::DrawDynamString(DeviceContext *dc, const std::u32string &str, TextDra
             if (token.second) {
                 std::u32string smuflStr = Dynam::GetSymbolStr(token.first, singleGlyphs);
                 FontInfo vrvTxt;
-                vrvTxt.SetPointSize(dc->GetFont()->GetPointSize() * m_doc->GetMusicToLyricFontSizeRatio());
+                vrvTxt.SetPointSize(dc->GetFont()->GetPointSize() * m_doc->GetMusicToTextFontSizeRatio());
                 vrvTxt.SetFaceName(m_doc->GetResources().GetCurrentFont());
                 bool isFallbackNeeded = (m_doc->GetResources()).IsSmuflFallbackNeeded(smuflStr);
                 vrvTxt.SetSmuflWithFallback(isFallbackNeeded);
@@ -190,7 +192,7 @@ void View::DrawHarmString(DeviceContext *dc, const std::u32string &str, TextDraw
             }
 
             FontInfo vrvTxt;
-            vrvTxt.SetPointSize(dc->GetFont()->GetPointSize() * m_doc->GetMusicToLyricFontSizeRatio());
+            vrvTxt.SetPointSize(dc->GetFont()->GetPointSize() * m_doc->GetMusicToTextFontSizeRatio());
             vrvTxt.SetFaceName(m_doc->GetResources().GetCurrentFont());
             bool isFallbackNeeded = (m_doc->GetResources()).IsSmuflFallbackNeeded(smuflAccid);
             vrvTxt.SetSmuflWithFallback(isFallbackNeeded);
@@ -400,7 +402,10 @@ void View::DrawRend(DeviceContext *dc, Rend *rend, TextDrawingParams &params)
         rendFont.SetSmuflWithFallback(false);
         rendFont.SetFaceName(m_doc->GetResources().GetCurrentFont());
         int pointSize = (rendFont.GetPointSize() != 0) ? rendFont.GetPointSize() : params.m_pointSize;
-        rendFont.SetPointSize(pointSize * m_doc->GetMusicToLyricFontSizeRatio());
+        // Folio: from the size of the text it is in, a lyric's or other text's (option textSize)
+        const double ratio
+            = params.m_lyric ? m_doc->GetMusicToLyricFontSizeRatio() : m_doc->GetMusicToTextFontSizeRatio();
+        rendFont.SetPointSize(pointSize * ratio);
         customFont = true;
     }
     if (rend->HasFontstyle()) {
@@ -617,7 +622,10 @@ void View::DrawSymbol(DeviceContext *dc, Symbol *symbol, TextDrawingParams &para
         symbolFont.SetSmuflWithFallback(isFallbackNeeded);
         symbolFont.SetFaceName(m_doc->GetResources().GetCurrentFont());
         int pointSize = (symbolFont.GetPointSize() != 0) ? symbolFont.GetPointSize() : params.m_pointSize;
-        symbolFont.SetPointSize(pointSize * m_doc->GetMusicToLyricFontSizeRatio());
+        // Folio: from the size of the text it is in, a lyric's or other text's (option textSize)
+        const double ratio
+            = params.m_lyric ? m_doc->GetMusicToLyricFontSizeRatio() : m_doc->GetMusicToTextFontSizeRatio();
+        symbolFont.SetPointSize(pointSize * ratio);
     }
 
     dc->SetFont(&symbolFont);
@@ -670,7 +678,7 @@ void View::DrawTextLayoutElement(DeviceContext *dc, TextLayoutElement *textLayou
     params.m_width = textLayoutElement->GetTotalWidth(m_doc);
     params.m_alignment = HORIZONTALALIGNMENT_NONE;
     params.m_laidOut = true;
-    params.m_pointSize = m_doc->GetDrawingLyricFont(100)->GetPointSize();
+    params.m_pointSize = m_doc->GetDrawingTextFont(100)->GetPointSize();
 
     textElementFont.SetPointSize(params.m_pointSize);
 
