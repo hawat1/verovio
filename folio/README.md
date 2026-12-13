@@ -1263,8 +1263,8 @@ corpus with the option on and off, and fails on any difference outside its named
   each end whose `line-end` is not `none`, whatever its value, so `up` and `arrow` draw that hook too; and it draws a
   `<bracket>` with no `line-type` (MusicXML's default is solid) as its two hooks and no line, since the importer then
   sets no `lform` and `View::DrawBracketSpan` draws a line only with one. So a bracket that Folio's reader exports
-  below the staff is drawn above it, its hooks point away from the staff, and an arrow is drawn as a hook. With
-  `markFixes`:
+  below the staff is drawn above it, with its hooks down whatever its `line-end`, and an arrow is drawn as a hook.
+  With `markFixes`:
   - the importer gives the `bracketSpan` of a `<bracket>` or `<principal-voice>` its direction's `placement` as `place`
     (`MusicXmlInput::ReadMusicXmlDirection`), and a `bracketSpan` is placed by its `place` (`FloatingPositioner`), so
     one written `placement="below"` is drawn below the staff, and still moves by its offsets as the table in "MusicXML
@@ -1274,8 +1274,8 @@ corpus with the option on and off, and fails on any difference outside its named
     end, and no hook: a start's arrowhead points left, a stop's right. `none` draws nothing, and any other symbol a hook
     down, as upstream: `both`, an end with no `line-end`, and a principal-voice line's `H` or `N`;
   - the importer gives a `<bracket>` with no `line-type` `lform="solid"`, so its line is drawn. The view is unchanged:
-    a `bracketSpan` with no `lform`, a principal-voice line (which has no `line-type`) or MEI input, still draws its
-    hooks and no line.
+    a `bracketSpan` with no `lform` (a principal-voice line, which has no `line-type`, or an MEI `bracketSpan` written
+    without one) still draws its hooks and no line.
 
   Limits: a `wavy` line is drawn solid, as upstream draws it (`View::DrawBracketSpan` draws no wavy line). MusicXML has
   one arrow, drawn filled: Folio's reader exports its white arrowhead as a plain arrow, so it is drawn filled too. A
