@@ -27,6 +27,16 @@ modification note in the file and a line in the change log below.
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-12: `include/vrv/bracketspan.h`, `src/bracketspan.cpp`, `src/iomei.cpp`, `src/floatingobject.cpp`,
+  `src/iomusxml.cpp`, `src/view_control.cpp`: a `bracketSpan` has `place` (`AttPlacementRelStaff`), read and written
+  in MEI, and `FloatingPositioner` places it by its `place` when it has one, else above; upstream places every
+  `bracketSpan` above. With `markFixes`, the MusicXML importer gives the `bracketSpan` of a `<bracket>` or
+  `<principal-voice>` its direction's `placement` as `place`, and a `<bracket>` with no `line-type` `lform="solid"`,
+  MusicXML's default; and `View::DrawBracketSpan` draws each end by its symbol: `angleup` a hook up, `angledown` a hook
+  down, `arrow` a filled arrowhead one staff space long and one wide whose tip is the line's end, and no hook. Upstream,
+  and the fork without `markFixes`, draw every bracket above with its hooks down, an arrow end as a hook, and a
+  bracket with no `line-type` as its hooks and no line. On by default: an MEI `bracketSpan` with `place="below"` is
+  drawn below. See "Mark corrections (`markFixes`)" below.
 - 2026-12-12: `include/vrv/pedal.h`, `src/pedal.cpp`, `include/vrv/preparedatafunctor.h`,
   `src/preparedatafunctor.cpp`, `src/view_control.cpp`: with `markFixes`, `PreparePedalsFunctor` lets a pedal
   `change` that ends a line start the next piece, ended by the next change or the stop on its staff before the next
@@ -1248,6 +1258,30 @@ corpus with the option on and off, and fails on any difference outside its named
     note heads and its hooks, half a staff space long, pointing right at them (`view_control.cpp:1565-1571`). So
     moved, its stroke lands about 0.2 staff space inside the right edge of a chord of quarter notes, and its hooks
     still point right. A bracket on the right needs an encoding of its own.
+- **Brackets below, hooks up and arrowheads.** Upstream's importer gives the `bracketSpan` of a `<bracket>` or
+  `<principal-voice>` no placement, and upstream places every `bracketSpan` above the staff. It draws a hook down at
+  each end whose `line-end` is not `none`, whatever its value, so `up` and `arrow` draw that hook too; and it draws a
+  `<bracket>` with no `line-type` (MusicXML's default is solid) as its two hooks and no line, since the importer then
+  sets no `lform` and `View::DrawBracketSpan` draws a line only with one. So a bracket that Folio's reader exports
+  below the staff is drawn above it, its hooks point away from the staff, and an arrow is drawn as a hook. With
+  `markFixes`:
+  - the importer gives the `bracketSpan` of a `<bracket>` or `<principal-voice>` its direction's `placement` as `place`
+    (`MusicXmlInput::ReadMusicXmlDirection`), and a `bracketSpan` is placed by its `place` (`FloatingPositioner`), so
+    one written `placement="below"` is drawn below the staff, and still moves by its offsets as the table in "MusicXML
+    offsets" says;
+  - `View::DrawBracketSpan` draws each end by its `line-end`: `up` (`angleup`) a hook up, `down` (`angledown`) a hook
+    down, and `arrow` a filled arrowhead (an SVG `polygon`) one staff space long and one wide, whose tip is the line's
+    end, and no hook: a start's arrowhead points left, a stop's right. `none` draws nothing, and any other symbol a hook
+    down, as upstream: `both`, an end with no `line-end`, and a principal-voice line's `H` or `N`;
+  - the importer gives a `<bracket>` with no `line-type` `lform="solid"`, so its line is drawn. The view is unchanged:
+    a `bracketSpan` with no `lform`, a principal-voice line (which has no `line-type`) or MEI input, still draws its
+    hooks and no line.
+
+  Limits: a `wavy` line is drawn solid, as upstream draws it (`View::DrawBracketSpan` draws no wavy line). MusicXML has
+  one arrow, drawn filled: Folio's reader exports its white arrowhead as a plain arrow, so it is drawn filled too. A
+  `both` end is a hook down, not a stroke both ways. `place` on a `bracketSpan` is outside MEI's schema; Verovio reads
+  and writes it, and the positioner reads it with or without `markFixes`, so an MEI `bracketSpan` with
+  `place="below"` is drawn below (see the change log). Its ends are drawn by their symbol only with `markFixes`.
 
 **On by default:**
 

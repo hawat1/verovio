@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2015
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: a bracketSpan is placed by its place when it has one, else above (upstream: above).
 /////////////////////////////////////////////////////////////////////////////
 
 #include "floatingobject.h"
@@ -225,7 +226,10 @@ FloatingPositioner::FloatingPositioner(FloatingObject *object, StaffAlignment *a
         m_place = STAFFREL_above;
     }
     else if (object->Is(BRACKETSPAN)) {
-        m_place = STAFFREL_above;
+        BracketSpan *bracketSpan = vrv_cast<BracketSpan *>(object);
+        assert(bracketSpan);
+        // Folio: bracketSpan above by default (upstream: always above)
+        m_place = (bracketSpan->GetPlace() != STAFFREL_NONE) ? bracketSpan->GetPlace() : STAFFREL_above;
     }
     else if (object->Is(BREATH)) {
         Breath *breath = vrv_cast<Breath *>(object);

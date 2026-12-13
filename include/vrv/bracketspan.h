@@ -4,6 +4,7 @@
 // Created:     2018
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: OffsetSpanningInterface (startho, endho, startvo, endvo), as a hairpin has it.
+// Modified for Folio, 2026-12: AttPlacementRelStaff (place), as a pedal has it.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_BRACKETSPAN_H__
@@ -27,7 +28,8 @@ class BracketSpan : public ControlElement,
                     public TimeSpanningInterface,
                     public AttBracketSpanLog,
                     public AttLineRend,
-                    public AttLineRendBase {
+                    public AttLineRendBase,
+                    public AttPlacementRelStaff {
 public:
     /**
      * @name Constructors, destructors, and other standard methods

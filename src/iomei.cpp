@@ -7,6 +7,7 @@
 // Modified for Folio, 2026-12: read and write breath@glyph.auth, glyph.uri, glyph.name and glyph.num.
 // Modified for Folio, 2026-12: read and write startho, endho, startvo and endvo (OffsetSpanningInterface) on
 //   bracketSpan, dir, dynam, gliss, octave, pedal and trill.
+// Modified for Folio, 2026-12: read and write bracketSpan@place (AttPlacementRelStaff).
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomei.h"
@@ -2133,6 +2134,7 @@ void MEIOutput::WriteBracketSpan(pugi::xml_node currentNode, BracketSpan *bracke
     bracketSpan->WriteBracketSpanLog(currentNode);
     bracketSpan->WriteLineRend(currentNode);
     bracketSpan->WriteLineRendBase(currentNode);
+    bracketSpan->WritePlacementRelStaff(currentNode);
 }
 
 void MEIOutput::WriteBreath(pugi::xml_node currentNode, Breath *breath)
@@ -6314,6 +6316,7 @@ bool MEIInput::ReadBracketSpan(Object *parent, pugi::xml_node bracketSpan)
     vrvBracketSpan->ReadBracketSpanLog(bracketSpan);
     vrvBracketSpan->ReadLineRend(bracketSpan);
     vrvBracketSpan->ReadLineRendBase(bracketSpan);
+    vrvBracketSpan->ReadPlacementRelStaff(bracketSpan);
 
     parent->AddChild(vrvBracketSpan);
     this->ReadUnsupportedAttr(bracketSpan, vrvBracketSpan);

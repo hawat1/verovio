@@ -46,6 +46,8 @@
 // Modified for Folio, 2026-12: a tie's start and stop give their relative-x/relative-y to that end (startho/startvo,
 //   endho/endvo), a deferred stop through its kept node; a let-ring tie reads none.
 // Modified for Folio, 2026-12: a line pedal's start reads relative-x as startho; a stop's or change's, as its own ho.
+// Modified for Folio, 2026-12: with markFixes, a bracket and a principal-voice line take their direction's placement
+//   (place), and a bracket with no line-type is solid (lform), MusicXML's default.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -2655,7 +2657,13 @@ void MusicXmlInput::ReadMusicXmlDirection(
             bracketSpan->SetColor(bracket.attribute("color").as_string());
             bracketSpan->SetLform(
                 bracketSpan->AttLineRendBase::StrToLineform(bracket.attribute("line-type").as_string()));
-            // bracketSpan->SetPlace(bracketSpan->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str()));
+            // Folio: with markFixes, a bracket with no line-type is solid, MusicXML's default (upstream sets no lform,
+            // and a bracketSpan with none draws its hooks and no line), and it takes its direction's placement
+            // (upstream: always above)
+            if (m_doc->GetOptions()->m_markFixes.GetValue()) {
+                if (!bracket.attribute("line-type")) bracketSpan->SetLform(LINEFORM_solid);
+                bracketSpan->SetPlace(bracketSpan->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str()));
+            }
             bracketSpan->SetFunc(bracketSpanLog_FUNC_uspecified);
             bracketSpan->SetLstartsym(ConvertLineEndSymbol(bracket.attribute("line-end").as_string()));
             bracketSpan->SetTstamp(timeStamp);
@@ -3137,7 +3145,10 @@ void MusicXmlInput::ReadMusicXmlDirection(
             this->SetLineStartOffsets(bracketSpan, lead);
             musicxml::OpenSpanner openBracket(voiceNumber, m_measureCounts.at(measure));
             bracketSpan->SetColor(lead.attribute("color").as_string());
-            // bracketSpan->SetPlace(bracketSpan->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str()));
+            // Folio: with markFixes, it takes its direction's placement (upstream: always above)
+            if (m_doc->GetOptions()->m_markFixes.GetValue()) {
+                bracketSpan->SetPlace(bracketSpan->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str()));
+            }
             bracketSpan->SetFunc(bracketSpanLog_FUNC_analytical);
             bracketSpan->SetLstartsym(ConvertLineEndSymbol(lead.attribute("symbol").as_string()));
             bracketSpan->SetTstamp(timeStamp);

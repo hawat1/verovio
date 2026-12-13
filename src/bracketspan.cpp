@@ -4,6 +4,7 @@
 // Created:     2018
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: OffsetSpanningInterface (startho, endho, startvo, endvo), as a hairpin has it.
+// Modified for Folio, 2026-12: AttPlacementRelStaff (place), registered and reset as a pedal's.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "bracketspan.h"
@@ -35,12 +36,14 @@ BracketSpan::BracketSpan()
     , AttBracketSpanLog()
     , AttLineRend()
     , AttLineRendBase()
+    , AttPlacementRelStaff()
 {
     this->RegisterInterface(OffsetSpanningInterface::GetAttClasses(), OffsetSpanningInterface::IsInterface());
     this->RegisterInterface(TimeSpanningInterface::GetAttClasses(), TimeSpanningInterface::IsInterface());
     this->RegisterAttClass(ATT_BRACKETSPANLOG);
     this->RegisterAttClass(ATT_LINEREND);
     this->RegisterAttClass(ATT_LINERENDBASE);
+    this->RegisterAttClass(ATT_PLACEMENTRELSTAFF);
 
     this->Reset();
 }
@@ -55,6 +58,7 @@ void BracketSpan::Reset()
     this->ResetBracketSpanLog();
     this->ResetLineRend();
     this->ResetLineRendBase();
+    this->ResetPlacementRelStaff();
 }
 
 int BracketSpan::GetLineWidth(const Doc *doc, int unit) const

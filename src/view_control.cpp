@@ -17,6 +17,8 @@
 // Modified for Folio, 2026-12: DrawPedal moves a pedline's sign by its startho, with the start of its line.
 // Modified for Folio, 2026-12: DrawPedalLine joins a line and the line of the change that ends it in a notch (with
 //   markFixes), and starts a pedline after the width of the sign it draws; a pedline change at a notch draws no sign.
+// Modified for Folio, 2026-12: with markFixes, DrawBracketSpan draws each end by its symbol: angleup a hook up, arrow a
+//   filled arrowhead and no hook.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "view.h"
@@ -604,14 +606,35 @@ void View::DrawBracketSpan(
 
     dc->SetPen(lineWidth, PEN_SOLID, 0, 0, LINECAP_BUTT, LINEJOIN_MITER);
 
+    // Folio: with markFixes, each end is drawn by its symbol: angleup a hook up, angledown a hook down, arrow a filled
+    // arrowhead and no hook; any other symbol as upstream draws it (none nothing, the rest a hook down)
+    const bool endForms = m_doc->GetOptions()->m_markFixes.GetValue();
+    // The arrowhead: one staff space long and one wide, its tip at x on the line, pointing left (-1) or right (1)
+    auto drawArrowhead = [&](int x, int direction) {
+        Point arrowhead[3];
+        arrowhead[0] = { this->ToDeviceContextX(x), this->ToDeviceContextY(y) };
+        arrowhead[1] = { this->ToDeviceContextX(x - direction * unit * 2), this->ToDeviceContextY(y + unit) };
+        arrowhead[2] = { this->ToDeviceContextX(x - direction * unit * 2), this->ToDeviceContextY(y - unit) };
+        dc->SetPen(0, PEN_SOLID);
+        dc->DrawPolygon(3, arrowhead);
+        dc->ResetPen();
+    };
+    // The y of a hook's free end: up for angleup with markFixes, down otherwise
+    auto hookY = [&](data_LINESTARTENDSYMBOL symbol) {
+        return (endForms && (symbol == LINESTARTENDSYMBOL_angleup)) ? y + unit * 2 : y - unit * 2;
+    };
+
     if ((spanningType == SPANNING_START_END) || (spanningType == SPANNING_START)) {
         if (!bracketSpan->GetStart()->Is(TIMESTAMP_ATTR)) {
             x1 -= bracketSpan->GetStart()->GetDrawingRadius(m_doc);
         }
-        if (bracketSpan->GetLstartsym() != LINESTARTENDSYMBOL_none) {
+        if (endForms && (bracketSpan->GetLstartsym() == LINESTARTENDSYMBOL_arrow)) {
+            drawArrowhead(x1, -1);
+        }
+        else if (bracketSpan->GetLstartsym() != LINESTARTENDSYMBOL_none) {
             // Left hook
             Point hookLeft[3];
-            hookLeft[0] = { this->ToDeviceContextX(x1), this->ToDeviceContextY(y - unit * 2) };
+            hookLeft[0] = { this->ToDeviceContextX(x1), this->ToDeviceContextY(hookY(bracketSpan->GetLstartsym())) };
             hookLeft[1] = { this->ToDeviceContextX(x1), this->ToDeviceContextY(y) };
             hookLeft[2] = { this->ToDeviceContextX(x1 + unit), this->ToDeviceContextY(y) };
             dc->DrawPolyline(3, hookLeft);
@@ -626,10 +649,13 @@ void View::DrawBracketSpan(
         if (bracketSpan->HasStartho() || bracketSpan->HasEndho()) {
             x2 = std::max(x2, x1 + m_doc->GetDrawingDoubleUnit(staff->m_drawingStaffSize));
         }
-        if (bracketSpan->GetLendsym() != LINESTARTENDSYMBOL_none) {
+        if (endForms && (bracketSpan->GetLendsym() == LINESTARTENDSYMBOL_arrow)) {
+            drawArrowhead(x2, 1);
+        }
+        else if (bracketSpan->GetLendsym() != LINESTARTENDSYMBOL_none) {
             // Right hook
             Point hookRight[3];
-            hookRight[0] = { this->ToDeviceContextX(x2), this->ToDeviceContextY(y - unit * 2) };
+            hookRight[0] = { this->ToDeviceContextX(x2), this->ToDeviceContextY(hookY(bracketSpan->GetLendsym())) };
             hookRight[1] = { this->ToDeviceContextX(x2), this->ToDeviceContextY(y) };
             hookRight[2] = { this->ToDeviceContextX(x2 - unit), this->ToDeviceContextY(y) };
             dc->DrawPolyline(3, hookRight);
