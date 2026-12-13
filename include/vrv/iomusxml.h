@@ -14,8 +14,8 @@
 // Modified for Folio, 2026-12: ReadMusicXmlHarmony takes the staff offset; ConvertDegreeToText may skip hidden degrees.
 // Modified for Folio, 2026-12: SetLineStartOffsets, SetLineEndOffsets, SetSpanStartOffsets and SetSpanEndOffsets.
 // Modified for Folio, 2026-12: a deferred tie stop (musicxml::CloseTie) keeps its node to give its offsets later.
-// Modified for Folio, 2026-12: with markFixes, the notes and octave shifts read, where each is in time
-//   (musicxml::TimePosition, OctaveNote, OctaveSpan), for DisplaceOctavesByTime.
+// Modified for Folio, 2026-12: with markFixes, the notes and octave shifts read, where each is in time, and each
+//   note's voice (musicxml::TimePosition, OctaveNote, OctaveSpan), for DisplaceOctavesByTime.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_IOMUSXML_H__
@@ -343,20 +343,26 @@ namespace musicxml {
 
     /*
      * A note with a pitch, read with markFixes, that an octave shift may displace (Folio): the staff it is drawn on,
-     * its part (by the part's staff offset) and where it is in time. A chord's note is at its chord's position; a
-     * grace note at the running position, with the note it precedes.
+     * its part (by the part's staff offset), its voice (its layer's n and that layer's staff, which name one voice in
+     * every measure, where each measure has layers of its own) and where it is in time. A chord's note is at its
+     * chord's position; a grace note at the running position, with the note it precedes.
      */
     struct OctaveNote {
-        OctaveNote(Note *note, int staffN, int partOffset, const TimePosition &time) : m_time(time)
+        OctaveNote(Note *note, int staffN, int partOffset, int layerN, int layerStaffN, const TimePosition &time)
+            : m_time(time)
         {
             m_note = note;
             m_staffN = staffN;
             m_partOffset = partOffset;
+            m_layerN = layerN;
+            m_layerStaffN = layerStaffN;
         }
 
         Note *m_note;
         int m_staffN;
         int m_partOffset;
+        int m_layerN;
+        int m_layerStaffN;
         TimePosition m_time;
     };
 
@@ -479,11 +485,12 @@ private:
      * @name Octave shifts by time (Folio, markFixes)
      * GetTimePosition: where the reading is in time in its part, in `measure` (see musicxml::TimePosition).
      * DisplaceOctavesByTime, once every part is read: each octave shift displaces the notes drawn on its staff, in its
-     * part, at or after its start and before the stop that closed it (to the end of its part when none did), and its
-     * line runs from the first of them in time to the last: its startid becomes the first (of the notes at one
-     * position, the first read) and, when it has a stop, its endid the last (of those, the last read). One that finds
-     * none keeps the startid and endid read. A note in the time of two octave shifts takes the displacement of the one
-     * that starts later (at one position, the one read later).
+     * part, at or after its start and before the stop that closed it (to the end of its part when none did). When
+     * those notes lie in more than one voice, its line runs from the first of them in time to the last: its startid
+     * becomes the first (of the notes at one position, the first read) and, when it has a stop, its endid the last
+     * (of those, the last read). One over a single voice, or over no note, keeps the startid and endid read. A note in
+     * the time of two octave shifts takes the displacement of the one that starts later (at one position, the one
+     * read later).
      */
     ///@{
     musicxml::TimePosition GetTimePosition(Measure *measure) const;

@@ -31,11 +31,11 @@ each release, above the changes new in it.
   of its time, not those read between its start and its stop. The MusicXML importer keeps each note with a `<pitch>`
   with the staff it is drawn on and where it is in time (its measure, and its position there in quarter notes), and
   each octave shift's start and stop with theirs; once every part is read, `DisplaceOctavesByTime` displaces the notes
-  of the staff whose onsets lie from the start's position to before the stop's, in any voice, and gives the line the
-  first and last of them in time as its `startid` and `endid`. Upstream, and the fork without `markFixes`, displace the
-  notes read between the start and the stop, in document order, and end the line at the last note read, so under an
-  octave line over two voices notes are drawn at the wrong octave and the line ends early. See "Mark corrections
-  (`markFixes`)" below.
+  of the staff whose onsets lie from the start's position to before the stop's, in any voice, and, when they lie in two
+  or more voices, gives the line the first and last of them in time as its `startid` and `endid` (a line over one voice
+  keeps the ends it is read with). Upstream, and the fork without `markFixes`, displace the notes read between the
+  start and the stop, in document order, and end the line at the last note read, so under an octave line over two
+  voices notes are drawn at the wrong octave and the line ends early. See "Mark corrections (`markFixes`)" below.
 - 2026-12-12: `include/vrv/bracketspan.h`, `src/bracketspan.cpp`, `src/iomei.cpp`, `src/floatingobject.cpp`,
   `src/iomusxml.cpp`, `src/view_control.cpp`: a `bracketSpan` has `place` (`AttPlacementRelStaff`), read and written
   in MEI, and `FloatingPositioner` places it by its `place` when it has one, else above; upstream places every
@@ -1302,11 +1302,15 @@ corpus with the option on and off, and fails on any difference outside its named
   cross-staff note follows the staff it is drawn on.
   - A note's onset is its measure and its position there: the measure's time read so far, in quarter notes (over
     `<divisions>`), so a chord's notes have their chord's and a grace note goes with the note it precedes. An octave
-    shift's start and stop are where their direction is written. The importer keeps them as it reads, and once every
-    part is read (a stop in a later part can close an octave by its `number`), `DisplaceOctavesByTime` sets each note's
-    `oct` and `oct.ges`, and gives each line the first of its notes in time as its `startid` (of notes at one
-    position, the first read) and the last as its `endid` (of those, the last read). So a line starts and ends at a
-    note: one written before a rest starts at the first note after it.
+    shift's start and stop are where their direction is written. The importer keeps them as it reads, with each note's
+    voice (its layer's `n` and that layer's staff), and once every part is read (a stop in a later part can close an
+    octave by its `number`), `DisplaceOctavesByTime` sets each note's `oct` and `oct.ges`. With `markFixes`, a line
+    whose notes are all in one voice starts and ends where it does without it, rests included. A line over notes in
+    two or more voices starts at its first note in time and ends at its last, so one written to start or end over a
+    rest starts or ends at the nearest note inside it. Of notes at one position, the first read starts such a line and
+    the last read ends it. A grace note is at the position of the note it precedes: one written just before the
+    start's direction, at the start's position, is displaced (and can start a line over two or more voices), and one
+    written after a measure's last note, before a stop at the barline, is at the stop's position and is not displaced.
   - The stop is read as without the option: it closes every octave still open on its staff or with its `number`, and
     its `relative-x` moves the end that time finds. An octave shift whose time holds no note keeps the `startid` and
     `endid` it was read with. One that no stop closes displaces the notes of its staff from its start to the end of its
