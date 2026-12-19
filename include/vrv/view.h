@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2010
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: draw nested brackets outside their subgroups and keyboard braces.
 // Modified for Folio, 2026-12: CalcOffsetBezier takes rigidControls, for slurs shaped by hand (@bezier).
 /////////////////////////////////////////////////////////////////////////////
 
@@ -193,10 +194,11 @@ protected:
     void DrawScoreDef(DeviceContext *dc, ScoreDef *scoreDef, Measure *measure, int x, BarLine *barLine = NULL,
         bool isLastMeasure = false, bool isLastSystem = false, bool noLabels = false);
     void DrawStaffGrp(DeviceContext *dc, Measure *measure, StaffGrp *staffGrp, int x, bool topStaffGrp = false,
-        ScoreDefDrawingLabels drawingLabels = DRAWING_LABEL_ABBR);
+        ScoreDefDrawingLabels drawingLabels = DRAWING_LABEL_ABBR, int outerInset = 0);
     void DrawStaffDef(DeviceContext *dc, Staff *staff, Measure *measure);
     void DrawStaffDefCautionary(DeviceContext *dc, Staff *staff, Measure *measure);
-    void DrawStaffDefLabels(DeviceContext *dc, Measure *measure, StaffGrp *staffGrp, int x, bool abbreviations = false);
+    void DrawStaffDefLabels(DeviceContext *dc, Measure *measure, StaffGrp *staffGrp, int x,
+        bool abbreviations = false, int outerInset = 0);
     void DrawGrpSym(DeviceContext *dc, Measure *measure, StaffGrp *staffGrp, int &x);
     void DrawLabels(DeviceContext *dc, ScoreDef *scoreDef, Object *object, int x, int y, bool abbreviations,
         int staffSize, int space);

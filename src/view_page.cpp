@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin and Chris Niven
 // Created:     2011
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: draw nested brackets outside their subgroups and keyboard braces.
 // Modified for Folio, 2026-12-18: follow changes to MusicXML instrument names at system starts.
 // Modified for Folio, 2026-12: with svgLayoutData, measures and systems carry their widths, justification and estimate.
 // Modified for Folio, 2026-12: staff labels and measure numbers take the text font (option textSize).
@@ -308,8 +309,35 @@ void View::DrawScoreDef(DeviceContext *dc, ScoreDef *scoreDef, Measure *measure,
     return;
 }
 
+// Inner symbols sit against the staff, the outermost to their left. Parallel subgroups
+// share a column. A hidden or unmarked group needs no column of its own.
+static int InnerGroupWidth(Doc *doc, StaffGrp *group)
+{
+    int widest = 0;
+    for (Object *member : group->GetChildren()) {
+        if (!member->Is(STAFFGRP)) continue;
+        StaffGrp *child = vrv_cast<StaffGrp *>(member);
+        if (child->GetDrawingVisibility() == OPTIMIZATION_HIDDEN) continue;
+        int width = InnerGroupWidth(doc, child);
+        const GrpSym *symbol = vrv_cast<const GrpSym *>(child->GetGroupSymbol());
+        if (symbol) {
+            const int unit = doc->GetDrawingUnit(child->GetMaxStaffSize());
+            const double thickness = doc->GetOptions()->m_bracketThickness.GetValue();
+            switch (symbol->GetSymbol()) {
+                case staffGroupingSym_SYMBOL_line: width += 2 * static_cast<int>(unit * thickness); break;
+                case staffGroupingSym_SYMBOL_brace: width += 3 * unit; break;
+                case staffGroupingSym_SYMBOL_bracket: width += static_cast<int>(ceil(unit * (1.0 + thickness))); break;
+                case staffGroupingSym_SYMBOL_bracketsq: width += unit; break;
+                default: break;
+            }
+        }
+        widest = std::max(widest, width);
+    }
+    return widest;
+}
+
 void View::DrawStaffGrp(DeviceContext *dc, Measure *measure, StaffGrp *staffGrp, int x, bool topStaffGrp,
-    ScoreDefDrawingLabels drawingLabels)
+    ScoreDefDrawingLabels drawingLabels, int outerInset)
 {
     assert(dc);
     assert(measure);
@@ -359,15 +387,27 @@ void View::DrawStaffGrp(DeviceContext *dc, Measure *measure, StaffGrp *staffGrp,
 
     // draw the group symbol
     const int staffGrpX = x;
+    if (m_options->m_staffGroups.GetValue() && staffGrp->GetGroupSymbol()) {
+        const int inner = InnerGroupWidth(m_doc, staffGrp);
+        if (inner > 0) {
+            x -= inner;
+            outerInset = std::max(outerInset, inner);
+        }
+    }
     this->DrawGrpSym(dc, measure, staffGrp, x);
     const int grpSymSpace = staffGrpX - x;
+    // Preserve the left edge for labels on every staff in the outer group. Its children
+    // draw from the staff origin so their hooks and braces stay next to the staff.
+    if (outerInset) outerInset = std::max(outerInset, grpSymSpace);
+    const int childX = outerInset ? staffGrpX : x;
+    if (outerInset) x = staffGrpX - outerInset;
 
     // recursively draw the children
     StaffGrp *childStaffGrp = NULL;
     for (int i = 0; i < staffGrp->GetChildCount(); ++i) {
         childStaffGrp = dynamic_cast<StaffGrp *>(staffGrp->GetChild(i));
         if (childStaffGrp) {
-            this->DrawStaffGrp(dc, measure, childStaffGrp, x, false, drawingLabels);
+            this->DrawStaffGrp(dc, measure, childStaffGrp, childX, false, drawingLabels, outerInset);
         }
     }
 
@@ -377,13 +417,14 @@ void View::DrawStaffGrp(DeviceContext *dc, Measure *measure, StaffGrp *staffGrp,
         const int space = m_doc->GetDrawingDoubleUnit(staffGrp->GetMaxStaffSize());
         const int xLabel = x - space;
         const int yLabel = yBottom - (yBottom - yTop) / 2 - m_doc->GetDrawingUnit(100);
-        this->DrawLabels(dc, scoreDef, staffGrp, xLabel, yLabel, abbreviations, 100, 2 * space + grpSymSpace);
+        this->DrawLabels(dc, scoreDef, staffGrp, xLabel, yLabel, abbreviations, 100, 2 * space + std::max(grpSymSpace, outerInset));
 
-        this->DrawStaffDefLabels(dc, measure, staffGrp, x, abbreviations);
+        this->DrawStaffDefLabels(dc, measure, staffGrp, x, abbreviations, outerInset);
     }
 }
 
-void View::DrawStaffDefLabels(DeviceContext *dc, Measure *measure, StaffGrp *staffGrp, int x, bool abbreviations)
+void View::DrawStaffDefLabels(DeviceContext *dc, Measure *measure, StaffGrp *staffGrp, int x, bool abbreviations,
+    int outerInset)
 {
     assert(dc);
     assert(measure);
@@ -419,7 +460,7 @@ void View::DrawStaffDefLabels(DeviceContext *dc, Measure *measure, StaffGrp *sta
         int adjust = 0;
         if (staffDef->HasLayerDefWithLabel()) adjust = 3 * doubleUnit;
         this->DrawLabels(
-            dc, scoreDef, staffDef, x - doubleUnit - adjust, y, abbreviations, staffSize, 2 * space + adjust);
+            dc, scoreDef, staffDef, x - doubleUnit - adjust, y, abbreviations, staffSize, 2 * space + adjust + outerInset);
 
         this->DrawLayerDefLabels(dc, scoreDef, staff, staffDef, x, abbreviations);
     }
