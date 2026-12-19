@@ -3434,6 +3434,9 @@ void MusicXmlInput::ReadMusicXmlFigures(pugi::xml_node node, Measure *measure)
             f->SetExtender(BOOLEAN_true);
             if (lines && !HasAttributeWithValue(extend, "type", "continue")) {
                 const int duration = node.child("duration").text().as_int(next.child("duration").text().as_int());
+                // A start derived from Harm at measure end is too late for a stop in a later
+                // measure. Record this beat while the start's divisions and meter are current.
+                f->SetTstamp(1.0 + start * beatsPerTick);
                 if (duration > 0) f->SetTstamp2({ 0, 1.0 + (start + duration) * beatsPerTick });
                 m_openFigures[key] = { f, measureIndex };
             }

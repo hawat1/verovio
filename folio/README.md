@@ -101,7 +101,7 @@ each release, above the changes new in it.
 - 2026-12-18: `src/iomusxml.cpp` and `include/vrv/iomusxml.h` pair figured-bass extenders by
   part, staff, voice and row. The line reaches the matching stop, falling back to the figure's
   duration or the end of its note. `src/view_control.cpp` moves the line with the figure.
-  These changes apply with `markFixes`.
+  Each figure records its own starting beat so the line can cross barlines. These changes apply with `markFixes`.
 - 2026-12-18: release `folio-6.4.1.11`, built with `bash folio/build.sh 11` from the commit that
   adds this line. This release includes the changes dated December 12 and 18 below. Changes below
   the `folio-6.4.1.10` release line shipped in earlier builds.
