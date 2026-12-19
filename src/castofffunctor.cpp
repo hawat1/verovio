@@ -172,22 +172,10 @@ void CastOffSystemsFunctor::PrepareSystemHeaders(System *system)
         return;
     }
 
-    // Keep existing breaks outside keyed scores with a subsequent change of meter or key.
-    bool change = false;
-    for (const Object *child : system->GetChildren()) {
-        if (!child->Is(SCOREDEF)) continue;
-        const ScoreDef *def = vrv_cast<const ScoreDef *>(child);
-        if (def->HasKeySigInfo(UNLIMITED_DEPTH) || def->HasMeterSigInfo(UNLIMITED_DEPTH)
-            || def->HasMeterSigGrpInfo(UNLIMITED_DEPTH)) {
-            change = true;
-            break;
-        }
-    }
-    if (!change) return;
-
+    // The caller opts both the complete score and its excerpts in together. A short
+    // excerpt may contain no changes at all, just the signatures in force at its start.
     int clefWidth = 0;
     int keyWidth = 0;
-    bool keyed = false;
     for (Object *child : system->GetChildren()) {
         if (!child->Is(MEASURE)) continue;
         Measure *measure = vrv_cast<Measure *>(child);
@@ -196,7 +184,6 @@ void CastOffSystemsFunctor::PrepareSystemHeaders(System *system)
         const ScoreDef *def = measure->GetDrawingScoreDef();
         if (def) {
             std::tie(clefWidth, keyWidth) = this->SignatureWidths(def);
-            keyed |= (keyWidth > 0);
             for (const Object *entry : def->GetList()) {
                 const StaffDef *staff = vrv_cast<const StaffDef *>(entry);
                 if (staff->DrawClef()) inlineClef = clefWidth;
@@ -208,12 +195,7 @@ void CastOffSystemsFunctor::PrepareSystemHeaders(System *system)
             : system->GetDrawingAbbrLabelsWidth() + clefWidth - inlineClef + keyWidth - inlineKey;
         measure->SetCachedHeaderWidth(width);
     }
-    if (!keyed) {
-        for (Object *child : system->GetChildren()) {
-            if (child->Is(MEASURE)) vrv_cast<Measure *>(child)->SetCachedHeaderWidth(VRV_UNSET);
-        }
-    }
-    m_useHeaders = keyed;
+    m_useHeaders = true;
 }
 
 int CastOffSystemsFunctor::GetHeaderWidth(const Measure *candidate) const

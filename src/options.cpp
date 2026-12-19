@@ -1242,7 +1242,7 @@ Options::Options()
     m_staffGroups.Init(false);
     this->Register(&m_staffGroups, "staffGroups", &m_general);
 
-    m_systemHeaders.SetInfo("System headers", "Fit the key and clef in force after changes of key or meter (Folio)");
+    m_systemHeaders.SetInfo("System headers", "Use the active key, clef and label widths when fitting a score or excerpt (Folio)");
     m_systemHeaders.Init(false);
     this->Register(&m_systemHeaders, "systemHeaders", &m_general);
 
