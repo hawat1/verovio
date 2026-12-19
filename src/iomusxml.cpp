@@ -1524,18 +1524,20 @@ bool MusicXmlInput::ReadMusicXml(pugi::xml_node root)
             // create the staffDef(s)
             StaffGrp *partStaffGrp = new StaffGrp();
             partStaffGrp->SetID(partId.c_str());
+            // The staff-definition pass relabels every attributes element it consumed as mei-read.
+            const bool staffGroups = m_doc->GetOptions()->m_staffGroups.GetValue();
+            const pugi::xml_node partSymbol = staffGroups
+                ? partFirstMeasure.node().select_node("attributes/part-symbol").node()
+                : pugi::xml_node();
             const short int nbStaves
                 = ReadMusicXmlPartAttributesAsStaffDef(partFirstMeasure.node(), partStaffGrp, staffOffset);
             this->SetDefaultStaffDistances(partStaffGrp, staffOffset);
             // if we have more than one staff in the part we create a new staffGrp
             if (nbStaves > 1) {
                 partStaffGrp->SetBarThru(BOOLEAN_true);
-                const bool staffGroups = m_doc->GetOptions()->m_staffGroups.GetValue();
                 const bool always = m_doc->GetOptions()->m_condense.GetValue() == CONDENSE_all;
                 partStaffGrp->SetMusicXmlPart(staffGroups || always);
-                const std::string symbol = staffGroups
-                    ? partFirstMeasure.node().select_node("attributes/part-symbol").node().text().as_string("brace")
-                    : "brace";
+                const std::string symbol = partSymbol.text().as_string("brace");
                 if ((symbol != "none") && (staffGroups || !m_staffGrpStack.back()->GetChild(0, GRPSYM))) {
                     GrpSym *partGrpSym = new GrpSym();
                     if (symbol == "bracket")
