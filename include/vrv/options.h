@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2005
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: optional compact geometry for the editor's SVG pages.
 // Modified for Folio, 2026-12-18: follow changes to MusicXML instrument names at system starts.
 // Modified for Folio, 2026-12-18: opt in to active system header widths.
 // Modified for Folio, 2026-12-18: allow page numbering to start at an offset.
@@ -705,6 +706,7 @@ public:
     OptionIntMap m_smuflTextFont;
     OptionBool m_staccatoCenter;
     OptionBool m_svgBoundingBoxes;
+    OptionBool m_svgCompactBoxes;
     OptionBool m_svgLayoutData;
     OptionBool m_markFixes;
     OptionBool m_pageRangeAfter;

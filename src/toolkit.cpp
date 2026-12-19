@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     17/10/2013
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: optional compact geometry for the editor's SVG pages.
 // Modified for Folio, 2026-12-18: expose the layout map of source measures.
 // Modified for Folio, 2026-12: LoadData calls Doc::GenerateFolioRunningElements after GenerateHeader.
 /////////////////////////////////////////////////////////////////////////////
@@ -1757,6 +1758,8 @@ std::string Toolkit::RenderToSVG(int pageNo, bool xmlDeclaration)
     // set the option to use viewbox on svg root
     if (m_options->m_svgBoundingBoxes.GetValue()) {
         svg.SetSvgBoundingBoxes(true);
+        // Content boxes are a separate diagnostic overlay. Leave that output intact.
+        svg.SetSvgCompactBoxes(m_options->m_svgCompactBoxes.GetValue() && !m_options->m_svgContentBoundingBoxes.GetValue());
     }
 
     if (m_options->m_svgContentBoundingBoxes.GetValue()) {

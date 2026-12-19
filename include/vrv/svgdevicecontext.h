@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2011
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: optional compact geometry for the editor's SVG pages.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_SVG_DC_H__
@@ -221,6 +222,7 @@ public:
      * Setting m_svgBoudingBoxes flag (false by default)
      */
     void SetSvgBoundingBoxes(bool svgBoundingBoxes) { m_svgBoundingBoxes = svgBoundingBoxes; }
+    void SetSvgCompactBoxes(bool value) { m_svgCompactBoxes = value; }
 
     /**
      * Setting m_svgContentBoundingBoxes flag (false by default)
@@ -407,6 +409,7 @@ private:
     bool m_useLiberation;
     // add bouding boxes in svg output
     bool m_svgBoundingBoxes;
+    bool m_svgCompactBoxes = false;
     // add content bounding boxes in svg output
     bool m_svgContentBoundingBoxes;
     // use viewbox on svg root element

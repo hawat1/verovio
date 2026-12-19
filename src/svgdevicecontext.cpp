@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2011
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: optional compact geometry for the editor's SVG pages.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "svgdevicecontext.h"
@@ -1356,6 +1357,15 @@ void SvgDeviceContext::DrawSvgBoundingBoxRectangle(int x, int y, int width, int 
         x -= width;
     }
 
+    if (m_svgCompactBoxes) {
+        // The four coordinates are identical to the diagnostic rectangle. A resumed graphic
+        // keeps its latest box, the one prepended before all earlier rectangles in verbose mode.
+        auto value = m_currentNode.attribute("data-folio-box");
+        if (!value) value = m_currentNode.append_attribute("data-folio-box");
+        value = StringFormat("%d %d %d %d", x, y, width, height).c_str();
+        return;
+    }
+
     pugi::xml_node rectChild = AddChild("rect");
     rectChild.append_attribute("x") = x;
     rectChild.append_attribute("y") = y;
@@ -1392,7 +1402,7 @@ void SvgDeviceContext::DrawSvgBoundingBox(Object *object, View *view)
             m_currentNode = m_pageNode;
         }
 
-        this->StartGraphic(object, "bounding-box", "bbox-" + object->GetID(), PRIMARY, true);
+        if (!m_svgCompactBoxes) this->StartGraphic(object, "bounding-box", "bbox-" + object->GetID(), PRIMARY, true);
 
         if (box->HasSelfBB()) {
             this->DrawSvgBoundingBoxRectangle(view->ToDeviceContextX(object->GetDrawingX() + box->GetSelfX1()),
@@ -1435,7 +1445,7 @@ void SvgDeviceContext::DrawSvgBoundingBox(Object *object, View *view)
             }
         }
 
-        this->EndGraphic(object, NULL);
+        if (!m_svgCompactBoxes) this->EndGraphic(object, NULL);
 
         if (groupInPage) {
             m_currentNode = m_pageNode;
