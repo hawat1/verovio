@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin and Klaus Rettinghaus
 // Created:     22/09/2015
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-19: pair text and dynamic extenders on the correct part and staff.
 // Modified for Folio, 2026-12-19: count a collapsed rest once in the measure offset of a timestamp.
 // Modified for Folio, 2026-12-19: read independent primary beam endpoints from MusicXML.
 // Modified for Folio, 2026-12-19: distinguish after-graces from pickups in the same voice.
@@ -2847,13 +2848,19 @@ void MusicXmlInput::ReadMusicXmlDirection(
         }
     }
 
+    // Match the staff assigned to the words or dynamic. MusicXML staff
+    // numbers are local to a part, while the open-line stack uses score staves.
+    const auto extenderStaff = [&]() -> int {
+        if (!staffNode && m_prevLayer) return dynamic_cast<Staff *>(m_prevLayer->GetParent())->GetN();
+        return staffOffset + std::max(1, staffNode.text().as_int());
+    };
+
     // Dashes (to be connected with previous <dir> or <dynam> as @extender and @tstamp2 attribute
     pugi::xpath_node dashes = typeNode.select_node("bracket|dashes");
     if (dashes) {
         short int dashesNumber = dashes.node().attribute("number").as_int();
         dashesNumber = (dashesNumber < 1) ? 1 : dashesNumber;
-        short int staffNum = 1;
-        if (staffNode) staffNum = staffNode.text().as_int() + staffOffset;
+        const int staffNum = extenderStaff();
         if (HasAttributeWithValue(dashes.node(), "type", "stop")) {
             std::vector<std::pair<ControlElement *, musicxml::OpenDashes>>::iterator iter = m_openDashesStack.begin();
             while (iter != m_openDashesStack.end()) {
@@ -2888,7 +2895,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
                 if (riter->second->Is(DYNAM)) {
                     Dynam *dynam = dynamic_cast<Dynam *>(riter->second);
                     std::vector<int> staffAttr = dynam->GetStaff();
-                    if (std::find(staffAttr.begin(), staffAttr.end(), staffNum + staffOffset) != staffAttr.end()
+                    if (std::find(staffAttr.begin(), staffAttr.end(), staffNum) != staffAttr.end()
                         && dynam->GetPlace() == dynam->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str())
                         && riter->first == measureCount) {
                         dynam->SetExtender(BOOLEAN_true);
@@ -2899,7 +2906,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
                 else if (riter->second->Is(DIR)) {
                     Dir *dir = dynamic_cast<Dir *>(riter->second);
                     std::vector<int> staffAttr = dir->GetStaff();
-                    if (std::find(staffAttr.begin(), staffAttr.end(), staffNum + staffOffset) != staffAttr.end()
+                    if (std::find(staffAttr.begin(), staffAttr.end(), staffNum) != staffAttr.end()
                         && dir->GetPlace() == dir->AttPlacementRelStaff::StrToStaffrel(placeStr.c_str())
                         && riter->first == measureCount) {
                         dir->SetExtender(BOOLEAN_true);
@@ -2970,8 +2977,6 @@ void MusicXmlInput::ReadMusicXmlDirection(
             if (!strcmp(extender.node().name(), "bracket") || !strcmp(extender.node().name(), "dashes")) {
                 short int extNumber = extender.node().attribute("number").as_int();
                 extNumber = (extNumber < 1) ? 1 : extNumber;
-                short int staffNum = staffNode.text().as_int() + staffOffset;
-                staffNum = (staffNum < 1) ? 1 : staffNum;
                 dir->SetExtender(BOOLEAN_true);
                 if (std::strncmp(extender.node().name(), "bracket", 7) == 0) {
                     dir->SetLform(
@@ -2980,7 +2985,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
                 else {
                     dir->SetLform(LINEFORM_dashed);
                 }
-                musicxml::OpenDashes openDashes(extNumber, staffNum, m_measureCounts.at(measure));
+                musicxml::OpenDashes openDashes(extNumber, extenderStaff(), m_measureCounts.at(measure));
                 m_openDashesStack.push_back({ dir, openDashes });
             }
         }
@@ -3050,8 +3055,6 @@ void MusicXmlInput::ReadMusicXmlDirection(
             if (!strcmp(extender.node().name(), "bracket") || !strcmp(extender.node().name(), "dashes")) {
                 short int extNumber = extender.node().attribute("number").as_int();
                 extNumber = (extNumber < 1) ? 1 : extNumber;
-                short int staffNum = staffNode.text().as_int() + staffOffset;
-                staffNum = (staffNum < 1) ? 1 : staffNum;
                 dynam->SetExtender(BOOLEAN_true);
                 if (std::strncmp(extender.node().name(), "bracket", 7) == 0) {
                     dynam->SetLform(
@@ -3060,7 +3063,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
                 else {
                     dynam->SetLform(LINEFORM_dashed);
                 }
-                musicxml::OpenDashes openDashes(extNumber, staffNum, m_measureCounts.at(measure));
+                musicxml::OpenDashes openDashes(extNumber, extenderStaff(), m_measureCounts.at(measure));
                 m_openDashesStack.push_back({ dynam, openDashes });
             }
         }
