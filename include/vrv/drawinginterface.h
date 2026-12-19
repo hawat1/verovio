@@ -3,10 +3,13 @@
 // Author:      Laurent Pugin
 // Created:     2015
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-19: keep a written beam endpoint on its note or chord.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_DRAWING_INTERFACE_H__
 #define __VRV_DRAWING_INTERFACE_H__
+
+#include <optional>
 
 #include "clef.h"
 #include "devicecontextbase.h"
@@ -396,6 +399,10 @@ public:
     const Stem *GetDrawingStem() const { return m_drawingStem; }
     ///@}
 
+    /** MusicXML tenths above the top staff line, including an explicit zero. */
+    void SetMusicXmlBeamEnd(double y) { m_musicXmlBeamEnd = y; }
+    const std::optional<double> &GetMusicXmlBeamEnd() const { return m_musicXmlBeamEnd; }
+
     /**
      * @name Set and get the stem direction and stem positions
      * Wrapper that passes values to the Stem object.
@@ -436,6 +443,9 @@ protected:
      * A pointer to the child Stem set by PrepareLayerElementParts
      */
     Stem *m_drawingStem;
+
+private:
+    std::optional<double> m_musicXmlBeamEnd;
 };
 
 //----------------------------------------------------------------------------

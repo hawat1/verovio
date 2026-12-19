@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2015
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-19: retain imported beam heights across layout resets.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "drawinginterface.h"
@@ -752,6 +753,7 @@ StemmedDrawingInterface::~StemmedDrawingInterface() {}
 void StemmedDrawingInterface::Reset()
 {
     m_drawingStem = NULL;
+    m_musicXmlBeamEnd.reset();
 }
 
 void StemmedDrawingInterface::SetDrawingStem(Stem *stem)
@@ -821,7 +823,8 @@ Point StemmedDrawingInterface::GetDrawingStemEnd(const Object *object) const
 
 FunctorCode StemmedDrawingInterface::InterfaceResetData(ResetDataFunctor &functor)
 {
-    this->StemmedDrawingInterface::Reset();
+    // A fresh layout discards the generated stem but keeps the imported coordinate.
+    m_drawingStem = NULL;
 
     return FUNCTOR_CONTINUE;
 }

@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin and Klaus Rettinghaus
 // Created:     22/09/2015
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-19: read independent primary beam endpoints from MusicXML.
 // Modified for Folio, 2026-12-19: distinguish after-graces from pickups in the same voice.
 // Modified for Folio, 2026-12-19: read simultaneous nested tuplets with separate ratios and ends.
 // Modified for Folio, 2026-12-18: follow changes to MusicXML instrument names at system starts.
@@ -4167,6 +4168,33 @@ void MusicXmlInput::ReadMusicXmlNote(
             }
             else if (tremSlashNum == 0) {
                 note->SetStemMod(STEMMODIFIER_z);
+            }
+        }
+
+        // Read a primary beam tip once for the event, including a value on a later chord tone.
+        // Ordinary stems, inner stems and grace groups keep their existing rules.
+        if (!isTablature && !isChord && !node.child("grace") && node.child("beam")) {
+            auto y = stem.attribute("default-y");
+            if (chord && !y) {
+                for (auto more = node.next_sibling("note"); more && more.child("chord") && !y;
+                     more = more.next_sibling("note")) {
+                    y = more.child("stem").attribute("default-y");
+                }
+            }
+            if (y) {
+                for (const auto beam : node.children("beam")) {
+                    if (beam.attribute("number").as_int(1) != 1) continue;
+                    if (strcmp(beam.child_value(), "begin") && strcmp(beam.child_value(), "end")) break;
+                    std::istringstream stream(y.value());
+                    stream.imbue(std::locale::classic());
+                    double value = 0.0;
+                    std::string rest;
+                    if ((stream >> value) && !(stream >> rest) && std::isfinite(value) && (std::abs(value) <= 1000.0)) {
+                        auto *holder = chord ? static_cast<StemmedDrawingInterface *>(chord) : note;
+                        holder->SetMusicXmlBeamEnd(value);
+                    }
+                    break;
+                }
             }
         }
 

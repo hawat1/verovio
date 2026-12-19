@@ -3,6 +3,7 @@
 // Author:      Rodolfo Zitellini
 // Created:     26/06/2012
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-19: position both ends of a primary beam at their written heights.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "beam.h"
@@ -11,6 +12,7 @@
 
 #include <array>
 #include <cassert>
+#include <cmath>
 #include <math.h>
 
 //----------------------------------------------------------------------------
@@ -142,6 +144,35 @@ void BeamSegment::CalcBeam(const Layer *layer, Staff *staff, const Doc *doc, Bea
         this->CalcSetStemValuesTab(staff, doc, beamInterface);
     }
     else {
+        this->CalcSetStemValues(staff, doc, beamInterface);
+
+        // Resolve the visible stem tips after stem directions and mixed-beam insets.
+        // A missing end keeps its automatic height. Zero is the staff's top line.
+        if (!m_firstNoteOrChord || !m_lastNoteOrChord || (m_firstNoteOrChord == m_lastNoteOrChord)) return;
+        const auto tip = [doc](BeamElementCoord *coord, int &result) {
+            const auto *holder = coord->GetStemHolderInterface();
+            if (!holder || !holder->GetMusicXmlBeamEnd()) return false;
+            const auto *stem = holder->GetDrawingStem();
+            if (!stem || !coord->m_closestNote) return false;
+            const Staff *origin = coord->m_closestNote->GetAncestorStaff(RESOLVE_CROSS_STAFF);
+            if (!origin) return false;
+            const double tenths = *holder->GetMusicXmlBeamEnd();
+            result = origin->GetDrawingY() + std::lround(tenths * doc->GetDrawingUnit(origin->m_drawingStaffSize) / 5.0)
+                + stem->GetDrawingStemAdjust();
+            return true;
+        };
+        int startY = m_firstNoteOrChord->m_yBeam;
+        int lastY = m_lastNoteOrChord->m_yBeam;
+        const bool setStart = tip(m_firstNoteOrChord, startY);
+        const bool setEnd = tip(m_lastNoteOrChord, lastY);
+        if (!setStart && !setEnd) return;
+
+        const int dx = m_lastNoteOrChord->m_x - m_firstNoteOrChord->m_x;
+        if (dx <= 0) return;
+        m_beamSlope = double(lastY - startY) / dx;
+        for (auto *coord : m_beamElementCoordRefs) {
+            coord->m_yBeam = startY + std::lround(m_beamSlope * (coord->m_x - m_firstNoteOrChord->m_x));
+        }
         this->CalcSetStemValues(staff, doc, beamInterface);
     }
 }
