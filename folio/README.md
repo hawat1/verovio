@@ -25,6 +25,12 @@ at the beginning of the score. A transposing player can have a different written
 concert part. A numbered key affects only its own staff. When the parts agree the existing common
 key is retained. A simultaneous meter or divisions change still applies across the score.
 
+### Multi-measure rests
+
+For each combined rest, the MusicXML importer places one rest on every staff of the part. The same
+rule applies when a part inherits a rest from an earlier part. The number of voices and time-cursor
+backups no longer determines how many staves get the rest.
+
 ## License
 
 Verovio is licensed under the GNU Lesser General Public License, version 3 only (LGPL-3.0-only). This branch

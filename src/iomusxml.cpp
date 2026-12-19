@@ -52,6 +52,7 @@
 //   voice, not by document order, and over two or more voices its line runs from the first of them to the last
 //   (DisplaceOctavesByTime).
 // Modified for Folio, 2026-12: keep differing written key changes by staff, including multi-staff parts.
+// Modified for Folio, 2026-12: give each staff one multi-rest, even when the measure has no backup.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -2317,41 +2318,34 @@ bool MusicXmlInput::ReadMusicXmlMeasure(
     // reset clef changed flag
     m_clefChanged = 0;
 
-    const auto mrestPositonIter = m_multiRests.find(index);
-    bool isMRestInOtherSystem = (mrestPositonIter != m_multiRests.end());
-    int multiRestStaffNumber = 1;
+    // A MusicXML backup changes the time cursor. It need not coincide with a staff change.
+    // Insert a multi-rest once per declared staff, whether written here or inherited from a prior part.
+    const auto addMultiRests = [&](int length, const std::string &symbols) {
+        for (int n = 1; n <= nbStaves; ++n) {
+            MultiRest *multiRest = new MultiRest;
+            if (symbols == "no")
+                multiRest->SetBlock(BOOLEAN_true);
+            else if (symbols == "yes")
+                multiRest->SetBlock(BOOLEAN_false);
+            multiRest->SetNum(length);
+            this->AddLayerElement(SelectLayer(n, measure), multiRest);
+        }
+    };
+    const auto inherited = m_multiRests.find(index);
+    const pugi::xml_node multiRestNode = node.select_node("attributes/measure-style/multiple-rest").node();
+    const bool useInherited = !multiRestNode && inherited != m_multiRests.end();
+    if (useInherited) addMultiRests(inherited->second - index + 1, "");
 
     // read the content of the measure
     for (pugi::xml_node child : node) {
-        // first check if there is a multi measure rest
-        if (child.select_node(".//multiple-rest")) {
-            const pugi::xml_node multiRestNode = child.select_node(".//multiple-rest").node();
-            const int multiRestLength = multiRestNode.text().as_int();
-            const std::string symbols = multiRestNode.attribute("use-symbols").as_string();
-            MultiRest *multiRest = new MultiRest;
-            if (symbols == "no") {
-                // default by MusicXML specification
-                multiRest->SetBlock(BOOLEAN_true);
-            }
-            else if (symbols == "yes") {
-                multiRest->SetBlock(BOOLEAN_false);
-            }
-            multiRest->SetNum(multiRestLength);
-            Layer *layer = SelectLayer(1, measure);
-            this->AddLayerElement(layer, multiRest);
-            m_multiRests[index] = index + multiRestLength - 1;
+        if (multiRestNode && child == multiRestNode.parent().parent()) {
+            const int length = multiRestNode.text().as_int();
+            addMultiRests(length, multiRestNode.attribute("use-symbols").as_string());
+            m_multiRests[index] = index + length - 1;
             this->ReadMusicXmlAttributes(child, section, measure);
             break;
         }
-        else if (isMRestInOtherSystem) {
-            if ((multiRestStaffNumber > 1) && !IsElement(child, "backup")) continue;
-            MultiRest *multiRest = new MultiRest;
-            multiRest->SetNum(mrestPositonIter->second - mrestPositonIter->first + 1);
-            Layer *layer = SelectLayer(multiRestStaffNumber, measure);
-            this->AddLayerElement(layer, multiRest);
-            if (multiRestStaffNumber < nbStaves) multiRestStaffNumber++;
-            continue;
-        }
+        if (useInherited) continue;
         if (IsElement(child, "attributes")) {
             this->ReadMusicXmlAttributes(child, section, measure);
         }
