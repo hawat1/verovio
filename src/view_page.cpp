@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin and Chris Niven
 // Created:     2011
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-19: report page and local spacing for one-line and scaled staves.
 // Modified for Folio, 2026-12-18: draw nested brackets outside their subgroups and keyboard braces.
 // Modified for Folio, 2026-12-18: follow changes to MusicXML instrument names at system starts.
 // Modified for Folio, 2026-12: with svgLayoutData, measures and systems carry their widths, justification and estimate.
@@ -1381,6 +1382,17 @@ void View::DrawStaff(DeviceContext *dc, Staff *staff, Measure *measure, System *
     }
 
     dc->StartGraphic(staff, "", staff->GetID());
+    // Folio: a scaled staff has a different spacing from the page itself.
+    // A single line also has no adjacent line to measure in the drawing.
+    if (m_options->m_svgLayoutData.GetValue()) {
+        if ((staff->m_drawingLines == 1) || (staff->m_drawingStaffSize != 100)) {
+            dc->SetCustomGraphicAttributes("base-space", std::to_string(m_doc->GetDrawingDoubleUnit(100)));
+        }
+        if (staff->m_drawingLines == 1) {
+            const int space = m_doc->GetDrawingDoubleUnit(staff->m_drawingStaffSize);
+            dc->SetCustomGraphicAttributes("staff-space", std::to_string(space));
+        }
+    }
 
     MRest *mrest = vrv_cast<MRest *>(staff->FindDescendantByType(MREST));
     if (!mrest || mrest->GetCutout() != cutout_CUTOUT_cutout) {

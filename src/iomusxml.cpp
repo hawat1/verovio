@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin and Klaus Rettinghaus
 // Created:     22/09/2015
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-19: center unpitched hits on a single line.
 // Modified for Folio, 2026-12-19: pair text and dynamic extenders on the correct part and staff.
 // Modified for Folio, 2026-12-19: count a collapsed rest once in the measure offset of a timestamp.
 // Modified for Folio, 2026-12-19: read independent primary beam endpoints from MusicXML.
@@ -4027,7 +4028,24 @@ void MusicXmlInput::ReadMusicXmlNote(
             pugi::xml_node unpitched = node.child("unpitched");
             const std::string stepStr = unpitched.child("display-step").text().as_string();
             const int octaveNum = unpitched.child("display-octave").text().as_int();
-            const int loc = note->CalcLoc(ConvertStepToPitchName(stepStr), octaveNum, -2);
+            int loc = note->CalcLoc(ConvertStepToPitchName(stepStr), octaveNum, -2);
+            if (m_doc->GetOptions()->m_markFixes.GetValue()) {
+                // Folio: MusicXML display positions use the middle line of the
+                // five-line percussion staff as their origin on a single line.
+                // A crossed hit belongs to the staff on which it is drawn.
+                const StaffDef *target = staffDef;
+                if (notationStaffN != staff->GetN()) {
+                    AttNIntegerComparison byNumber(STAFFDEF, notationStaffN);
+                    target = vrv_cast<StaffDef *>(m_doc->GetFirstScoreDef()->FindDescendantByComparison(&byNumber));
+                }
+                const int lines = target && target->HasLines() ? target->GetLines() : 5;
+                if (!unpitched.child("display-step") && !unpitched.child("display-octave")) {
+                    loc = lines - 1;
+                }
+                else if (lines == 1) {
+                    loc -= 4;
+                }
+            }
             note->SetLoc(loc);
             // MIDI key of the note's instrument, or of the only instrument of the part
             const auto &keys = m_unpitchedKeys[node.parent().parent().attribute("id").as_string()];
