@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin and Klaus Rettinghaus
 // Created:     22/09/2015
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: read multi-staff part symbols independently of enclosing brackets.
 // Modified for Folio, 2026-12-18: with markFixes, match figured-bass extenders to their stops.
 // Modified for Folio, 2026-12: keep the ids of direction children (words, dynamics, rehearsal, metronome, wedge).
 // Modified for Folio, 2026-12: multimetric input fails the import (LogError, return false) instead of exit(1).
@@ -1529,9 +1530,22 @@ bool MusicXmlInput::ReadMusicXml(pugi::xml_node root)
             // if we have more than one staff in the part we create a new staffGrp
             if (nbStaves > 1) {
                 partStaffGrp->SetBarThru(BOOLEAN_true);
-                if (!m_staffGrpStack.back()->GetChild(0, GRPSYM)) {
+                const bool staffGroups = m_doc->GetOptions()->m_staffGroups.GetValue();
+                const bool always = m_doc->GetOptions()->m_condense.GetValue() == CONDENSE_all;
+                partStaffGrp->SetMusicXmlPart(staffGroups || always);
+                const std::string symbol = staffGroups
+                    ? partFirstMeasure.node().select_node("attributes/part-symbol").node().text().as_string("brace")
+                    : "brace";
+                if ((symbol != "none") && (staffGroups || !m_staffGrpStack.back()->GetChild(0, GRPSYM))) {
                     GrpSym *partGrpSym = new GrpSym();
-                    partGrpSym->SetSymbol(staffGroupingSym_SYMBOL_brace);
+                    if (symbol == "bracket")
+                        partGrpSym->SetSymbol(staffGroupingSym_SYMBOL_bracket);
+                    else if (symbol == "square")
+                        partGrpSym->SetSymbol(staffGroupingSym_SYMBOL_bracketsq);
+                    else if (symbol == "line")
+                        partGrpSym->SetSymbol(staffGroupingSym_SYMBOL_line);
+                    else
+                        partGrpSym->SetSymbol(staffGroupingSym_SYMBOL_brace);
                     partStaffGrp->AddChild(partGrpSym);
                 }
                 m_staffGrpStack.back()->AddChild(partStaffGrp);

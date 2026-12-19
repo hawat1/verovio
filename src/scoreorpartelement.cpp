@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     29/08/2016
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: honour an explicit request to hide empty staves even with no group.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "scoreorpartelement.h"
@@ -149,6 +150,7 @@ bool ScoreOrPartElement::ScoreDefNeedsOptimization(int optionCondense) const
     assert(m_scoreDef);
 
     if (optionCondense == CONDENSE_none) return false;
+    if (optionCondense == CONDENSE_all) return true;
     // optimize scores only if encoded
     bool optimize = (m_scoreDef->HasOptimize() && m_scoreDef->GetOptimize() == BOOLEAN_true);
     // if nothing specified, do not if there is only one grpSym

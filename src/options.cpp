@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2015
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: register the staffGroups switch and condense=always.
 // Modified for Folio, 2026-12: option breaksSmartPb.
 // Modified for Folio, 2026-12: option svgLayoutData.
 // Modified for Folio, 2026-12: options pageNumbers, pageNumbersFirst and runningHead.
@@ -34,7 +35,8 @@ const std::map<int, std::string> Option::s_breaks = { { BREAKS_none, "none" }, {
     { BREAKS_line, "line" }, { BREAKS_smart, "smart" }, { BREAKS_encoded, "encoded" } };
 
 const std::map<int, std::string> Option::s_condense
-    = { { CONDENSE_none, "none" }, { CONDENSE_auto, "auto" }, { CONDENSE_encoded, "encoded" } };
+    = { { CONDENSE_none, "none" }, { CONDENSE_auto, "auto" }, { CONDENSE_encoded, "encoded" },
+          { CONDENSE_all, "always" } };
 
 const std::map<int, std::string> Option::s_durationEq
     = { { DURATION_EQ_brevis, "brevis" }, { DURATION_EQ_semibrevis, "semibrevis" }, { DURATION_EQ_minima, "minima" } };
@@ -1224,6 +1226,10 @@ Options::Options()
     m_partKeys.SetInfo("Written key changes", "Read MusicXML key changes separately for each staff (Folio)");
     m_partKeys.Init(false);
     this->Register(&m_partKeys, "partKeys", &m_general);
+
+    m_staffGroups.SetInfo("Staff groups", "Keep multi-staff parts together and draw their MusicXML symbols (Folio)");
+    m_staffGroups.Init(false);
+    this->Register(&m_staffGroups, "staffGroups", &m_general);
 
     m_svgContentBoundingBoxes.SetInfo("Svg content bounding boxes", "Include content bounding boxes in SVG output");
     m_svgContentBoundingBoxes.Init(false);

@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2017
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: distinguish a MusicXML part from a group of independent players.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_STAFFGRP_H__
@@ -69,6 +70,10 @@ public:
     VisibilityOptimization GetDrawingVisibility() const { return m_drawingVisibility; }
     void SetDrawingVisibility(VisibilityOptimization drawingIsVisible) { m_drawingVisibility = drawingIsVisible; }
     ///@}
+
+    // Copied with the score definition for each system. A brace alone can also span several players.
+    bool IsMusicXmlPart() const { return m_isMusicXmlPart; }
+    void SetMusicXmlPart(bool isPart) { m_isMusicXmlPart = isPart; }
 
     /**
      * Get first and last staffDef of the staff group without visibility optimization set to hidden
@@ -151,6 +156,7 @@ private:
      * By default the value is OPTIMIZATION_NONE
      */
     VisibilityOptimization m_drawingVisibility;
+    bool m_isMusicXmlPart;
 
     GrpSym *m_groupSymbol;
 };

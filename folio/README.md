@@ -49,11 +49,23 @@ Every file Folio adds lives under `folio/`, except six glyph files in `data/` (s
 are covered by this paragraph: both were added by Folio on 2026-12-05. Every upstream file Folio changes gets a
 modification note in the file and a line in the change log below.
 
+### Staff groups
+
+`staffGroups: true` draws the MusicXML part symbol of a multi-staff instrument even under an
+outer bracket. An omitted part symbol defaults to a brace. An explicit `none` suppresses it.
+Under `condense: "auto"`, both hands of a piano stay together even if there is no MIDI definition.
+Use `condense: "always"` to hide silent parts regardless of the number of group symbols.
+The first system and systems with tempo markings follow the existing condense switches.
+
 ## Change log
 
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-18: `include/vrv/options.h`, `src/options.cpp` and `src/scoreorpartelement.cpp` add
+  `staffGroups` and `condense: "always"`. `src/iomusxml.cpp` reads part symbols and identifies parts.
+  `include/vrv/staffgrp.h`, `src/staffgrp.cpp` and `src/setscoredeffunctor.cpp` keep a multi-staff
+  part together even without a MIDI definition.
 - 2026-12-18: `src/iomusxml.cpp` and `include/vrv/iomusxml.h` pair figured-bass extenders by
   part, staff, voice and row. The line reaches the matching stop, falling back to the figure's
   duration or the end of its note. `src/view_control.cpp` moves the line with the figure.

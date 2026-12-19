@@ -3,6 +3,7 @@
 // Author:      David Bauer
 // Created:     2022
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: show all staves of a sounding MusicXML part regardless of MIDI.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "setscoredeffunctor.h"
@@ -471,7 +472,9 @@ FunctorCode ScoreDefOptimizeFunctor::VisitStaffGrpEnd(StaffGrp *staffGrp)
     staffGrp->SetDrawingVisibility(OPTIMIZATION_HIDDEN);
 
     const Object *instrDef = staffGrp->FindDescendantByType(INSTRDEF, 1);
-    if (instrDef) {
+    const int mode = m_doc->GetOptions()->m_condense.GetValue();
+    const bool keepPart = staffGrp->IsMusicXmlPart() && (mode == CONDENSE_auto || mode == CONDENSE_all);
+    if (instrDef || keepPart) {
         VisibleStaffDefOrGrpObject visibleStaves;
         const Object *firstVisible = staffGrp->FindDescendantByComparison(&visibleStaves, 1);
         if (firstVisible) {

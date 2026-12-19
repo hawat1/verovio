@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2017
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: reset the MusicXML part flag.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "staffgrp.h"
@@ -65,6 +66,7 @@ void StaffGrp::Reset()
     this->ResetTyped();
 
     m_drawingVisibility = OPTIMIZATION_NONE;
+    m_isMusicXmlPart = false;
     m_groupSymbol = NULL;
 }
 
