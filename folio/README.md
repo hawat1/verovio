@@ -11,6 +11,14 @@ below.
 Folio installs the npm package this branch builds, attached to a GitHub release on this fork. Folio's app
 build never compiles C++.
 
+### Lines across multi-measure rests
+
+A crescendo, bracket, trill or text line can span a multi-measure rest and continue
+onto the next page. The importer measures the distance between the endpoints in
+drawn measures, counting each collapsed rest once. It keeps the source measure
+numbers for playback and editing. Text and dynamic extenders also use the same
+staff at both ends when MusicXML omits the staff number in a later part.
+
 ### Written beam ends
 
 Place either end of a primary beam with `<stem default-y="…">` in MusicXML.
@@ -127,6 +135,13 @@ The first system and systems with tempo markings follow the existing condense sw
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-19 — Release `folio-6.4.1.17` builds with `bash folio/build.sh 17` from the
+  commit that adds this entry. Earlier changes shipped in folio-6.4.1.16.
+- 2026-12-19 — `src/iomusxml.cpp` pairs words, dynamics and detached dashes with
+  their stops using the part's staff offset once.
+- 2026-12-19 — `include/vrv/iomusxml.h` and `src/iomusxml.cpp` translate the MusicXML
+  distance between line endpoints into the MEI measure offset after rests collapse.
+  This covers hairpins, text, brackets, principal voices, figured bass and trill lines.
 - 2026-12-19: release `folio-6.4.1.16`, built with `bash folio/build.sh 16` from the commit that
   adds this line. This build positions the ends of primary beams. Earlier changes shipped in
   folio-6.4.1.15.
