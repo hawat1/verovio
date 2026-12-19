@@ -4,6 +4,7 @@
 // Created:     2011
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12-18: optional compact geometry for the editor's SVG pages.
+// Modified for Folio, 2026-12-19: preserve drawing order when resuming a compact SVG group.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "svgdevicecontext.h"
@@ -456,6 +457,9 @@ void SvgDeviceContext::ResumeGraphic(Object *object, std::string gId)
     pugi::xpath_node selection = m_currentNode.select_node(xpath.c_str());
     if (selection) {
         m_currentNode = selection.node();
+        // With diagnostic boxes, AddChild inserts a resumed line before the box at
+        // the front of its group. Keep that boundary even across multiple resumes.
+        if (m_svgCompactBoxes) m_resumedStarts.emplace(m_currentNode, m_currentNode.first_child());
     }
     m_svgNodeStack.push_back(m_currentNode);
 }
@@ -634,6 +638,13 @@ Point SvgDeviceContext::GetLogicalOrigin()
 
 pugi::xml_node SvgDeviceContext::AddChild(std::string name)
 {
+    if (!m_resumedStarts.empty()) {
+        const auto edge = m_resumedStarts.find(m_currentNode);
+        if (edge != m_resumedStarts.end()) {
+            if (edge->second) return m_currentNode.insert_child_before(name.c_str(), edge->second);
+            return m_currentNode.append_child(name.c_str());
+        }
+    }
     pugi::xml_node g = m_currentNode.child("g");
     if (g) {
         return m_currentNode.insert_child_before(name.c_str(), g);
