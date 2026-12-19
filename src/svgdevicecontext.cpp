@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2011
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-19: preserve the stacking order of resumed lines in exports.
 // Modified for Folio, 2026-12-18: optional compact geometry for the editor's SVG pages.
 // Modified for Folio, 2026-12-19: preserve drawing order when resuming a compact SVG group.
 /////////////////////////////////////////////////////////////////////////////
@@ -459,7 +460,11 @@ void SvgDeviceContext::ResumeGraphic(Object *object, std::string gId)
         m_currentNode = selection.node();
         // With diagnostic boxes, AddChild inserts a resumed line before the box at
         // the front of its group. Keep that boundary even across multiple resumes.
-        if (m_svgCompactBoxes) m_resumedStarts.emplace(m_currentNode, m_currentNode.first_child());
+        // A print or PDF export omits boxes entirely. With markFixes, paint
+        // its resumed strokes behind the original text or glyph, as on screen.
+        if (m_svgCompactBoxes || (m_markFixes && !m_svgBoundingBoxes && !m_svgContentBoundingBoxes)) {
+            m_resumedStarts.emplace(m_currentNode, m_currentNode.first_child());
+        }
     }
     m_svgNodeStack.push_back(m_currentNode);
 }

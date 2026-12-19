@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2011
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-19: preserve the stacking order of resumed lines in exports.
 // Modified for Folio, 2026-12-18: optional compact geometry for the editor's SVG pages.
 // Modified for Folio, 2026-12-19: preserve drawing order when resuming a compact SVG group.
 /////////////////////////////////////////////////////////////////////////////
@@ -225,6 +226,7 @@ public:
      */
     void SetSvgBoundingBoxes(bool svgBoundingBoxes) { m_svgBoundingBoxes = svgBoundingBoxes; }
     void SetSvgCompactBoxes(bool value) { m_svgCompactBoxes = value; }
+    void SetMarkFixes(bool value) { m_markFixes = value; }
 
     /**
      * Setting m_svgContentBoundingBoxes flag (false by default)
@@ -400,7 +402,7 @@ private:
     pugi::xml_node m_pageNode;
     pugi::xml_node m_currentNode;
     std::list<pugi::xml_node> m_svgNodeStack;
-    // Compact groups omit the leading diagnostic group used as an insertion point.
+    // Compact and exported groups omit the leading diagnostic group used as an insertion point.
     std::map<pugi::xml_node, pugi::xml_node> m_resumedStarts;
 
     // output as mm (for pdf generation with a 72 dpi)
@@ -414,6 +416,7 @@ private:
     // add bouding boxes in svg output
     bool m_svgBoundingBoxes;
     bool m_svgCompactBoxes = false;
+    bool m_markFixes = false;
     // add content bounding boxes in svg output
     bool m_svgContentBoundingBoxes;
     // use viewbox on svg root element
