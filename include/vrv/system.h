@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2011
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: follow changes to MusicXML instrument names at system starts.
 // Modified for Folio, 2026-12: the system and staff distances set for one system (GetEncodedSystemDistance etc.).
 // Modified for Folio, 2026-12: the horizontal justification applied to the system (GetDrawingJustificationRatio).
 // Modified for Folio, 2026-12: the estimated justification ratio applied to the system (GetDrawingEstimate).
@@ -10,6 +11,8 @@
 
 #ifndef __VRV_SYSTEM_H__
 #define __VRV_SYSTEM_H__
+
+#include <map>
 
 #include "drawinginterface.h"
 #include "editorial.h"
@@ -82,7 +85,22 @@ public:
     void SetDrawingLabelsWidth(int width);
     int GetDrawingAbbrLabelsWidth() const { return m_drawingAbbrLabelsWidth; }
     void SetDrawingAbbrLabelsWidth(int width);
-    void ResetDrawingAbbrLabelsWidth() { m_drawingAbbrLabelsWidth = 0; }
+    struct LabelMetrics {
+        int staffSize;
+        int space;
+        int width;
+    };
+    using LabelWidths = std::map<std::string, LabelMetrics>;
+    const LabelWidths &GetLabelWidths() const { return m_labelWidths; }
+    void RecordLabel(const Object *owner, int staffSize, int space, int width)
+    {
+        m_labelWidths[owner->GetID()] = { staffSize, space, width };
+    }
+    void ResetDrawingAbbrLabelsWidth()
+    {
+        m_drawingAbbrLabelsWidth = 0;
+        m_labelWidths.clear();
+    }
     ///@}
 
     /**
@@ -267,6 +285,7 @@ public:
      * It is used internally when calculating the layout and it is not stored in the file.
      */
     int m_drawingAbbrLabelsWidth;
+    LabelWidths m_labelWidths;
     /**
      * @name The total width of the system.
      * It is computed during the layout processed and used for calculating the justification ratio.

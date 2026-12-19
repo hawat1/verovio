@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin and Klaus Rettinghaus
 // Created:     22/09/2015
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: follow changes to MusicXML instrument names at system starts.
 // Modified for Folio, 2026-12-18: place a mid-bar piano clef at its MusicXML onset across held notes.
 // Modified for Folio, 2026-12-18: skip empty notation queries and repeated part and measure searches.
 // Modified for Folio, 2026-12-18: retain the number of MusicXML bars in a multi-measure rest.
@@ -507,6 +508,7 @@ void MusicXmlInput::AddMeasure(Section *section, Measure *measure, int i)
                 }
                 current->MoveItselfTo(existingMeasure);
             }
+            for (const auto &display : measure->GetPartDisplays()) existingMeasure->AddPartDisplay(display);
             measure->ClearRelinquishedChildren();
             // The width comes from the first part that has one; a part without a width does not remove it
             if (!existingMeasure->HasWidth() && measure->HasWidth()) {
@@ -2413,6 +2415,9 @@ bool MusicXmlInput::ReadMusicXmlMeasure(
             }
             // Folio: system and staff distances are read from every part
             this->ReadMusicXmlPrintLayout(child, index, nbStaves, staffOffset);
+            if (m_doc->GetOptions()->m_instrumentChanges.GetValue()) {
+                this->ReadPartDisplay(child, measure, staffOffset + 1, nbStaves > 1);
+            }
         }
     }
 
@@ -5027,6 +5032,21 @@ void MusicXmlInput::AddAccidental(pugi::xml_node accidental, Note *note)
     if (HasAttributeWithValue(accidental, "parentheses", "yes")) accid->SetEnclose(ENCLOSURE_paren);
     if (!strcmp(accidental.name(), "accidental-mark")) accid->SetOnstaff(BOOLEAN_false);
     note->AddChild(accid);
+}
+
+void MusicXmlInput::ReadPartDisplay(pugi::xml_node node, Measure *measure, int staffN, bool group)
+{
+    const pugi::xml_node name = node.child("part-name-display");
+    const pugi::xml_node abbr = node.child("part-abbreviation-display");
+    if (!name && !abbr) return;
+    const auto read = [this](pugi::xml_node display) {
+        return this->HasAttributeWithValue(display, "print-object", "no") ? std::u32string()
+                                                                         : UTF8to32(StyleLabel(display));
+    };
+    Measure::PartDisplay change{ staffN, group, std::nullopt, std::nullopt };
+    if (name) change.name = read(name);
+    if (abbr) change.abbreviation = read(abbr);
+    measure->AddPartDisplay(change);
 }
 
 void MusicXmlInput::ReadMusicXmlPrint(pugi::xml_node node, Section *section, Measure *measure)

@@ -3,6 +3,7 @@
 // Author:      David Bauer
 // Created:     2022
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: follow changes to MusicXML instrument names at system starts.
 // Modified for Folio, 2026-12-18: show all staves of a sounding MusicXML part regardless of MIDI.
 /////////////////////////////////////////////////////////////////////////////
 
@@ -144,6 +145,9 @@ FunctorCode ScoreDefSetCurrentFunctor::VisitLayer(Layer *layer)
 FunctorCode ScoreDefSetCurrentFunctor::VisitMeasure(Measure *measure)
 {
     const bool showHidden = (m_doc->GetOptions()->m_showHidden.GetValue());
+
+    // Carry changes forward without starting a new system or altering a system already drawn.
+    for (const auto &display : measure->GetPartDisplays()) display.Apply(&m_upcomingScoreDef);
 
     // If we have a restart scoreDef before, for redrawing of everything on the measure
     if (m_restart) {

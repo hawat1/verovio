@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2012
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: follow changes to MusicXML instrument names at system starts.
 // Modified for Folio, 2026-12-18: invalidate the system header when recording a new layout.
 // Modified for Folio, 2026-12-18: retain the number of MusicXML bars in a multi-measure rest.
 // Modified for Folio, 2026-12: @width (AttWidth) is the measure's justifiable width (GetEncodedJustifiableWidth).
@@ -32,10 +33,13 @@
 #include "functor.h"
 #include "hairpin.h"
 #include "harm.h"
+#include "label.h"
+#include "labelabbr.h"
 #include "multirest.h"
 #include "page.h"
 #include "pages.h"
 #include "pedal.h"
+#include "scoredef.h"
 #include "section.h"
 #include "staff.h"
 #include "staffdef.h"
@@ -43,6 +47,7 @@
 #include "system.h"
 #include "systemmilestone.h"
 #include "tempo.h"
+#include "text.h"
 #include "tie.h"
 #include "timeinterface.h"
 #include "timestamp.h"
@@ -169,6 +174,7 @@ void Measure::Reset()
     m_spacedJustifiableWidth = 0;
     m_nonJustifiableWidth = 0;
     m_sourceMeasureCount = 1;
+    m_partDisplays.clear();
 
     m_scoreTimeOnset.clear();
     m_realTimeOnsetMilliseconds.clear();
@@ -433,6 +439,34 @@ int Measure::GetSectionRestartShift(const Doc *doc) const
     else {
         return 5 * doc->GetDrawingDoubleUnit(100);
     }
+}
+
+Object *Measure::PartDisplay::Owner(ScoreDef *definition) const
+{
+    StaffDef *staff = definition ? definition->GetStaffDef(staffN) : NULL;
+    if (staff && group) return staff->GetParent();
+    return staff;
+}
+
+void Measure::PartDisplay::Apply(ScoreDef *definition) const
+{
+    Object *owner = this->Owner(definition);
+    if (!owner) return;
+    const auto replace = [owner](ClassId id, const std::u32string &value) {
+        Object *label = (id == LABEL) ? static_cast<Object *>(new Label()) : static_cast<Object *>(new LabelAbbr());
+        Text *text = new Text();
+        text->SetText(value);
+        label->AddChild(text);
+        if (Object *old = owner->FindDescendantByType(id, 1)) {
+            owner->ReplaceChild(old, label);
+            delete old;
+        }
+        else {
+            owner->AddChild(label);
+        }
+    };
+    if (name) replace(LABEL, *name);
+    if (abbreviation) replace(LABELABBR, *abbreviation);
 }
 
 void Measure::SetDrawingScoreDef(ScoreDef *drawingScoreDef)

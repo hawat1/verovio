@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2005
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: follow changes to MusicXML instrument names at system starts.
 // Modified for Folio, 2026-12-18: opt in to active system header widths.
 // Modified for Folio, 2026-12-18: allow page numbering to start at an offset.
 // Modified for Folio, 2026-12-18: add the noteheadShapes option.
@@ -710,6 +711,7 @@ public:
     OptionBool m_partKeys;
     OptionBool m_staffGroups;
     OptionBool m_systemHeaders;
+    OptionBool m_instrumentChanges;
     OptionBool m_noteheadShapes;
     OptionBool m_svgContentBoundingBoxes;
     OptionString m_svgCss;

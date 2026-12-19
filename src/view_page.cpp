@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin and Chris Niven
 // Created:     2011
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: follow changes to MusicXML instrument names at system starts.
 // Modified for Folio, 2026-12: with svgLayoutData, measures and systems carry their widths, justification and estimate.
 // Modified for Folio, 2026-12: staff labels and measure numbers take the text font (option textSize).
 /////////////////////////////////////////////////////////////////////////////
@@ -527,6 +528,13 @@ void View::DrawLabels(
         graphic = labelAbbr;
     }
 
+    // The player with the longest abbreviation can change. Keep the metrics for each owner
+    // on the unbroken system, including a player whose name initially was hidden.
+    System *labels = NULL;
+    if (!abbreviations && m_doc->GetOptions()->m_instrumentChanges.GetValue()) {
+        labels = vrv_cast<System *>(scoreDef->GetFirstAncestor(SYSTEM));
+        if (labels) labels->RecordLabel(object, staffSize, space, 0);
+    }
     if (!graphic || (labelStr.length() == 0)) {
         return;
     }
@@ -573,6 +581,7 @@ void View::DrawLabels(
         System *system = vrv_cast<System *>(scoreDef->GetFirstAncestor(SYSTEM));
         assert(system);
         system->SetDrawingAbbrLabelsWidth(maxLength + space);
+        if (labels) labels->RecordLabel(object, staffSize, space, maxLength + space);
     }
 
     dc->ResetFont();

@@ -3,6 +3,7 @@
 // Author:      David Bauer
 // Created:     2023
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: follow changes to MusicXML instrument names at system starts.
 // Modified for Folio, 2026-12-18: use the clef and key in force at the first measure of a system.
 // Modified for Folio, 2026-12: with breaksSmartPb, an encoded pb ends the system and starts a new page in smart mode.
 // Modified for Folio, 2026-12: a scoreDef that sets only distances keeps the header width of cast-off.
@@ -162,7 +163,11 @@ std::pair<int, int> CastOffSystemsFunctor::SignatureWidths(const ScoreDef *def) 
 void CastOffSystemsFunctor::PrepareSystemHeaders(System *system)
 {
     m_useHeaders = false;
-    if (!m_doc->GetOptions()->m_systemHeaders.GetValue()) return;
+    const bool changes = m_doc->GetOptions()->m_instrumentChanges.GetValue()
+        && std::any_of(system->GetChildren().begin(), system->GetChildren().end(), [](const Object *child) {
+               return child->Is(MEASURE) && !vrv_cast<const Measure *>(child)->GetPartDisplays().empty();
+           });
+    if (!m_doc->GetOptions()->m_systemHeaders.GetValue() && !changes) return;
     const Measure *first = vrv_cast<const Measure *>(system->GetFirst(MEASURE));
     if (!first) return;
     // On a cached layout the short label widths need not be available on the new System.
@@ -176,6 +181,9 @@ void CastOffSystemsFunctor::PrepareSystemHeaders(System *system)
     // excerpt may contain no changes at all, just the signatures in force at its start.
     int clefWidth = 0;
     int keyWidth = 0;
+    int labelWidth = system->GetDrawingAbbrLabelsWidth();
+    System::LabelWidths labels;
+    if (changes) labels = system->GetLabelWidths();
     for (Object *child : system->GetChildren()) {
         if (!child->Is(MEASURE)) continue;
         Measure *measure = vrv_cast<Measure *>(child);
@@ -190,9 +198,36 @@ void CastOffSystemsFunctor::PrepareSystemHeaders(System *system)
                 if (staff->DrawKeySig()) inlineKey = keyWidth;
             }
         }
+        // Measure only the part that changed, then take the maximum including the other players.
+        // A shorter replacement can move the left margin back as well as a longer one moving it out.
+        if (changes && measure != first && !measure->GetPartDisplays().empty()) {
+            View view;
+            BBoxDeviceContext metrics(&view, 0, 0);
+            metrics.SetResources(&m_doc->GetResources());
+            for (const auto &display : measure->GetPartDisplays()) {
+                if (!display.abbreviation) continue;
+                Object *owner = display.Owner(system->GetDrawingScoreDef());
+                if (!owner) continue;
+                auto it = labels.find(owner->GetID());
+                if (it == labels.end()) continue;
+                auto &label = it->second;
+                label.width = 0;
+                if (display.abbreviation->empty()) continue;
+                FontInfo font;
+                font.SetFaceName(m_doc->GetResources().GetTextFont());
+                font.SetPointSize(m_doc->GetDrawingTextFont(label.staffSize)->GetPointSize());
+                metrics.SetFont(&font);
+                TextExtend extent;
+                metrics.GetTextExtent(*display.abbreviation, &extent, true);
+                metrics.ResetFont();
+                label.width = extent.m_width + label.space;
+            }
+            labelWidth = 0;
+            for (const auto &entry : labels) labelWidth = std::max(labelWidth, entry.second.width);
+        }
         // The first measure carries its entire header. Its full label width is needed once.
         const int width = (measure == first) ? system->GetDrawingLabelsWidth()
-            : system->GetDrawingAbbrLabelsWidth() + clefWidth - inlineClef + keyWidth - inlineKey;
+            : labelWidth + clefWidth - inlineClef + keyWidth - inlineKey;
         measure->SetCachedHeaderWidth(width);
     }
     m_useHeaders = true;

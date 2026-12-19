@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2011
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: follow changes to MusicXML instrument names at system starts.
 // Modified for Folio, 2026-12: the system and staff distances set for one system (GetEncodedSystemDistance etc.).
 // Modified for Folio, 2026-12: the horizontal justification applied to the system (GetDrawingJustificationRatio).
 // Modified for Folio, 2026-12: the estimated justification ratio applied to the system (GetDrawingEstimate).
@@ -87,7 +88,7 @@ void System::Reset()
     m_drawingJustifiableWidth = 0;
     m_castOffTotalWidth = 0;
     m_castOffJustifiableWidth = 0;
-    m_drawingAbbrLabelsWidth = 0;
+    this->ResetDrawingAbbrLabelsWidth();
     m_drawingIsOptimized = false;
     this->ResetDrawingJustification();
     this->ResetDrawingEstimate();

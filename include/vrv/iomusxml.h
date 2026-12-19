@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin and Klaus Rettinghaus
 // Created:     22/09/2015
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: follow changes to MusicXML instrument names at system starts.
 // Modified for Folio, 2026-12-18: remember source measures and the last staff definition during import.
 // Modified for Folio, 2026-12-18: remember open figured-bass lines within a part.
 // Modified for Folio, 2026-12: SetIDFromNode(s) and m_assignedIDs keep MusicXML ids on direction elements.
@@ -477,6 +478,7 @@ private:
     void ReadMusicXmlHarmony(pugi::xml_node, Measure *measure, const short int staffOffset);
     void ReadMusicXmlNote(pugi::xml_node, Measure *measure, const short int staffOffset, Section *section);
     void ReadMusicXmlPrint(pugi::xml_node, Section *section, Measure *measure);
+    void ReadPartDisplay(pugi::xml_node node, Measure *measure, int staffN, bool group);
     void ReadMusicXmlPrintLayout(pugi::xml_node, int index, short int nbStaves, const short int staffOffset);
     void ReadMusicXmlSound(pugi::xml_node, Measure *measure, Section *section);
     bool ReadMusicXmlBeamsAndTuplets(const pugi::xml_node &node, Layer *layer, bool isChord);

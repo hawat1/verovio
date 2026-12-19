@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2012
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: follow changes to MusicXML instrument names at system starts.
 // Modified for Folio, 2026-12-18: cache system header widths alongside natural widths.
 // Modified for Folio, 2026-12-18: retain the number of MusicXML bars in a multi-measure rest.
 // Modified for Folio, 2026-12: @width (AttWidth) is the measure's justifiable width (GetEncodedJustifiableWidth).
@@ -13,6 +14,9 @@
 
 #ifndef __VRV_MEASURE_H__
 #define __VRV_MEASURE_H__
+
+#include <optional>
+#include <vector>
 
 #include "atts_cmn.h"
 #include "atts_shared.h"
@@ -158,6 +162,19 @@ public:
     /** MusicXML measures represented by this bar, including those under one multi-rest. */
     int GetSourceMeasureCount() const { return m_sourceMeasureCount; }
     void SetSourceMeasureCount(int count) { m_sourceMeasureCount = count; }
+
+    /** A MusicXML print can change either label for a part. An empty label suppresses it. */
+    struct PartDisplay {
+        int staffN;
+        bool group;
+        std::optional<std::u32string> name;
+        std::optional<std::u32string> abbreviation;
+
+        Object *Owner(ScoreDef *definition) const;
+        void Apply(ScoreDef *definition) const;
+    };
+    void AddPartDisplay(const PartDisplay &display) { m_partDisplays.push_back(display); }
+    const std::vector<PartDisplay> &GetPartDisplays() const { return m_partDisplays; }
 
     /**
      * @name Set and get the left and right barline types
@@ -525,6 +542,7 @@ private:
     int m_spacedJustifiableWidth;
     int m_nonJustifiableWidth;
     int m_sourceMeasureCount;
+    std::vector<PartDisplay> m_partDisplays;
     ///@}
 
     /**

@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2015
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: follow changes to MusicXML instrument names at system starts.
 // Modified for Folio, 2026-12-18: register systemHeaders.
 // Modified for Folio, 2026-12-18: allow page numbering to start at an offset.
 // Modified for Folio, 2026-12-18: register noteheadShapes for MusicXML import.
@@ -1245,6 +1246,10 @@ Options::Options()
     m_systemHeaders.SetInfo("System headers", "Use the active key, clef and label widths when fitting a score or excerpt (Folio)");
     m_systemHeaders.Init(false);
     this->Register(&m_systemHeaders, "systemHeaders", &m_general);
+
+    m_instrumentChanges.SetInfo("Instrument changes", "Read later part displays in MusicXML print directives (Folio)");
+    m_instrumentChanges.Init(false);
+    this->Register(&m_instrumentChanges, "instrumentChanges", &m_general);
 
     m_svgContentBoundingBoxes.SetInfo("Svg content bounding boxes", "Include content bounding boxes in SVG output");
     m_svgContentBoundingBoxes.Init(false);
