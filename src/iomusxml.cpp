@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin and Klaus Rettinghaus
 // Created:     22/09/2015
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: with markFixes, match figured-bass extenders to their stops.
 // Modified for Folio, 2026-12: keep the ids of direction children (words, dynamics, rehearsal, metronome, wedge).
 // Modified for Folio, 2026-12: multimetric input fails the import (LogError, return false) instead of exit(1).
 // Modified for Folio, 2026-12: read relative-x/relative-y as MEI offsets (directions, hairpins, slurs, notes).
@@ -2210,6 +2211,7 @@ bool MusicXmlInput::ReadMusicXmlPart(pugi::xml_node node, Section *section, shor
     assert(node);
     assert(section);
 
+    m_openFigures.clear();
     pugi::xpath_node_set measures = node.select_nodes("measure");
     if (measures.size() == 0) {
         LogWarning("MusicXML import: No measure to load");
@@ -3372,12 +3374,37 @@ void MusicXmlInput::ReadMusicXmlFigures(pugi::xml_node node, Measure *measure)
 
     std::vector<F *> figures;
 
+    // MusicXML assigns a stack to the note following it. Empty figures still count for matching a stop
+    // to its row. Keep a note-length duration on the start in case its voice never supplies a stop.
+    const bool lines = m_doc->GetOptions()->m_markFixes.GetValue();
+    const pugi::xml_node next = lines ? node.next_sibling("note") : pugi::xml_node();
+    const int staff = next.child("staff").text().as_int(1);
+    const std::string voice = next.child("voice").text().as_string("1");
+    const int measureIndex = m_measureCounts.at(measure);
+    const int start = m_durTotal + m_durFb;
+    const double beatsPerTick = (double)m_meterUnit / (4.0 * std::max(1, m_ppq));
+    int row = 0;
     const bool paren = node.attribute("parentheses").as_bool();
 
     // std::string textColor = node.attribute("color").as_string();
     // std::string textStyle = node.attribute("font-style").as_string();
     // std::string textWeight = node.attribute("font-weight").as_string();
     for (pugi::xml_node figure : node.children("figure")) {
+        pugi::xml_node extend = figure.child("extend");
+        const auto key = std::make_tuple(staff, voice, row++);
+        if (lines) {
+            auto open = m_openFigures.find(key);
+            const bool stop = extend && HasAttributeWithValue(extend, "type", "stop");
+            const bool continuation = extend && HasAttributeWithValue(extend, "type", "continue");
+            if (open != m_openFigures.end()) {
+                if (stop || continuation) {
+                    const int measures = measureIndex - open->second.second;
+                    open->second.first->SetTstamp2({ measures, 1.0 + start * beatsPerTick });
+                }
+                if (!continuation) m_openFigures.erase(open);
+            }
+            if (!figure.child("prefix") && !figure.child("figure-number") && !figure.child("suffix")) continue;
+        }
         std::string textStr;
         if (paren) textStr.append("(");
         textStr.append(ConvertFigureGlyph(figure.child("prefix").text().as_string()));
@@ -3386,9 +3413,13 @@ void MusicXmlInput::ReadMusicXmlFigures(pugi::xml_node node, Measure *measure)
         if (paren) textStr.append(")");
         if (textStr.empty()) continue;
         F *f = new F();
-        pugi::xml_node extend = figure.child("extend");
         if (extend && !HasAttributeWithValue(extend, "type", "stop")) {
             f->SetExtender(BOOLEAN_true);
+            if (lines && !HasAttributeWithValue(extend, "type", "continue")) {
+                const int duration = node.child("duration").text().as_int(next.child("duration").text().as_int());
+                if (duration > 0) f->SetTstamp2({ 0, 1.0 + (start + duration) * beatsPerTick });
+                m_openFigures[key] = { f, measureIndex };
+            }
         }
         Text *text = new Text();
         text->SetText(UTF8to32(textStr));

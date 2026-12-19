@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin and Klaus Rettinghaus
 // Created:     22/09/2015
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: remember open figured-bass lines within a part.
 // Modified for Folio, 2026-12: SetIDFromNode(s) and m_assignedIDs keep MusicXML ids on direction elements.
 // Modified for Folio, 2026-12: offset helpers; slur and hairpin stops keep their node to give their offsets later.
 // Modified for Folio, 2026-12: m_assignedIDs keeps the node that gave each id, to tell a shared child from a repeat.
@@ -905,6 +906,9 @@ private:
     std::vector<Dynam *> m_dynamStack;
     std::vector<Gliss *> m_glissStack;
     std::vector<Harm *> m_harmStack;
+
+    // Folio (markFixes): start figure and measure, indexed by its note's staff, voice and the figure's row.
+    std::map<std::tuple<int, std::string, int>, std::pair<F *, int>> m_openFigures;
     std::vector<Octave *> m_octaveStack;
     std::vector<Pedal *> m_pedalStack;
     std::vector<Tempo *> m_tempoStack;

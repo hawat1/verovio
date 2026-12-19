@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2015
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: move a figured-bass line with its figure under markFixes.
 // Modified for Folio, 2026-12: with svgLayoutData, a span's placeholder uses the positioner on its own system.
 // Modified for Folio, 2026-12: stable ids for temporary ending labels and lyric connectors with svgLayoutData.
 // Modified for Folio, 2026-12: DrawTextEnclosure moves an enclosure with its element's ho/vo offset.
@@ -1465,6 +1466,20 @@ void View::DrawFConnector(DeviceContext *dc, F *f, int x1, int x2, Staff *staff,
 
     // Because <f> is a TextElement the extendor is placed in the parent <fb>
     Fb *fb = (graphic) ? vrv_cast<Fb *>(graphic->GetFirstAncestor(FB)) : NULL;
+
+    // The figure's text carries the offsets of its parent harmony. Connectors are drawn separately,
+    // after that offset has been popped. Only the first segment starts at the text. Its stop is a beat.
+    if (m_options->m_markFixes.GetValue()) {
+        Object *harm = f->GetFirstAncestor(HARM);
+        if (harm) {
+            this->StartOffset(dc, harm, staff->m_drawingStaffSize);
+            if ((spanningType == SPANNING_START_END) || (spanningType == SPANNING_START))
+                this->CalcOffsetX(dc, x1);
+            this->CalcOffsetY(dc, y);
+            this->EndOffset(dc, harm);
+        }
+        if (x1 >= x2) return;
+    }
 
     // temporary object in order not to reset the F bounding box.
     F fConnector;
