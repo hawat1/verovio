@@ -96,19 +96,21 @@ void View::DrawControlElement(DeviceContext *dc, ControlElement *element, Measur
     assert(measure);
     assert(element);
 
+    // A span's placeholder (including a signless pedal) receives the SVG box before
+    // DrawTimeSpanningElement selects a positioner. Layout may have left a continuation active
+    // on a different page. Resolve the start here so selection is independent of render order.
+    if (m_options->m_svgLayoutData.GetValue() && !dc->Is(BBOX_DEVICE_CONTEXT)
+        && element->HasInterface(INTERFACE_TIME_SPANNING)) {
+        ArrayOfFloatingPositioners positioners;
+        system->m_systemAligner.FindAllPositionerPointingTo(&positioners, element);
+        element->SetCurrentFloatingPositioner(positioners.empty() ? nullptr : positioners.back());
+    }
+
     this->StartOffset(dc, element, 100);
 
     // For dir, dynam, fermata, and harm, we do not consider the @tstamp2 for rendering
     if (element->IsAnyOf(std::array{ ANNOTSCORE, BEAMSPAN, BRACKETSPAN, FIGURE, GLISS, HAIRPIN, LV, OCTAVE, PHRASE,
             PITCHINFLECTION, SLUR, TIE })) {
-        // The placeholder receives the SVG box before DrawTimeSpanningElement selects a positioner.
-        // Layout may have left a continuation active, even one on a different page. Look up the
-        // starting system's own positioner so selection works independently of the page request order.
-        if (m_options->m_svgLayoutData.GetValue() && !dc->Is(BBOX_DEVICE_CONTEXT)) {
-            ArrayOfFloatingPositioners positioners;
-            system->m_systemAligner.FindAllPositionerPointingTo(&positioners, element);
-            element->SetCurrentFloatingPositioner(positioners.empty() ? nullptr : positioners.back());
-        }
         // create placeholder
         dc->StartGraphic(element, "", element->GetID());
         dc->EndGraphic(element, this);
