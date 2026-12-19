@@ -170,7 +170,8 @@ void BeamSegment::CalcBeam(const Layer *layer, Staff *staff, const Doc *doc, Bea
         const int dx = m_lastNoteOrChord->m_x - m_firstNoteOrChord->m_x;
         // A system break can leave one stem on a line. Its beam runs
         // horizontally to the system boundary at that stem's written height.
-        if ((dx <= 0) && (m_firstNoteOrChord != m_lastNoteOrChord)) return;
+        // AppendSpanningCoordinates makes a second coordinate for the same note.
+        if ((dx <= 0) && (m_firstNoteOrChord->m_element != m_lastNoteOrChord->m_element)) return;
         m_beamSlope = (dx > 0) ? double(lastY - startY) / dx : 0.0;
         for (auto *coord : m_beamElementCoordRefs) {
             coord->m_yBeam = startY + std::lround(m_beamSlope * (coord->m_x - m_firstNoteOrChord->m_x));
