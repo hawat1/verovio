@@ -11,6 +11,13 @@ below.
 Folio installs the npm package this branch builds, attached to a GitHub release on this fork. Folio's app
 build never compiles C++.
 
+### Instrument displays and compact SVG coordinates
+
+Set `instrumentChanges: true` to follow MusicXML part names and abbreviations in `print`
+elements. Set `svgBoundingBoxes: true` and `svgCompactBoxes: true` to receive a single
+`data-folio-box` attribute per measured graphic. See [the options and test cases](score-display.md)
+for the details. Both options default to false.
+
 ### Page layout during editing
 
 The default `pageRangeAfter: true` lays out every page reached by a span crossing the requested page.
@@ -107,6 +114,21 @@ The first system and systems with tempo markings follow the existing condense sw
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-19: release `folio-6.4.1.14`, built with `bash folio/build.sh 14` from the commit that
+  adds this line. This build covers instrument changes, clefs on held notes, nested staff groups
+  and compact SVG coordinates. Earlier changes shipped in folio-6.4.1.13.
+- 2026-12-19: `include/vrv/svgdevicecontext.h` and `src/svgdevicecontext.cpp` remember the insertion
+  point when adding a line to an existing graphic, preserving the paint order of the original SVG.
+- 2026-12-18: `include/vrv/view.h` and `src/view_page.cpp` place a group's bracket outside
+  its visible subgroups and leave space for the labels on the left.
+- 2026-12-18: `include/vrv/options.h`, `src/options.cpp`, `src/toolkit.cpp`,
+  `include/vrv/svgdevicecontext.h` and `src/svgdevicecontext.cpp` add the opt-in `svgCompactBoxes`.
+- 2026-12-18: `include/vrv/iomusxml.h`, `src/iomusxml.cpp`, `include/vrv/measure.h`, `src/measure.cpp`
+  and `src/setscoredeffunctor.cpp` preserve part display changes across systems. `include/vrv/system.h`,
+  `src/system.cpp`, `src/view_page.cpp` and `src/castofffunctor.cpp` measure the active labels.
+  `include/vrv/options.h` and `src/options.cpp` add the opt-in `instrumentChanges`.
+- 2026-12-18: `include/vrv/clef.h`, `src/clef.cpp`, `src/iomusxml.cpp` and `src/alignfunctor.cpp`
+  preserve a mid-measure clef's location when a held note spans the change.
 - 2026-12-18: release `folio-6.4.1.13`, built with `bash folio/build.sh 13` from the commit that
   adds this line. This build adds the page map, excerpt numbers, system header correction and
   large-score performance changes. Earlier changes shipped in folio-6.4.1.12.
