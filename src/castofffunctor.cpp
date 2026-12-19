@@ -14,6 +14,7 @@
 //----------------------------------------------------------------------------
 
 #include "accid.h"
+#include "bboxdevicecontext.h"
 #include "clef.h"
 #include "div.h"
 #include "doc.h"
@@ -31,6 +32,7 @@
 #include "scoredef.h"
 #include "staff.h"
 #include "staffdef.h"
+#include "view.h"
 #include "vrv.h"
 #include "system.h"
 
@@ -112,6 +114,9 @@ FunctorCode CastOffSystemsFunctor::VisitEnding(Ending *ending)
 // same SMuFL font, accidental advances and margin options as the horizontal layout.
 std::pair<int, int> CastOffSystemsFunctor::SignatureWidths(const ScoreDef *def) const
 {
+    View view;
+    BBoxDeviceContext metrics(&view, 0, 0);
+    metrics.SetResources(&m_doc->GetResources());
     int clefWidth = 0;
     int keyWidth = 0;
     const bool showHidden = m_doc->GetOptions()->m_showHidden.GetValue();
@@ -133,16 +138,22 @@ std::pair<int, int> CastOffSystemsFunctor::SignatureWidths(const ScoreDef *def) 
         if (!showHidden && key->GetVisible() == BOOLEAN_false) continue;
         int right = 0;
         int x = 0;
+        metrics.SetFont(m_doc->GetDrawingSmuflFont(size, false));
         for (const Object *item : key->GetList()) {
             const KeyAccid *accid = vrv_cast<const KeyAccid *>(item);
             const auto symbols = Accid::CreateSymbolStr(accid->GetAccid(), accid->GetEnclose(),
                 staff->GetNotationtype(), &m_doc->GetResources(), accid->GetGlyphNum(), accid->GetGlyphName());
             for (char32_t symbol : symbols) {
+                if (!m_doc->GetResources().GetGlyph(symbol)) continue;
                 right = std::max(right, x + m_doc->GetGlyphRight(symbol, size, false));
-                x += m_doc->GetGlyphAdvX(symbol, size, false);
+                // DrawKeyAccid advances by the rounded text extent, not the truncated glyph advance.
+                TextExtend extent;
+                metrics.GetSmuflTextExtent(std::u32string(1, symbol), &extent);
+                x += extent.m_width;
             }
             x += int(unit * TEMP_KEYSIG_STEP);
         }
+        metrics.ResetFont();
         if (right) keyWidth = std::max(keyWidth, right + margin(KEYSIG));
     }
     return { clefWidth, keyWidth };

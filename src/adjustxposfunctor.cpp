@@ -3,9 +3,12 @@
 // Author:      David Bauer
 // Created:     2023
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: share invariant tie and cross-staff lookups across staves of a measure.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "adjustxposfunctor.h"
+
+#include <unordered_map>
 
 //----------------------------------------------------------------------------
 
@@ -225,6 +228,25 @@ FunctorCode AdjustXPosFunctor::VisitMeasure(Measure *measure)
     Filters filters;
     Filters *previousFilters = this->SetFilters(&filters);
 
+    // Horizontal spacing changes x coordinates, never the ties or membership of an
+    // alignment reference. Do these searches once per measure, not once per staff.
+    m_measureTieEndpoints = measure->GetInternalTieEndpoints();
+    class MeasureCrossStaff : public CrossAlignmentReferenceComparison {
+    public:
+        bool operator()(const Object *object) override
+        {
+            if (!this->MatchesType(object)) return false;
+            const auto [it, inserted] = m_matches.try_emplace(object, false);
+            if (inserted) it->second = CrossAlignmentReferenceComparison::operator()(object);
+            return it->second;
+        }
+
+    private:
+        std::unordered_map<const Object *, bool> m_matches;
+    };
+    MeasureCrossStaff cached;
+    CrossAlignmentReferenceComparison uncached;
+    CrossAlignmentReferenceComparison &matchCrossStaff = (m_staffNs.size() > 2) ? cached : uncached;
     for (auto staffN : m_staffNs) {
         m_minPos = 0;
         m_upcomingMinPos = VRV_UNSET;
@@ -248,11 +270,9 @@ FunctorCode AdjustXPosFunctor::VisitMeasure(Measure *measure)
         ns.push_back(-1);
         ns.push_back(staffN);
         AttNIntegerAnyComparison matchStaff(ALIGNMENT_REFERENCE, ns);
-        CrossAlignmentReferenceComparison matchCrossStaff;
         filters.SetType(Filters::Type::AnyOf);
         filters = { &matchStaff, &matchCrossStaff };
 
-        m_measureTieEndpoints = measure->GetInternalTieEndpoints();
         measure->m_measureAligner.Process(*this);
     }
 
