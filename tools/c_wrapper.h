@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     19/03/2019
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: expose the layout map of source measures.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifdef __cplusplus
@@ -43,6 +44,7 @@ const char *vrvToolkit_getNotatedIdForElement(void *tkPtr, const char *xmlId);
 const char *vrvToolkit_getOptions(void *tkPtr);
 const char *vrvToolkit_getOptionUsageString(void *tkPtr);
 int vrvToolkit_getPageCount(void *tkPtr);
+const char *vrvToolkit_layoutMap(void *tkPtr);
 int vrvToolkit_getPageWithElement(void *tkPtr, const char *xmlId);
 const char *vrvToolkit_getResourcePath(void *tkPtr);
 int vrvToolkit_getScale(void *tkPtr);

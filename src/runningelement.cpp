@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2017
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: allow page numbering to start at an offset.
 // Modified for Folio, 2026-12: AddPageNum returns the rend it adds; AddRunningHead adds a running head.
 /////////////////////////////////////////////////////////////////////////////
 
@@ -122,7 +123,8 @@ void RunningElement::SetCurrentPageNum(const Page *currentPage)
 {
     assert(currentPage);
 
-    int currentNum = currentPage->GetIdx() + 1;
+    const Doc *doc = vrv_cast<const Doc *>(currentPage->GetFirstAncestor(DOC));
+    const int currentNum = currentPage->GetIdx() + (doc ? doc->GetOptions()->m_pageNumberStart.GetValue() : 1);
 
     Num *num = vrv_cast<Num *>(this->FindDescendantByType(NUM));
     if (!num || (num->GetLabel() != "page")) return;

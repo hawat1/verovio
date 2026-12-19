@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2005
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: allow page numbering to start at an offset.
 // Modified for Folio, 2026-12: CastOffDocBase tells CastOffPagesFunctor to break pages at pbs (smart, breaksSmartPb).
 // Modified for Folio, 2026-12: GenerateFolioRunningElements adds page numbers and the running head.
 // Modified for Folio, 2026-12: UpdatePageDrawingSizes sets the text size (option textSize), and the fingering size
@@ -330,7 +331,8 @@ void Doc::GenerateFolioRunningElements()
         default: break;
     }
     const bool hasNumber = (numberHalign != HORIZONTALALIGNMENT_NONE);
-    const bool numberOnFirst = m_options->m_pageNumbersFirst.GetValue();
+    const bool numberOnFirst
+        = m_options->m_pageNumbersFirst.GetValue() || (m_options->m_pageNumberStart.GetValue() > 1);
     const std::string runningHead = m_options->m_runningHead.GetValue();
 
     // Only in an encoded header or footer: under auto, GenerateHeader has already added upstream's own page number,

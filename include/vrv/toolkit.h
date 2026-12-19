@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     17/10/2013
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: expose the layout map of source measures.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_TOOLKIT_H__
@@ -194,6 +195,9 @@ public:
      * @return The number of pages
      */
     int GetPageCount();
+
+    /** Inclusive, zero-based source measure bounds of each system, grouped by page as JSON. */
+    std::string LayoutMap();
 
     ///@}
 

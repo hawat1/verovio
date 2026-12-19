@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2012
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: retain the number of MusicXML bars in a multi-measure rest.
 // Modified for Folio, 2026-12: @width (AttWidth) is the measure's justifiable width (GetEncodedJustifiableWidth).
 // Modified for Folio, 2026-12: a measure can be kept on the same system as the one before it (IsKeptWithPrevious).
 // Modified for Folio, 2026-12: the widths the horizontal layout gave the measure (GetSpacedJustifiableWidth etc.).
@@ -152,6 +153,10 @@ public:
      * Return the index position of the measure in its system parent
      */
     int GetMeasureIdx() const { return Object::GetIdx(); }
+
+    /** MusicXML measures represented by this bar, including those under one multi-rest. */
+    int GetSourceMeasureCount() const { return m_sourceMeasureCount; }
+    void SetSourceMeasureCount(int count) { m_sourceMeasureCount = count; }
 
     /**
      * @name Set and get the left and right barline types
@@ -514,6 +519,7 @@ private:
     ///@{
     int m_spacedJustifiableWidth;
     int m_nonJustifiableWidth;
+    int m_sourceMeasureCount;
     ///@}
 
     /**

@@ -21,6 +21,7 @@ _vrvToolkit_getMIDIValuesForElement
 _vrvToolkit_getNotatedIdForElement
 _vrvToolkit_getOptions
 _vrvToolkit_getPageCount
+_vrvToolkit_layoutMap
 _vrvToolkit_getPageWithElement
 _vrvToolkit_getTimeForElement
 _vrvToolkit_getTimesForElement

@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2005
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: allow page numbering to start at an offset.
 // Modified for Folio, 2026-12-18: add the noteheadShapes option.
 // Modified for Folio, 2026-12-18: expose independent staff groups and the always condense mode.
 // Modified for Folio, 2026-12: option breaksSmartPb.
@@ -669,6 +670,7 @@ public:
     OptionIntMap m_header;
     OptionIntMap m_pageNumbers;
     OptionBool m_pageNumbersFirst;
+    OptionInt m_pageNumberStart;
     OptionString m_runningHead;
     OptionBool m_humType;
     OptionBool m_incip;

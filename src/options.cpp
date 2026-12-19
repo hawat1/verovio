@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2015
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: allow page numbering to start at an offset.
 // Modified for Folio, 2026-12-18: register noteheadShapes for MusicXML import.
 // Modified for Folio, 2026-12-18: register the staffGroups switch and condense=always.
 // Modified for Folio, 2026-12: option breaksSmartPb.
@@ -1071,6 +1072,10 @@ Options::Options()
     m_pageNumbersFirst.SetInfo("Page numbers on page 1", "Also draw the page number of pageNumbers on page 1 (Folio)");
     m_pageNumbersFirst.Init(false);
     this->Register(&m_pageNumbersFirst, "pageNumbersFirst", &m_general);
+
+    m_pageNumberStart.SetInfo("First page number", "Score page number of the first page of this excerpt (Folio)");
+    m_pageNumberStart.Init(1, 1, 1000000);
+    this->Register(&m_pageNumberStart, "pageNumberStart", &m_general);
 
     // Folio
     m_runningHead.SetInfo("Running head",

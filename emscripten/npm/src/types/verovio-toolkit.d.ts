@@ -143,6 +143,8 @@ export class VerovioToolkit {
      * @returns {number} The number of pages
      */
     getPageCount(): number;
+    // Modified for Folio, 2026-12-18: expose the layout map of source measures.
+    layoutMap(): string;
     /**
      * Return the page on which the element is the ID (xml:id) is rendered.
      *

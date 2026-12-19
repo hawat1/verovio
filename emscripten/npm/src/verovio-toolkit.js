@@ -1,4 +1,5 @@
 // @ts-check
+// Modified for Folio, 2026-12-18: expose the layout map of source measures.
 
 import { createEmscriptenProxy } from "./emscripten-proxy.js";
 
@@ -233,6 +234,11 @@ export class VerovioToolkit {
      */
     getPageCount() {
         return this.proxy.getPageCount(this.ptr);
+    }
+
+    /** @returns {string} JSON page and system bounds in original measure order. */
+    layoutMap() {
+        return this.proxy.layoutMap(this.ptr);
     }
 
     /**

@@ -1,3 +1,4 @@
+// Modified for Folio, 2026-12-18: expose the layout map of source measures.
 export const createEmscriptenProxy = (VerovioModule) => {
     return new Proxy({}, {
         get: (target, method) => {
@@ -71,6 +72,7 @@ function getToolkitFunction(VerovioModule, method) {
 
     // int getPageCount(Toolkit *ic)
     mapping.getPageCount = VerovioModule.cwrap("vrvToolkit_getPageCount", "number", ["number"]);
+    mapping.layoutMap = VerovioModule.cwrap("vrvToolkit_layoutMap", "string", ["number"]);
 
     // int getPageWithElement(Toolkit *ic, const char *xmlId)
     mapping.getPageWithElement = VerovioModule.cwrap("vrvToolkit_getPageWithElement", "number", ["number", "string"]);

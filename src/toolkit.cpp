@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     17/10/2013
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: expose the layout map of source measures.
 // Modified for Folio, 2026-12: LoadData calls Doc::GenerateFolioRunningElements after GenerateHeader.
 /////////////////////////////////////////////////////////////////////////////
 
@@ -39,6 +40,7 @@
 #include "note.h"
 #include "options.h"
 #include "page.h"
+#include "pages.h"
 #include "runtimeclock.h"
 #include "scoreorpartelement.h"
 #include "slur.h"
@@ -2032,6 +2034,38 @@ bool Toolkit::RenderToExpansionMapFile(const std::string &filename)
     output << outputString;
 
     return true;
+}
+
+std::string Toolkit::LayoutMap()
+{
+    // Read just the page, system and measure lists. Do not select a drawing page or
+    // walk the notes of a whole movement to learn which measures are visible.
+    jsonxx::Array pages;
+    int ordinal = 0;
+    const Pages *layout = m_doc.GetPages();
+    if (layout) {
+        for (const Object *page : layout->GetChildren()) {
+            if (!page->Is(PAGE)) continue;
+            jsonxx::Array systems;
+            for (const Object *system : page->GetChildren()) {
+                if (!system->Is(SYSTEM)) continue;
+                const int first = ordinal;
+                for (const Object *child : system->GetChildren()) {
+                    if (child->Is(MEASURE)) ordinal += vrv_cast<const Measure *>(child)->GetSourceMeasureCount();
+                }
+                if (ordinal == first) continue;
+                jsonxx::Object range;
+                range << "first" << first << "last" << (ordinal - 1);
+                systems << range;
+            }
+            jsonxx::Object item;
+            item << "systems" << systems;
+            pages << item;
+        }
+    }
+    jsonxx::Object result;
+    result << "pages" << pages;
+    return result.json();
 }
 
 int Toolkit::GetPageCount()

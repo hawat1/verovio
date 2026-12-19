@@ -49,6 +49,17 @@ and "Mark corrections (`markFixes`)"). Each starts with a note naming Folio's ad
 are covered by this paragraph: both were added by Folio on 2026-12-05. Every upstream file Folio changes gets a
 modification note in the file and a line in the change log below.
 
+### Excerpt layout
+
+`layoutMap()` returns a JSON string containing the pages of the current layout, in order.
+Each page has a `systems` array of inclusive, zero-based `first` and `last` source measure
+ordinals. A multi-measure rest covers its full MusicXML interval. A call before loading
+returns `{"pages":[]}`. Reading the map leaves the selected drawing page untouched.
+
+`pageNumberStart` defaults to 1. An excerpt starting on score page 3 shows numbers 3, 4 and
+so on when numbering is enabled. `pageNumbersFirst` suppresses only the score's first page
+number when off.
+
 ### Extra notehead shapes
 
 `noteheadShapes: true` resolves a MusicXML notehead's `smufl` name in the loaded font and its
@@ -89,6 +100,12 @@ The first system and systems with tempo markings follow the existing condense sw
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-18: `src/measure.cpp`, `include/vrv/measure.h` and `src/iomusxml.cpp` preserve multi-rest
+  intervals for `LayoutMap` in `src/toolkit.cpp` and `include/vrv/toolkit.h`. `tools/c_wrapper.cpp`,
+  `tools/c_wrapper.h`, `emscripten/exports.txt` (a symbol list without comment syntax) and the npm
+  `src/emscripten-proxy.js`, `src/verovio-toolkit.js` and `src/types/verovio-toolkit.d.ts` expose it.
+  `src/options.cpp`, `include/vrv/options.h`, `src/doc.cpp` and `src/runningelement.cpp` implement
+  `pageNumberStart`.
 - 2026-12-18: release `folio-6.4.1.12`, built with `bash folio/build.sh 12` from the commit that
   adds this line. This build includes the new noteheads, part grouping and figured-bass changes
   below. Earlier changes shipped in folio-6.4.1.11.

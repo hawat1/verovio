@@ -3,6 +3,7 @@
 // Author:      Rodolfo Zitellini
 // Created:     05/11/2013
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: expose the layout map of source measures.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "c_wrapper.h"
@@ -202,6 +203,13 @@ const char *vrvToolkit_getOptionUsageString(void *tkPtr)
 {
     Toolkit *tk = static_cast<Toolkit *>(tkPtr);
     tk->SetCString(tk->GetOptionUsageString());
+    return tk->GetCString();
+}
+
+const char *vrvToolkit_layoutMap(void *tkPtr)
+{
+    Toolkit *tk = static_cast<Toolkit *>(tkPtr);
+    tk->SetCString(tk->LayoutMap());
     return tk->GetCString();
 }
 

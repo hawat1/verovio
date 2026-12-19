@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2012
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: retain the number of MusicXML bars in a multi-measure rest.
 // Modified for Folio, 2026-12: @width (AttWidth) is the measure's justifiable width (GetEncodedJustifiableWidth).
 // Modified for Folio, 2026-12: Reset clears the flag that keeps the measure with the one before it.
 // Modified for Folio, 2026-12: Reset clears the widths the horizontal layout gave the measure.
@@ -165,6 +166,7 @@ void Measure::Reset()
     m_keptWithPrevious = false;
     m_spacedJustifiableWidth = 0;
     m_nonJustifiableWidth = 0;
+    m_sourceMeasureCount = 1;
 
     m_scoreTimeOnset.clear();
     m_realTimeOnsetMilliseconds.clear();

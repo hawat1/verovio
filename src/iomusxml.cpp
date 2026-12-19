@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin and Klaus Rettinghaus
 // Created:     22/09/2015
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: retain the number of MusicXML bars in a multi-measure rest.
 // Modified for Folio, 2026-12-18: resolve extra notehead shapes and named glyphs.
 // Modified for Folio, 2026-12-18: read multi-staff part symbols independently of enclosing brackets.
 // Modified for Folio, 2026-12-18: with markFixes, match figured-bass extenders to their stops.
@@ -2242,6 +2243,10 @@ bool MusicXmlInput::ReadMusicXmlPart(pugi::xml_node node, Section *section, shor
             Measure *measure = new Measure();
             m_measureCounts[measure] = i;
             this->ReadMusicXmlMeasure(xmlMeasure.node(), section, measure, nbStaves, staffOffset, i);
+            if (const auto rest = m_multiRests.find(i); rest != m_multiRests.end()) {
+                const int last = std::min(rest->second, static_cast<int>(measures.size()) - 1);
+                if (last > i) measure->SetSourceMeasureCount(last - i + 1);
+            }
             // Add the measure to the system - if already there from a previous part we'll just merge the content
             this->AddMeasure(section, measure, i);
         }
