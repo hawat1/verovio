@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2012
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: invalidate the system header when recording a new layout.
 // Modified for Folio, 2026-12-18: retain the number of MusicXML bars in a multi-measure rest.
 // Modified for Folio, 2026-12: @width (AttWidth) is the measure's justifiable width (GetEncodedJustifiableWidth).
 // Modified for Folio, 2026-12: Reset clears the flag that keeps the measure with the one before it.
@@ -152,6 +153,7 @@ void Measure::Reset()
     m_cachedXRel = VRV_UNSET;
     m_cachedOverflow = VRV_UNSET;
     m_cachedWidth = VRV_UNSET;
+    m_cachedHeaderWidth = VRV_UNSET;
     m_cachedNaturalJustifiableWidth = VRV_UNSET;
 
     // by default, we have a single barLine on the right (none on the left)
@@ -266,6 +268,7 @@ void Measure::CacheXRel(bool restore)
     }
     else {
         m_cachedWidth = this->GetWidth();
+        m_cachedHeaderWidth = VRV_UNSET;
         m_cachedOverflow = this->GetDrawingOverflow();
         m_cachedXRel = m_drawingXRel;
         // Folio: the natural justifiable width of the layout the cast-off fills systems from, whose estimated ratio

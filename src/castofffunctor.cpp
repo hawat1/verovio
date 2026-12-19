@@ -3,6 +3,7 @@
 // Author:      David Bauer
 // Created:     2023
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: use the clef and key in force at the first measure of a system.
 // Modified for Folio, 2026-12: with breaksSmartPb, an encoded pb ends the system and starts a new page in smart mode.
 // Modified for Folio, 2026-12: a scoreDef that sets only distances keeps the header width of cast-off.
 // Modified for Folio, 2026-12: in smart mode, a system never starts inside a run of kept measures (new-system="no").
@@ -12,10 +13,14 @@
 
 //----------------------------------------------------------------------------
 
+#include "accid.h"
+#include "clef.h"
 #include "div.h"
 #include "doc.h"
 #include "editorial.h"
 #include "ending.h"
+#include "keyaccid.h"
+#include "keysig.h"
 #include "page.h"
 #include "pageelement.h"
 #include "pagemilestone.h"
@@ -23,7 +28,10 @@
 #include "pb.h"
 #include "sb.h"
 #include "scoreorpartelement.h"
+#include "scoredef.h"
 #include "staff.h"
+#include "staffdef.h"
+#include "vrv.h"
 #include "system.h"
 
 //----------------------------------------------------------------------------
@@ -99,6 +107,119 @@ FunctorCode CastOffSystemsFunctor::VisitEnding(Ending *ending)
     return FUNCTOR_SIBLINGS;
 }
 
+// In an unbroken system each inline change already takes space in its source measure.
+// A new line repeats the current clef and key. Time is printed only at a change. Use the
+// same SMuFL font, accidental advances and margin options as the horizontal layout.
+std::pair<int, int> CastOffSystemsFunctor::SignatureWidths(const ScoreDef *def) const
+{
+    int clefWidth = 0;
+    int keyWidth = 0;
+    const bool showHidden = m_doc->GetOptions()->m_showHidden.GetValue();
+    for (const Object *entry : def->GetList()) {
+        const StaffDef *staff = vrv_cast<const StaffDef *>(entry);
+        if (IsTabType(staff->GetNotationtype())) continue;
+        const int size = staff->HasScale() ? staff->GetScale() : 100;
+        const int unit = m_doc->GetDrawingUnit(size);
+        const auto margin = [this, unit](ClassId id) {
+            return int(unit * (m_doc->GetLeftMargin(id) + m_doc->GetRightMargin(id)));
+        };
+        const Clef *clef = staff->GetCurrentClef();
+        if (clef->HasShape() && (showHidden || clef->GetVisible() != BOOLEAN_false)) {
+            const char32_t glyph = clef->GetClefGlyph(staff->GetNotationtype(), &m_doc->GetResources());
+            if (glyph) clefWidth = std::max(clefWidth, m_doc->GetGlyphWidth(glyph, size, false) + margin(CLEF));
+        }
+
+        const KeySig *key = staff->GetCurrentKeySig();
+        if (!showHidden && key->GetVisible() == BOOLEAN_false) continue;
+        int right = 0;
+        int x = 0;
+        for (const Object *item : key->GetList()) {
+            const KeyAccid *accid = vrv_cast<const KeyAccid *>(item);
+            const auto symbols = Accid::CreateSymbolStr(accid->GetAccid(), accid->GetEnclose(),
+                staff->GetNotationtype(), &m_doc->GetResources(), accid->GetGlyphNum(), accid->GetGlyphName());
+            for (char32_t symbol : symbols) {
+                right = std::max(right, x + m_doc->GetGlyphRight(symbol, size, false));
+                x += m_doc->GetGlyphAdvX(symbol, size, false);
+            }
+            x += int(unit * TEMP_KEYSIG_STEP);
+        }
+        if (right) keyWidth = std::max(keyWidth, right + margin(KEYSIG));
+    }
+    return { clefWidth, keyWidth };
+}
+
+void CastOffSystemsFunctor::PrepareSystemHeaders(System *system)
+{
+    m_useHeaders = false;
+    if (!m_doc->GetOptions()->m_systemHeaders.GetValue()) return;
+    const Measure *first = vrv_cast<const Measure *>(system->GetFirst(MEASURE));
+    if (!first) return;
+    // On a cached layout the short label widths need not be available on the new System.
+    // The measurements belong to the same unbroken layout as the cached measure widths.
+    if (first->GetCachedHeaderWidth() != VRV_UNSET) {
+        m_useHeaders = true;
+        return;
+    }
+
+    // Keep existing breaks outside keyed scores with a subsequent change of meter or key.
+    bool change = false;
+    for (const Object *child : system->GetChildren()) {
+        if (!child->Is(SCOREDEF)) continue;
+        const ScoreDef *def = vrv_cast<const ScoreDef *>(child);
+        if (def->HasKeySigInfo(UNLIMITED_DEPTH) || def->HasMeterSigInfo(UNLIMITED_DEPTH)
+            || def->HasMeterSigGrpInfo(UNLIMITED_DEPTH)) {
+            change = true;
+            break;
+        }
+    }
+    if (!change) return;
+
+    int clefWidth = 0;
+    int keyWidth = 0;
+    bool keyed = false;
+    for (Object *child : system->GetChildren()) {
+        if (!child->Is(MEASURE)) continue;
+        Measure *measure = vrv_cast<Measure *>(child);
+        int inlineClef = 0;
+        int inlineKey = 0;
+        const ScoreDef *def = measure->GetDrawingScoreDef();
+        if (def) {
+            std::tie(clefWidth, keyWidth) = this->SignatureWidths(def);
+            keyed |= (keyWidth > 0);
+            for (const Object *entry : def->GetList()) {
+                const StaffDef *staff = vrv_cast<const StaffDef *>(entry);
+                if (staff->DrawClef()) inlineClef = clefWidth;
+                if (staff->DrawKeySig()) inlineKey = keyWidth;
+            }
+        }
+        // The first measure carries its entire header. Its full label width is needed once.
+        const int width = (measure == first) ? system->GetDrawingLabelsWidth()
+            : system->GetDrawingAbbrLabelsWidth() + clefWidth - inlineClef + keyWidth - inlineKey;
+        measure->SetCachedHeaderWidth(width);
+    }
+    if (!keyed) {
+        for (Object *child : system->GetChildren()) {
+            if (child->Is(MEASURE)) vrv_cast<Measure *>(child)->SetCachedHeaderWidth(VRV_UNSET);
+        }
+    }
+    m_useHeaders = keyed;
+}
+
+int CastOffSystemsFunctor::GetHeaderWidth(const Measure *candidate) const
+{
+    if (!m_useHeaders) return m_currentScoreDefWidth;
+    // The actual first measure can change after moving a kept run or an overflow.
+    const Measure *first = vrv_cast<const Measure *>(m_currentSystem->GetFirst(MEASURE));
+    if (!first) {
+        for (const Object *pending : m_pendingElements) {
+            if (pending->Is(MEASURE)) return vrv_cast<const Measure *>(pending)->GetCachedHeaderWidth();
+        }
+        first = candidate;
+    }
+    const int width = first->GetCachedHeaderWidth();
+    return width == VRV_UNSET ? m_currentScoreDefWidth : width;
+}
+
 FunctorCode CastOffSystemsFunctor::VisitMeasure(Measure *measure)
 {
     const bool hasCache = measure->HasCachedHorizontalLayout();
@@ -131,7 +252,7 @@ FunctorCode CastOffSystemsFunctor::VisitMeasure(Measure *measure)
         }
         // Break it if necessary
         // Folio: but not inside a run of kept measures (smart mode); BreakOutsideRun places that break itself
-        else if ((drawingXRel + width + m_currentScoreDefWidth - m_shift > m_systemWidth)
+        else if ((drawingXRel + width + this->GetHeaderWidth(measure) - m_shift > m_systemWidth)
             && !this->BreakOutsideRun(measure, isLeftoverMeasure)) {
             m_currentSystem = new System();
             m_page->AddChild(m_currentSystem);
@@ -205,7 +326,7 @@ FunctorCode CastOffSystemsFunctor::VisitPb(Pb *pb)
         const int width = lastPendingMeasure->HasCachedHorizontalLayout() ? lastPendingMeasure->GetCachedWidth()
                                                                          : lastPendingMeasure->GetWidth();
         // Folio: not inside a run of kept measures; BreakOutsideRun places that break itself
-        if ((lastPendingMeasure->GetDrawingXRel() + width + m_currentScoreDefWidth - m_shift > m_systemWidth)
+        if ((lastPendingMeasure->GetDrawingXRel() + width + this->GetHeaderWidth(firstPendingMeasure) - m_shift > m_systemWidth)
             && !this->BreakOutsideRun(NULL, false)) {
             m_currentSystem = new System();
             m_page->AddChild(m_currentSystem);
@@ -285,7 +406,8 @@ FunctorCode CastOffSystemsFunctor::VisitSystem(System *system)
     m_page->AddChild(targetSystem);
     m_currentSystem = targetSystem;
 
-    m_shift = -system->GetDrawingLabelsWidth();
+    this->PrepareSystemHeaders(system);
+    m_shift = m_useHeaders ? 0 : -system->GetDrawingLabelsWidth();
     m_currentScoreDefWidth = m_page->m_drawingScoreDef.GetDrawingWidth() + system->GetDrawingAbbrLabelsWidth();
     m_pbBreak = false;
     m_runFirstMeasure = NULL;

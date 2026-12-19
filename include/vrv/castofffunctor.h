@@ -3,6 +3,7 @@
 // Author:      David Bauer
 // Created:     2023
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: measure the header in force at a possible system start.
 // Modified for Folio, 2026-12: with breaksSmartPb, an encoded pb ends the system and starts a new page in smart mode.
 // Modified for Folio, 2026-12: in smart mode, CastOffSystemsFunctor starts no system inside a run of kept measures.
 /////////////////////////////////////////////////////////////////////////////
@@ -110,6 +111,10 @@ private:
     int m_shift;
     // The system width
     int m_systemWidth;
+    void PrepareSystemHeaders(System *system);
+    std::pair<int, int> SignatureWidths(const ScoreDef *def) const;
+    int GetHeaderWidth(const Measure *candidate) const;
+    bool m_useHeaders = false;
     // The current scoreDef width
     int m_currentScoreDefWidth;
     // The pending elements (ScoreDef, Endings, etc.) to be placed at the beginning of a system

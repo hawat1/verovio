@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2011
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: measure clefs in detached score definitions using the document font.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_CLEF_H__
@@ -78,7 +79,7 @@ public:
     /**
      * Retrieves the appropriate SMuFL code for a data_CLEFSHAPE
      */
-    char32_t GetClefGlyph(const data_NOTATIONTYPE notationType) const;
+    char32_t GetClefGlyph(const data_NOTATIONTYPE notationType, const Resources *resources = NULL) const;
 
     //----------//
     // Functors //

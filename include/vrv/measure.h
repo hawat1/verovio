@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2012
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: cache system header widths alongside natural widths.
 // Modified for Folio, 2026-12-18: retain the number of MusicXML bars in a multi-measure rest.
 // Modified for Folio, 2026-12: @width (AttWidth) is the measure's justifiable width (GetEncodedJustifiableWidth).
 // Modified for Folio, 2026-12: a measure can be kept on the same system as the one before it (IsKeptWithPrevious).
@@ -265,9 +266,12 @@ public:
     ///@{
     int GetCachedWidth() const { return m_cachedWidth; }
     int GetCachedOverflow() const { return m_cachedOverflow; }
+    int GetCachedHeaderWidth() const { return m_cachedHeaderWidth; }
+    void SetCachedHeaderWidth(int width) { m_cachedHeaderWidth = width; }
     void ResetCachedWidth()
     {
         m_cachedWidth = VRV_UNSET;
+        m_cachedHeaderWidth = VRV_UNSET;
         // Folio: the natural justifiable width of the cached layout (svgLayoutData)
         m_cachedNaturalJustifiableWidth = VRV_UNSET;
     }
@@ -468,6 +472,7 @@ protected:
     int m_cachedWidth;
     // Folio: the natural justifiable width of the cached layout (svgLayoutData)
     int m_cachedNaturalJustifiableWidth;
+    int m_cachedHeaderWidth = VRV_UNSET;
     ///@}
 
 private:

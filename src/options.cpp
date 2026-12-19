@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2015
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: register systemHeaders.
 // Modified for Folio, 2026-12-18: allow page numbering to start at an offset.
 // Modified for Folio, 2026-12-18: register noteheadShapes for MusicXML import.
 // Modified for Folio, 2026-12-18: register the staffGroups switch and condense=always.
@@ -1240,6 +1241,10 @@ Options::Options()
     m_staffGroups.SetInfo("Staff groups", "Keep multi-staff parts together and draw their MusicXML symbols (Folio)");
     m_staffGroups.Init(false);
     this->Register(&m_staffGroups, "staffGroups", &m_general);
+
+    m_systemHeaders.SetInfo("System headers", "Fit the key and clef in force after changes of key or meter (Folio)");
+    m_systemHeaders.Init(false);
+    this->Register(&m_systemHeaders, "systemHeaders", &m_general);
 
     m_svgContentBoundingBoxes.SetInfo("Svg content bounding boxes", "Include content bounding boxes in SVG output");
     m_svgContentBoundingBoxes.Init(false);

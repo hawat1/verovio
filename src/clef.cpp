@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2011
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: allow document resources for detached score definitions.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "clef.h"
@@ -129,9 +130,9 @@ int Clef::GetClefLocOffset() const
 // Static methods for Clef
 //----------------------------------------------------------------------------
 
-char32_t Clef::GetClefGlyph(const data_NOTATIONTYPE notationtype) const
+char32_t Clef::GetClefGlyph(const data_NOTATIONTYPE notationtype, const Resources *resources) const
 {
-    const Resources *resources = this->GetDocResources();
+    if (!resources) resources = this->GetDocResources();
     const bool clefChange = (this->GetAlignment() && (this->GetAlignment()->GetType() == ALIGNMENT_CLEF));
     if (!resources) return 0;
 
