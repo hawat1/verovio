@@ -11,6 +11,26 @@ below.
 Folio installs the npm package this branch builds, attached to a GitHub release on this fork. Folio's app
 build never compiles C++.
 
+### Matching paint order on screen and on paper
+
+With `markFixes`, the stroke that continues a line is drawn behind its label in
+an export as well as on screen. This keeps the label legible when a trill,
+pedal or text line overlaps it. The result is independent of whether the SVG
+carries the editor's bounding boxes.
+
+### Checking internal searches
+
+The native test compares the order, results and visited nodes of all three
+optimized searches with the general traversal. It covers forward and reverse
+searches, depth limits, hidden staves, editorial elements, ossias and changes
+to existing filter values. From the root of this repository, run
+
+```sh
+cmake -S folio/tests -B /tmp/folio-checks -DCMAKE_BUILD_TYPE=Release -DNO_HUMDRUM_SUPPORT=ON
+cmake --build /tmp/folio-checks --target search-check
+(cd /tmp/folio-checks && ctest --output-on-failure)
+```
+
 ### Lines across multi-measure rests
 
 A crescendo, bracket, trill or text line can span a multi-measure rest and continue
@@ -135,6 +155,17 @@ The first system and systems with tempo markings follow the existing condense sw
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-19 — Release `folio-6.4.1.18` builds with `bash folio/build.sh 18` from the
+  commit that adds this entry. Earlier changes shipped in folio-6.4.1.17.
+- 2026-12-19 — `include/vrv/object.h` and `src/object.cpp` use a direct traversal for
+  the three internal descendant searches that dispatch to VisitObject. They
+  keep the same visibility, depth, direction and early-stop behavior.
+  Regression coverage lives in `folio/tests`.
+- 2026-12-19 — `include/vrv/comparison.h` checks the kind of each comparison once
+  when adding it to a filter. Each object still sees the current criterion.
+- 2026-12-19 — `include/vrv/svgdevicecontext.h`, `src/svgdevicecontext.cpp` and
+  `src/toolkit.cpp` keep a resumed graphic's insertion point with `markFixes`
+  when an export omits the bounding boxes.
 - 2026-12-19 — Release `folio-6.4.1.17` builds with `bash folio/build.sh 17` from the
   commit that adds this entry. Earlier changes shipped in folio-6.4.1.16.
 - 2026-12-19 — `src/iomusxml.cpp` pairs words, dynamics and detached dashes with
