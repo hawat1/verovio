@@ -3,6 +3,7 @@
 // Author:      David Bauer
 // Created:     2023
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-19: adjust tuplet placement from the innermost group out.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_ADJUSTTUPLETSYFUNCTOR_H__
@@ -32,13 +33,13 @@ public:
     /*
      * Abstract base implementation
      */
-    bool ImplementsEndInterface() const override { return false; }
+    bool ImplementsEndInterface() const override { return true; }
 
     /*
      * Functor interface
      */
     ///@{
-    FunctorCode VisitTuplet(Tuplet *tuplet) override;
+    FunctorCode VisitTupletEnd(Tuplet *tuplet) override;
     ///@}
 
 protected:

@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin and Klaus Rettinghaus
 // Created:     22/09/2015
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-19: read simultaneous nested tuplets with separate ratios and ends.
 // Modified for Folio, 2026-12-18: follow changes to MusicXML instrument names at system starts.
 // Modified for Folio, 2026-12-18: place a mid-bar piano clef at its MusicXML onset across held notes.
 // Modified for Folio, 2026-12-18: skip empty notation queries and repeated part and measure searches.
@@ -67,6 +68,8 @@
 //----------------------------------------------------------------------------
 
 #include <cassert>
+#include <climits>
+#include <cmath>
 #include <numeric>
 #include <regex>
 #include <sstream>
@@ -4917,10 +4920,9 @@ void MusicXmlInput::ReadMusicXmlNote(
         }
     }
 
-    // tuplet end
-    pugi::xpath_node tupletEnd
-        = hasNotations ? node.select_node("notations/tuplet[@type='stop']") : pugi::xpath_node();
-    if (tupletEnd) {
+    // A single note can finish both the inner and the surrounding tuplet.
+    const auto tupletStops = allNotations("notations/tuplet[@type='stop']");
+    for (size_t i = 0; i < tupletStops.size(); ++i) {
         this->RemoveLastFromStack(TUPLET, layer);
     }
 
@@ -5317,10 +5319,13 @@ bool MusicXmlInput::ReadMusicXmlBeamsAndTuplets(const pugi::xml_node &node, Laye
     // neighbouring tuplets. Ordinary notes never build a vector of the measure.
     pugi::xpath_node beamStart;
     if (node.child("beam")) beamStart = node.select_node("beam[@number='1' and text()='begin']");
-    pugi::xpath_node tupletStart;
-    if (node.child("notations")) tupletStart = node.select_node("notations/tuplet[@type='start']");
+    pugi::xpath_node_set starts;
+    if (node.child("notations") && !isChord) {
+        starts = node.select_nodes("notations/tuplet[@type='start']");
+        if (starts.size() > 1) starts.sort();
+    }
     if (!beamStart) {
-        if (tupletStart && !isChord) ReadMusicXmlTupletStart(node, tupletStart.node(), layer);
+        for (const auto &start : starts) this->ReadMusicXmlTupletStart(node, start.node(), layer);
         return true;
     }
     pugi::xpath_node currentMeasure = node.select_node("ancestor::measure");
@@ -5330,22 +5335,31 @@ bool MusicXmlInput::ReadMusicXmlBeamsAndTuplets(const pugi::xml_node &node, Laye
 
     const auto measureNodeChildren = currentMeasure.node().children();
     std::vector<pugi::xml_node> currentMeasureNodes(measureNodeChildren.begin(), measureNodeChildren.end());
-    // in case note is a start of both beam and tuplet - need to figure which one is longer
-    if (tupletStart) {
-        const auto beamEndIterator = std::find(currentMeasureNodes.begin(), currentMeasureNodes.end(), beamEnd);
-        const auto tupletEndIterator = std::find(currentMeasureNodes.begin(), currentMeasureNodes.end(), tupletEnd);
-
-        // find distance between iterator, i.e. whether beam or tuplet ends first.
-        // Negative number - beam ends first, positive - tuplet, zero - both are of the same length
-        const int distance = static_cast<int>(std::distance(beamEndIterator, tupletEndIterator));
-        if (distance > 0) {
-            if (!isChord) ReadMusicXmlTupletStart(node, tupletStart.node(), layer);
-            this->ReadMusicXmlBeamStart(node, beamStart.node(), layer);
+    // The outer tuplet can outlast the beam while the inner one fits inside it.
+    // Open in written order, inserting the beam just outside the first tuplet
+    // whose matching stop falls on or before the beam end.
+    if (!starts.empty()) {
+        bool opened = false;
+        for (const auto &start : starts) {
+            pugi::xml_node end = tupletEnd;
+            if (starts.size() > 1) {
+                const int number = start.node().attribute("number").as_int(1);
+                end = pugi::xml_node();
+                for (auto next = node; next && !end; next = next.next_sibling("note")) {
+                    if (next.child("voice").text().as_int(1) != node.child("voice").text().as_int(1)) continue;
+                    for (const auto &stop : next.select_nodes("notations/tuplet[@type='stop']")) {
+                        if (stop.node().attribute("number").as_int(1) == number) end = next;
+                    }
+                }
+            }
+            if (!opened && std::find(currentMeasureNodes.begin(), currentMeasureNodes.end(), end)
+                    <= std::find(currentMeasureNodes.begin(), currentMeasureNodes.end(), beamEnd)) {
+                this->ReadMusicXmlBeamStart(node, beamStart.node(), layer);
+                opened = true;
+            }
+            this->ReadMusicXmlTupletStart(node, start.node(), layer);
         }
-        else {
-            this->ReadMusicXmlBeamStart(node, beamStart.node(), layer);
-            if (!isChord) ReadMusicXmlTupletStart(node, tupletStart.node(), layer);
-        }
+        if (!opened) this->ReadMusicXmlBeamStart(node, beamStart.node(), layer);
     }
     // If note is a start of the beam only - check if there is a tuplet starting/ending in the span of
     // the whole duration of this beam
@@ -5401,14 +5415,82 @@ void MusicXmlInput::ReadMusicXmlTupletStart(const pugi::xml_node &node, const pu
     this->SetMarkID(tuplet, node, tupletStart);
     this->AddLayerElement(layer, tuplet);
     m_elementStackMap.at(layer).push_back(tuplet);
-    short int num = node.select_node("time-modification/actual-notes").node().text().as_int();
-    short int numbase = node.select_node("time-modification/normal-notes").node().text().as_int();
-    if (tupletStart.first_child()) {
-        num = tupletStart.select_node("tuplet-actual/tuplet-number").node().text().as_int();
-        numbase = tupletStart.select_node("tuplet-normal/tuplet-number").node().text().as_int();
+    // A time-modification is the aggregate duration ratio. The written
+    // tuplet numbers, when supplied, describe this level alone.
+    const pugi::xml_node modification = node.child("time-modification");
+    int num = modification.child("actual-notes").text().as_int();
+    int numbase = modification.child("normal-notes").text().as_int();
+    const auto readLevel = [](pugi::xml_node mark, const char *side) {
+        return mark.child(side).child("tuplet-number").text().as_int();
+    };
+    const int actual = readLevel(tupletStart, "tuplet-actual");
+    const int normal = readLevel(tupletStart, "tuplet-normal");
+    const auto factorOut = [&](int other, int otherBase) {
+        if (other <= 0 || otherBase <= 0 || num <= 0 || numbase <= 0) return;
+        if (num % other == 0 && numbase % otherBase == 0) {
+            num /= other;
+            numbase /= otherBase;
+        }
+        else {
+            // Some exporters reduce the product before writing it.
+            const long long n = static_cast<long long>(num) * otherBase;
+            const long long d = static_cast<long long>(numbase) * other;
+            const auto g = std::gcd(n, d);
+            if (n / g > SHRT_MAX || d / g > SHRT_MAX) return;
+            num = n / g;
+            numbase = d / g;
+        }
+    };
+    if (!actual || !normal) {
+        const Tuplet *parent = vrv_cast<const Tuplet *>(tuplet->GetFirstAncestor(TUPLET));
+        if (parent) {
+            factorOut(parent->GetNum(), parent->GetNumbase());
+        }
+        else if (const auto inner = tupletStart.select_node("following-sibling::tuplet[@type='start']").node()) {
+            const int innerNum = readLevel(inner, "tuplet-actual");
+            const int innerBase = readLevel(inner, "tuplet-normal");
+            if (innerNum && innerBase) {
+                factorOut(innerNum, innerBase);
+            }
+            else {
+                // Without either level's numbers, the first note beyond the
+                // inner stop has the outer ratio, unless both stop together.
+                const int outerNo = tupletStart.attribute("number").as_int(1);
+                const int innerNo = inner.attribute("number").as_int(1);
+                bool closed = false, finished = false, found = false;
+                for (auto next = node; next && !finished; next = next.next_sibling("note")) {
+                    if (next.child("voice").text().as_int(1) != node.child("voice").text().as_int(1)
+                        || next.child("grace") || next.child("chord")) continue;
+                    if (closed) {
+                        const pugi::xml_node ratio = next.child("time-modification");
+                        if (ratio && !next.select_node("notations/tuplet[@type='start']")) {
+                            num = ratio.child("actual-notes").text().as_int(num);
+                            numbase = ratio.child("normal-notes").text().as_int(numbase);
+                            found = true;
+                        }
+                        break;
+                    }
+                    for (const auto &stop : next.select_nodes("notations/tuplet[@type='stop']")) {
+                        const int number = stop.node().attribute("number").as_int(1);
+                        if (number == innerNo) closed = true;
+                        if (number == outerNo) finished = true;
+                    }
+                }
+                if (!found && num > 0 && numbase > 0) {
+                    const int n = std::sqrt(num);
+                    const int d = std::sqrt(numbase);
+                    if ((n * n == num) && (d * d == numbase)) {
+                        num = n;
+                        numbase = d;
+                    }
+                }
+            }
+        }
     }
-    if (num) tuplet->SetNum(num);
-    if (numbase) tuplet->SetNumbase(numbase);
+    if (actual > 0) num = actual;
+    if (normal > 0) numbase = normal;
+    if (num > 0 && num <= SHRT_MAX) tuplet->SetNum(num);
+    if (numbase > 0 && numbase <= SHRT_MAX) tuplet->SetNumbase(numbase);
     tuplet->SetNumPlace(tuplet->AttTupletVis::StrToStaffrelBasic(tupletStart.attribute("placement").as_string()));
     tuplet->SetBracketPlace(tuplet->AttTupletVis::StrToStaffrelBasic(tupletStart.attribute("placement").as_string()));
     tuplet->SetNumFormat(ConvertTupletNumberValue(tupletStart.attribute("show-number").as_string()));

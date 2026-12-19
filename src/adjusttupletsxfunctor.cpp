@@ -3,6 +3,7 @@
 // Author:      David Bauer
 // Created:     2023
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-19: position each tuplet number and bracket inside nested groups.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "adjusttupletsxfunctor.h"
@@ -27,19 +28,19 @@ FunctorCode AdjustTupletsXFunctor::VisitTuplet(Tuplet *tuplet)
 {
     // Nothing to do if there is no number
     if (!tuplet->HasNum()) {
-        return FUNCTOR_SIBLINGS;
+        return FUNCTOR_CONTINUE;
     }
 
     const bool showHidden = (m_doc->GetOptions()->m_showHidden.GetValue());
 
     // Nothing to do if the bracket and the num are not visible
     if (!showHidden && (tuplet->GetBracketVisible() == BOOLEAN_false) && (tuplet->GetNumVisible() == BOOLEAN_false)) {
-        return FUNCTOR_SIBLINGS;
+        return FUNCTOR_CONTINUE;
     }
 
     // Nothing we can do if the pointers to the left and right are not set
     if (!tuplet->GetDrawingLeft() || !tuplet->GetDrawingRight()) {
-        return FUNCTOR_SIBLINGS;
+        return FUNCTOR_CONTINUE;
     }
 
     assert(tuplet->GetDrawingBracketPos() != STAFFREL_basic_NONE);
@@ -104,7 +105,7 @@ FunctorCode AdjustTupletsXFunctor::VisitTuplet(Tuplet *tuplet)
         }
     }
 
-    return FUNCTOR_SIBLINGS;
+    return FUNCTOR_CONTINUE;
 }
 
 } // namespace vrv

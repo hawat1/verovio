@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2011
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-19: combine the duration ratios of the inner and outer tuplets.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "layerelement.h"
@@ -704,6 +705,16 @@ Fraction LayerElement::GetAlignmentDuration(
                 // Adjust VRV_UNSET and 0 - which is not valid in MEI anyway
                 num = std::max(1, num);
                 numbase = std::max(1, numbase);
+                // Each ancestor contributes its own ratio. A malformed deep
+                // tree must not cause signed overflow in the alignment clock.
+                for (const Tuplet *outer = vrv_cast<const Tuplet *>(tuplet->GetFirstAncestor(TUPLET)); outer;
+                     outer = vrv_cast<const Tuplet *>(outer->GetFirstAncestor(TUPLET))) {
+                    const int n = std::max(1, static_cast<int>(outer->GetNum()));
+                    const int d = std::max(1, static_cast<int>(outer->GetNumbase()));
+                    if (num > INT_MAX / n || numbase > INT_MAX / d) break;
+                    num *= n;
+                    numbase *= d;
+                }
             }
         }
         const DurationInterface *duration = this->GetDurationInterface();

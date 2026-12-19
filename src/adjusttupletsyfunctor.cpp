@@ -3,6 +3,7 @@
 // Author:      David Bauer
 // Created:     2023
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-19: align the inner bracket and make room above it for the outer one.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "adjusttupletsyfunctor.h"
@@ -27,22 +28,22 @@ namespace vrv {
 
 AdjustTupletsYFunctor::AdjustTupletsYFunctor(Doc *doc) : DocFunctor(doc) {}
 
-FunctorCode AdjustTupletsYFunctor::VisitTuplet(Tuplet *tuplet)
+FunctorCode AdjustTupletsYFunctor::VisitTupletEnd(Tuplet *tuplet)
 {
     // Nothing to do if there is no number
     if (!tuplet->HasNum()) {
-        return FUNCTOR_SIBLINGS;
+        return FUNCTOR_CONTINUE;
     }
 
     const bool showHidden = (m_doc->GetOptions()->m_showHidden.GetValue());
 
     // Nothing to do if the bracket and the num are not visible
     if (!showHidden && (tuplet->GetBracketVisible() == BOOLEAN_false) && (tuplet->GetNumVisible() == BOOLEAN_false)) {
-        return FUNCTOR_SIBLINGS;
+        return FUNCTOR_CONTINUE;
     }
 
     if (!tuplet->GetDrawingLeft() || !tuplet->GetDrawingRight()) {
-        return FUNCTOR_SIBLINGS;
+        return FUNCTOR_CONTINUE;
     }
 
     Staff *staff = tuplet->GetAncestorStaff();
@@ -55,7 +56,45 @@ FunctorCode AdjustTupletsYFunctor::VisitTuplet(Tuplet *tuplet)
 
     this->AdjustTupletNumY(tuplet, relevantStaff);
 
-    return FUNCTOR_SIBLINGS;
+    // Inside-out traversal gives the final position of every contained digit
+    // and hook. Leave at least two spaces between levels on the same side.
+    const auto inside = tuplet->FindAllDescendantsByType(TUPLET);
+    if (inside.empty()) return FUNCTOR_CONTINUE;
+    const int gap = 2 * m_doc->GetDrawingDoubleUnit(relevantStaff->m_drawingStaffSize);
+    const auto lift = [&](data_STAFFREL_basic side, int a, int b) {
+        const int sign = (side == STAFFREL_basic_above) ? 1 : -1;
+        const int edge = std::min(sign * a, sign * b);
+        int offset = 0;
+        for (Object *descendant : inside) {
+            auto *inner = vrv_cast<Tuplet *>(descendant);
+            if (!inner->GetDrawingLeft() || !inner->GetDrawingRight()) continue;
+            if (inner->GetDrawingBracketPos() == side) {
+                if (auto *bracket = vrv_cast<TupletBracket *>(inner->GetFirst(TUPLET_BRACKET))) {
+                    const int end = std::max(sign * bracket->GetDrawingYLeft(), sign * bracket->GetDrawingYRight());
+                    offset = std::max(offset, gap + end - edge);
+                }
+            }
+            if (inner->GetDrawingNumPos() == side) {
+                if (auto *number = vrv_cast<TupletNum *>(inner->GetFirst(TUPLET_NUM))) {
+                    offset = std::max(offset, gap + sign * number->GetDrawingYMid() - edge);
+                }
+            }
+        }
+        return sign * offset;
+    };
+    int shift = 0;
+    if (auto *bracket = vrv_cast<TupletBracket *>(tuplet->GetFirst(TUPLET_BRACKET))) {
+        shift = lift(tuplet->GetDrawingBracketPos(), bracket->GetDrawingYLeft(), bracket->GetDrawingYRight());
+        bracket->SetDrawingYRel(bracket->GetDrawingYRel() + shift);
+    }
+    if (auto *number = vrv_cast<TupletNum *>(tuplet->GetFirst(TUPLET_NUM))) {
+        if (!number->GetAlignedBracket()) {
+            shift = lift(tuplet->GetDrawingNumPos(), number->GetDrawingYMid(), number->GetDrawingYMid());
+        }
+        number->SetDrawingYRel(number->GetDrawingYRel() + shift);
+    }
+
+    return FUNCTOR_CONTINUE;
 }
 
 void AdjustTupletsYFunctor::AdjustTupletBracketY(Tuplet *tuplet, const Staff *staff) const
@@ -385,7 +424,7 @@ FunctorCode AdjustTupletWithSlursFunctor::VisitTuplet(Tuplet *tuplet)
 {
     TupletBracket *tupletBracket = vrv_cast<TupletBracket *>(tuplet->GetFirst(TUPLET_BRACKET));
     if (!tupletBracket || tuplet->GetInnerSlurs().empty()) {
-        return FUNCTOR_SIBLINGS;
+        return FUNCTOR_CONTINUE;
     }
     TupletNum *tupletNum = vrv_cast<TupletNum *>(tuplet->GetFirst(TUPLET_NUM));
 
@@ -431,7 +470,7 @@ FunctorCode AdjustTupletWithSlursFunctor::VisitTuplet(Tuplet *tuplet)
         if (tupletNum) tupletNum->SetDrawingYRel(tupletNum->GetDrawingYRel() + sign * tupletShift);
     }
 
-    return FUNCTOR_SIBLINGS;
+    return FUNCTOR_CONTINUE;
 }
 
 } // namespace vrv
