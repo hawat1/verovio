@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2011
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: place a mid-bar piano clef at its MusicXML onset across held notes.
 // Modified for Folio, 2026-12-18: allow document resources for detached score definitions.
 /////////////////////////////////////////////////////////////////////////////
 
@@ -81,6 +82,7 @@ void Clef::Reset()
     this->ResetStaffIdent();
     this->ResetTypography();
     this->ResetVisibility();
+    m_changeTime = 0;
 }
 
 int Clef::GetClefLocOffset() const

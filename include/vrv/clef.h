@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2011
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: place a mid-bar piano clef at its MusicXML onset across held notes.
 // Modified for Folio, 2026-12-18: measure clefs in detached score definitions using the document font.
 /////////////////////////////////////////////////////////////////////////////
 
@@ -72,6 +73,10 @@ public:
      */
     int GetClefLocOffset() const;
 
+    /** Within a multi-staff MusicXML measure, a clef can start while the target layer sustains a note. */
+    void SetChangeTime(Fraction time) { m_changeTime = time; }
+    Fraction GetChangeTime() const { return m_changeTime; }
+
     //----------------//
     // Static methods //
     //----------------//
@@ -96,11 +101,7 @@ public:
     ///@}
 
 private:
-    //
-public:
-    //
-private:
-    //
+    Fraction m_changeTime;
 };
 
 } // namespace vrv

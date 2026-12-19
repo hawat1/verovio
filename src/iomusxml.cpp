@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin and Klaus Rettinghaus
 // Created:     22/09/2015
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: place a mid-bar piano clef at its MusicXML onset across held notes.
 // Modified for Folio, 2026-12-18: skip empty notation queries and repeated part and measure searches.
 // Modified for Folio, 2026-12-18: retain the number of MusicXML bars in a multi-measure rest.
 // Modified for Folio, 2026-12-18: resolve extra notehead shapes and named glyphs.
@@ -412,6 +413,7 @@ void MusicXmlInput::InsertClefToLayer(Staff *staff, Layer *layer, Clef *clef, in
         else {
             clefToAdd = new Clef();
             clefToAdd->SetSameas("#" + clef->GetID());
+            clefToAdd->SetChangeTime(clef->GetChangeTime());
         }
 
         // In case scoreOnset is 0 - add clef before the first element
@@ -2511,6 +2513,12 @@ void MusicXmlInput::ReadMusicXmlAttributes(pugi::xml_node node, Section *section
         assert(staff);
         Clef *meiClef = ConvertClef(clef);
         if (meiClef) {
+            // Remember the divisions here. By the time the clef queue is processed another
+            // part may have changed divisions. Keep barline changes in the preceding measure.
+            if (m_doc->GetOptions()->m_markFixes.GetValue() && m_durTotal > 0 && m_ppq > 0
+                && measure->GetChildCount(STAFF) > 1) {
+                meiClef->SetChangeTime(Fraction(m_durTotal, m_ppq) * Fraction(DURATION_4));
+            }
             const bool afterBarline = clef.attribute("after-barline").as_bool();
             m_clefChangeQueue.push_back(musicxml::ClefChange(
                 m_measureCounts.at(measure), staff, m_currentLayer, meiClef, m_durTotal, afterBarline));

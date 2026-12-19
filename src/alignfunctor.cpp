@@ -3,6 +3,7 @@
 // Author:      David Bauer
 // Created:     2023
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: place a mid-bar piano clef at its MusicXML onset across held notes.
 // Modified for Folio, 2026-12: AlignMeasuresFunctor gives a measure its encoded @width as its justifiable width.
 // Modified for Folio, 2026-12: AlignSystemsFunctor places a system at its system distance (scoreDef@spacing.system).
 // Modified for Folio, 2026-12: AlignMeasuresFunctor records the widths before justification (svgLayoutData).
@@ -13,6 +14,7 @@
 //----------------------------------------------------------------------------
 
 #include "chord.h"
+#include "clef.h"
 #include "cursor.h"
 #include "div.h"
 #include "doc.h"
@@ -391,7 +393,14 @@ FunctorCode AlignHorizontallyFunctor::VisitLayerElement(LayerElement *layerEleme
             m_measureAligner->SetMaxTime(m_time + duration);
         }
 
-        layerElement->SetAlignment(m_measureAligner->GetAlignmentAtTime(m_time, type));
+        // A held note stays intact. Only the clef aligns at the original onset.
+        // The layer clock must still point to the end of the sounding note.
+        Fraction time = m_time;
+        if (type == ALIGNMENT_CLEF) {
+            const Fraction changeTime = vrv_cast<Clef *>(layerElement)->GetChangeTime();
+            if (changeTime > 0 && changeTime < time) time = changeTime;
+        }
+        layerElement->SetAlignment(m_measureAligner->GetAlignmentAtTime(time, type));
         assert(layerElement->GetAlignment());
     }
 
