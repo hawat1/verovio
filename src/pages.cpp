@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2018/02/15
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: pageRangeAfter lets the caller defer layout of later pages.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "pages.h"
@@ -15,6 +16,7 @@
 
 #include "doc.h"
 #include "functor.h"
+#include "options.h"
 #include "page.h"
 #include "scoreorpartelement.h"
 #include "staff.h"
@@ -164,6 +166,13 @@ void PageRange::SetAsFocus(Page *page)
     }
 
     this->AddChild(m_focusPage);
+
+    // Folio: earlier pages set up incoming spans. Later pages can wait for their own render request.
+    if (!m_doc->GetOptions()->m_pageRangeAfter.GetValue()) {
+        m_pageBefore.clear();
+        m_pageAfter.clear();
+        return;
+    }
 
     // Find the furthest element in l1 (earliest in v1)
     auto furthestAfter = pages.begin();

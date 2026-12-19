@@ -8,6 +8,7 @@
 // Modified for Folio, 2026-12: options pageNumbers, pageNumbersFirst and runningHead.
 // Modified for Folio, 2026-12: option markFixes.
 // Modified for Folio, 2026-12: option textSize.
+// Modified for Folio, 2026-12: option pageRangeAfter.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_OPTIONS_H__
@@ -699,6 +700,7 @@ public:
     OptionBool m_svgBoundingBoxes;
     OptionBool m_svgLayoutData;
     OptionBool m_markFixes;
+    OptionBool m_pageRangeAfter;
     OptionBool m_svgContentBoundingBoxes;
     OptionString m_svgCss;
     OptionBool m_svgViewBox;

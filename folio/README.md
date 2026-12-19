@@ -11,6 +11,13 @@ below.
 Folio installs the npm package this branch builds, attached to a GitHub release on this fork. Folio's app
 build never compiles C++.
 
+### Page layout during editing
+
+The default `pageRangeAfter: true` lays out every page reached by a span crossing the requested page.
+Setting it to `false` keeps the preceding pages needed by incoming spans and defers the later pages until
+they are requested. This lets an editor redraw the visible page of a long slur without preparing the
+rest of the score after every keystroke. The setting leaves the score, line breaks and page count intact.
+
 ## License
 
 Verovio is licensed under the GNU Lesser General Public License, version 3 only (LGPL-3.0-only). This branch
