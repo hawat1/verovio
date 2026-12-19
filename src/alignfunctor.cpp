@@ -371,6 +371,7 @@ FunctorCode AlignHorizontallyFunctor::VisitLayerElement(LayerElement *layerEleme
     else if (layerElement->Is(GRACEGRP)) {
         vrv_cast<GraceGrp *>(layerElement)->SetAnchor(nullptr, 0);
         return FUNCTOR_CONTINUE;
+    }
     else if (layerElement->IsGraceNote()) {
         type = ALIGNMENT_GRACENOTE;
     }
