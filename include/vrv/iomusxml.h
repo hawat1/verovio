@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin and Klaus Rettinghaus
 // Created:     22/09/2015
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: remember source measures and the last staff definition during import.
 // Modified for Folio, 2026-12-18: remember open figured-bass lines within a part.
 // Modified for Folio, 2026-12: SetIDFromNode(s) and m_assignedIDs keep MusicXML ids on direction elements.
 // Modified for Folio, 2026-12: offset helpers; slur and hairpin stops keep their node to give their offsets later.
@@ -72,6 +73,7 @@ class Pedal;
 class ScoreDef;
 class Section;
 class Slur;
+class StaffDef;
 class StaffGrp;
 class Tempo;
 class Tie;
@@ -923,6 +925,9 @@ private:
     std::vector<std::pair<Arpeg *, musicxml::OpenArpeggio>> m_ArpeggioStack;
     /* a map for the measure counts storing the index of each measure created */
     std::map<Measure *, int> m_measureCounts;
+    // The canonical measure of each source ordinal and the current part's most recent staff definition.
+    std::vector<Measure *> m_sourceMeasures;
+    StaffDef *m_noteStaffDef = NULL;
     /* Key changes after the initial staff definitions, by measure position and staff number (Folio). */
     std::map<int, musicxml::WrittenKeys> m_writtenKeys;
     /* measure rests */

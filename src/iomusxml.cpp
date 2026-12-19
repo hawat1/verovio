@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin and Klaus Rettinghaus
 // Created:     22/09/2015
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: skip empty notation queries and repeated part and measure searches.
 // Modified for Folio, 2026-12-18: retain the number of MusicXML bars in a multi-measure rest.
 // Modified for Folio, 2026-12-18: resolve extra notehead shapes and named glyphs.
 // Modified for Folio, 2026-12-18: read multi-staff part symbols independently of enclosing brackets.
@@ -475,24 +476,26 @@ void MusicXmlInput::AddMeasure(Section *section, Measure *measure, int i)
     if (section->GetChildCount(MEASURE) <= i - GetMrestMeasuresCountBeforeIndex(i)) {
         section->AddChild(measure);
         contentMeasure = measure;
+        if (m_sourceMeasures.size() <= size_t(i)) m_sourceMeasures.resize(i + 1);
+        m_sourceMeasures[i] = measure;
     }
     // otherwise copy the content to the corresponding existing measure
     else {
-        Measure *existingMeasure = NULL;
-        // Search by measure number first
-        ListOfObjects matchingMeasures;
-        AttNNumberLikeComparison comparisonMeasure(MEASURE, measure->GetN());
-        section->FindAllDescendantsByComparison(&matchingMeasures, &comparisonMeasure, 1);
-        // For now take the first match
-        if (!matchingMeasures.empty()) {
-            existingMeasure = vrv_cast<Measure *>(matchingMeasures.front());
-        }
-        // Prefer any measure with matching index (measure numbers might be non-unique)
-        for (Object *object : matchingMeasures) {
-            Measure *matchingMeasure = vrv_cast<Measure *>(object);
-            if (m_measureCounts.at(matchingMeasure) == i) {
-                existingMeasure = matchingMeasure;
-                break;
+        // Most parts agree by both source ordinal and printed number. Retain the original
+        // number search for irregular parts, including missing or repeated bar numbers.
+        Measure *existingMeasure = (size_t(i) < m_sourceMeasures.size()) ? m_sourceMeasures[i] : NULL;
+        if (!existingMeasure || existingMeasure->GetParent() != section || existingMeasure->GetN() != measure->GetN()) {
+            existingMeasure = NULL;
+            ListOfObjects matchingMeasures;
+            AttNNumberLikeComparison comparisonMeasure(MEASURE, measure->GetN());
+            section->FindAllDescendantsByComparison(&matchingMeasures, &comparisonMeasure, 1);
+            for (Object *object : matchingMeasures) {
+                Measure *matching = vrv_cast<Measure *>(object);
+                if (!existingMeasure) existingMeasure = matching;
+                if (m_measureCounts.at(matching) == i) {
+                    existingMeasure = matching;
+                    break;
+                }
             }
         }
         if (existingMeasure) {
@@ -1235,6 +1238,8 @@ void MusicXmlInput::PrintMetronome(pugi::xml_node metronome, Tempo *tempo)
 bool MusicXmlInput::ReadMusicXml(pugi::xml_node root)
 {
     assert(root);
+
+    m_sourceMeasures.clear();
 
     // check for multimetric music
     bool multiMetric = root.select_node("/score-partwise/part/measure[@non-controlling='yes']");
@@ -2230,6 +2235,7 @@ bool MusicXmlInput::ReadMusicXmlPart(pugi::xml_node node, Section *section, shor
     assert(section);
 
     m_openFigures.clear();
+    m_noteStaffDef = NULL;
     pugi::xpath_node_set measures = node.select_nodes("measure");
     if (measures.size() == 0) {
         LogWarning("MusicXML import: No measure to load");
@@ -3598,15 +3604,16 @@ void MusicXmlInput::ReadMusicXmlNote(
 
     Staff *staff = vrv_cast<Staff *>(layer->GetFirstAncestor(STAFF));
     assert(staff);
-    // find staff's staffDef
-    // TODO Tablature: is this the correct way to find a staff's staffDef?
-    AttNIntegerComparison cnc(STAFFDEF, staff->GetN());
-    StaffDef *staffDef = vrv_cast<StaffDef *>(m_doc->GetFirstScoreDef()->FindDescendantByComparison(&cnc));
+    // The opening score definition is fixed while the part is read. Later signatures
+    // are separate score definitions. A crossed note still uses the layer's staff.
+    if (!m_noteStaffDef || m_noteStaffDef->GetN() != staff->GetN()) {
+        AttNIntegerComparison cnc(STAFFDEF, staff->GetN());
+        m_noteStaffDef = vrv_cast<StaffDef *>(m_doc->GetFirstScoreDef()->FindDescendantByComparison(&cnc));
+    }
+    StaffDef *staffDef = m_noteStaffDef;
     bool isTablature = false;
-    Tuning *tuning = NULL;
 
     if (staffDef) {
-        tuning = vrv_cast<Tuning *>(staffDef->FindDescendantByType(TUNING));
         const data_NOTATIONTYPE notationType = staffDef->GetNotationtype();
         isTablature = (notationType == NOTATIONTYPE_tab || notationType == NOTATIONTYPE_tab_guitar
             || notationType == NOTATIONTYPE_tab_lute_italian || notationType == NOTATIONTYPE_tab_lute_french
@@ -3634,23 +3641,34 @@ void MusicXmlInput::ReadMusicXmlNote(
         return;
     }
 
-    const pugi::xpath_node notations = node.select_node("notations[not(@print-object='no')]");
+    // Empty notations are by far the common case. Avoid parsing XPath expressions
+    // for missing subtrees. A hidden <notations> can still carry a slur or tuplet.
+    const bool hasNotations = node.child("notations");
+    const pugi::xpath_node notations
+        = hasNotations ? node.select_node("notations[not(@print-object='no')]") : pugi::xpath_node();
+    const auto findNotation = [&notations](const char *path) {
+        return notations ? notations.node().select_node(path) : pugi::xpath_node();
+    };
+    const auto allNotations = [&node, hasNotations](const char *path) {
+        return hasNotations ? node.select_nodes(path) : pugi::xpath_node_set();
+    };
 
-    const bool cue = (node.child("cue") || node.select_node("type[@size='cue']")) ? true : false;
+    const bool cue = node.child("cue") || node.find_child_by_attribute("type", "size", "cue");
     pugi::xml_node grace = node.child("grace");
 
     // duration string and dots
     const std::string typeStr = node.child("type").text().as_string();
-    const int dots = (int)node.select_nodes("dot").size();
+    int dots = 0;
+    for (auto dot = node.child("dot"); dot; dot = dot.next_sibling("dot")) ++dots;
 
     short int tremSlashNum = -1;
 
     const bool readBeamsAndTuplets = ReadMusicXmlBeamsAndTuplets(node, layer, isChord);
 
     // beam start
-    bool beamStart = node.select_node("beam[@number='1'][text()='begin']");
+    bool beamStart = node.child("beam") && node.select_node("beam[@number='1'][text()='begin']");
     // tremolos
-    pugi::xpath_node tremolo = notations.node().select_node("ornaments/tremolo");
+    pugi::xpath_node tremolo = findNotation("ornaments/tremolo");
 
     if (tremolo) {
         if (HasAttributeWithValue(tremolo.node(), "type", "start")) {
@@ -3825,10 +3843,10 @@ void MusicXmlInput::ReadMusicXmlNote(
         // select, below) are that mordent's only; upstream adds them to the note too, so each is drawn twice.
         pugi::xml_node mordentNotations;
         if (m_doc->GetOptions()->m_markFixes.GetValue()
-            && notations.node().select_node("ornaments/*[contains(name(), 'mordent')]")) {
+            && findNotation("ornaments/*[contains(name(), 'mordent')]")) {
             mordentNotations = notations.node();
         }
-        for (pugi::xpath_node accidental : node.select_nodes("notations/accidental-mark")) {
+        for (pugi::xpath_node accidental : allNotations("notations/accidental-mark")) {
             if (mordentNotations && accidental.node().parent() == mordentNotations) continue;
             AddAccidental(accidental.node(), note);
         }
@@ -3988,8 +4006,7 @@ void MusicXmlInput::ReadMusicXmlNote(
         if (node.child("notehead-text")) LogWarning("MusicXML import: notehead-text is not supported");
 
         // look at the next note to see if we are starting or ending a chord
-        pugi::xpath_node nextNote = node.select_node("./following-sibling::note");
-        if (nextNote.node().child("chord")) nextIsChord = true;
+        if (node.next_sibling("note").child("chord")) nextIsChord = true;
         Chord *chord = NULL;
         TabGrp *tabGrp = NULL;
         if (isTablature) {
@@ -4260,7 +4277,7 @@ void MusicXmlInput::ReadMusicXmlNote(
         }
 
         // slurs
-        pugi::xpath_node_set slurs = node.select_nodes("notations/slur");
+        pugi::xpath_node_set slurs = allNotations("notations/slur");
         for (pugi::xpath_node_set::const_iterator it = slurs.begin(); it != slurs.end(); ++it) {
             pugi::xml_node slur = it->node();
             short int slurNumber = slur.attribute("number").as_int();
@@ -4391,6 +4408,7 @@ void MusicXmlInput::ReadMusicXmlNote(
 
                     // Do we have the pitch for this note, if so do we have the tuning for this course?
                     pugi::xml_node pitch = node.child("pitch");
+                    Tuning *tuning = staffDef ? vrv_cast<Tuning *>(staffDef->FindDescendantByType(TUNING)) : NULL;
                     if (tuning && pitch) {
                         AttNNumberLikeComparison cnc(COURSE, std::to_string(course));
                         Course *courseTuning = vrv_cast<Course *>(tuning->FindDescendantByComparison(&cnc));
@@ -4471,7 +4489,7 @@ void MusicXmlInput::ReadMusicXmlNote(
     m_ID = "#" + element->GetID();
 
     // breath marks
-    pugi::xpath_node xmlBreath = notations.node().select_node("articulations/breath-mark");
+    pugi::xpath_node xmlBreath = findNotation("articulations/breath-mark");
     if (xmlBreath) {
         Breath *breath = new Breath();
         this->SetMarkID(breath, node, xmlBreath.node());
@@ -4501,7 +4519,7 @@ void MusicXmlInput::ReadMusicXmlNote(
     }
 
     // caesura
-    pugi::xpath_node xmlCaesura = notations.node().select_node("articulations/caesura");
+    pugi::xpath_node xmlCaesura = findNotation("articulations/caesura");
     if (xmlCaesura) {
         Caesura *caesura = new Caesura();
         this->SetMarkID(caesura, node, xmlCaesura.node());
@@ -4578,7 +4596,7 @@ void MusicXmlInput::ReadMusicXmlNote(
     }
 
     // glissando and slide
-    pugi::xpath_node_set glissandi = notations.node().select_nodes("glissando|slide");
+    pugi::xpath_node_set glissandi = notations ? notations.node().select_nodes("glissando|slide") : pugi::xpath_node_set();
     for (pugi::xpath_node_set::const_iterator it = glissandi.begin(); it != glissandi.end(); ++it) {
         std::string noteID = m_ID;
         // prevent from using chords or tabGrps
@@ -4616,7 +4634,7 @@ void MusicXmlInput::ReadMusicXmlNote(
     }
 
     // mordents
-    pugi::xpath_node xmlMordent = notations.node().select_node("ornaments/*[contains(name(), 'mordent')]");
+    pugi::xpath_node xmlMordent = findNotation("ornaments/*[contains(name(), 'mordent')]");
     if (xmlMordent) {
         Mordent *mordent = new Mordent();
         this->SetMarkID(mordent, node, xmlMordent.node());
@@ -4685,7 +4703,7 @@ void MusicXmlInput::ReadMusicXmlNote(
 
     // schleifer/haydn (counts as mordent with different glyph)
     pugi::xpath_node xmlExtOrnament
-        = notations.node().select_node("ornaments/*[contains(name(), 'schleifer') or contains(name(), 'haydn')]");
+        = findNotation("ornaments/*[contains(name(), 'schleifer') or contains(name(), 'haydn')]");
     if (xmlExtOrnament) {
         Mordent *mordent = new Mordent();
         this->SetMarkID(mordent, node, xmlExtOrnament.node());
@@ -4704,8 +4722,8 @@ void MusicXmlInput::ReadMusicXmlNote(
     }
 
     // trill
-    pugi::xpath_node xmlTrill = notations.node().select_node("ornaments/trill-mark");
-    pugi::xpath_node xmlTrillLine = notations.node().select_node("ornaments/wavy-line[@type='start']");
+    pugi::xpath_node xmlTrill = findNotation("ornaments/trill-mark");
+    pugi::xpath_node xmlTrillLine = findNotation("ornaments/wavy-line[@type='start']");
     if (xmlTrill || xmlTrillLine) {
         Trill *trill = new Trill();
         // The trill mark gives the id; a wavy line with no trill mark gives its own
@@ -4752,11 +4770,11 @@ void MusicXmlInput::ReadMusicXmlNote(
             }
         }
     }
-    if (!m_trillStack.empty() && notations.node().select_node("ornaments/wavy-line[@type='stop']")) {
+    if (!m_trillStack.empty() && findNotation("ornaments/wavy-line[@type='stop']")) {
         short int extNumber
-            = notations.node().select_node("ornaments/wavy-line[@type='stop']").node().attribute("number").as_int();
+            = findNotation("ornaments/wavy-line[@type='stop']").node().attribute("number").as_int();
         // Folio: the stop, whose relative-x moves the end of each line it closes (endho)
-        const pugi::xml_node xmlTrillStop = notations.node().select_node("ornaments/wavy-line[@type='stop']").node();
+        const pugi::xml_node xmlTrillStop = findNotation("ornaments/wavy-line[@type='stop']").node();
         std::vector<std::pair<Trill *, musicxml::OpenSpanner>>::iterator iter = m_trillStack.begin();
         while (iter != m_trillStack.end()) {
             const int measureDifference = m_measureCounts.at(measure) - iter->second.m_lastMeasureCount;
@@ -4774,7 +4792,7 @@ void MusicXmlInput::ReadMusicXmlNote(
     }
 
     // turns
-    pugi::xpath_node xmlTurn = notations.node().select_node("ornaments/*[contains(name(), 'turn')]");
+    pugi::xpath_node xmlTurn = findNotation("ornaments/*[contains(name(), 'turn')]");
     if (xmlTurn) {
         Turn *turn = new Turn();
         this->SetMarkID(turn, node, xmlTurn.node());
@@ -4825,7 +4843,7 @@ void MusicXmlInput::ReadMusicXmlNote(
     }
 
     // arpeggio
-    pugi::xpath_node xmlArpeggiate = notations.node().select_node("*[contains(name(), 'arpeggiate')]");
+    pugi::xpath_node xmlArpeggiate = findNotation("*[contains(name(), 'arpeggiate')]");
     if (xmlArpeggiate) {
         std::string elementID = (isTablature) ? note->GetID() : element->GetID();
         short int arpegN = xmlArpeggiate.node().attribute("number").as_int();
@@ -4887,13 +4905,14 @@ void MusicXmlInput::ReadMusicXmlNote(
     }
 
     // tuplet end
-    pugi::xpath_node tupletEnd = node.select_node("notations/tuplet[@type='stop']");
+    pugi::xpath_node tupletEnd
+        = hasNotations ? node.select_node("notations/tuplet[@type='stop']") : pugi::xpath_node();
     if (tupletEnd) {
         this->RemoveLastFromStack(TUPLET, layer);
     }
 
     // beam end
-    bool beamEnd = node.select_node("beam[text()='end']");
+    bool beamEnd = node.child("beam") && node.select_node("beam[text()='end']");
     if (beamEnd) {
         int breakSec = (int)node.select_nodes("beam[text()='continue']").size();
         if (breakSec) {
@@ -5266,8 +5285,16 @@ void MusicXmlInput::ReadMusicXmlSound(pugi::xml_node node, Measure *measure, Sec
 
 bool MusicXmlInput::ReadMusicXmlBeamsAndTuplets(const pugi::xml_node &node, Layer *layer, bool isChord)
 {
-    pugi::xpath_node beamStart = node.select_node("beam[@number='1' and text()='begin']");
-    pugi::xpath_node tupletStart = node.select_node("notations/tuplet[@type='start']");
+    // Only an opening beam needs to search siblings and compare its span to
+    // neighbouring tuplets. Ordinary notes never build a vector of the measure.
+    pugi::xpath_node beamStart;
+    if (node.child("beam")) beamStart = node.select_node("beam[@number='1' and text()='begin']");
+    pugi::xpath_node tupletStart;
+    if (node.child("notations")) tupletStart = node.select_node("notations/tuplet[@type='start']");
+    if (!beamStart) {
+        if (tupletStart && !isChord) ReadMusicXmlTupletStart(node, tupletStart.node(), layer);
+        return true;
+    }
     pugi::xpath_node currentMeasure = node.select_node("ancestor::measure");
 
     pugi::xml_node beamEnd = node.select_node("./following-sibling::note[beam[@number='1' and text()='end']]").node();
@@ -5276,7 +5303,7 @@ bool MusicXmlInput::ReadMusicXmlBeamsAndTuplets(const pugi::xml_node &node, Laye
     const auto measureNodeChildren = currentMeasure.node().children();
     std::vector<pugi::xml_node> currentMeasureNodes(measureNodeChildren.begin(), measureNodeChildren.end());
     // in case note is a start of both beam and tuplet - need to figure which one is longer
-    if (beamStart && tupletStart) {
+    if (tupletStart) {
         const auto beamEndIterator = std::find(currentMeasureNodes.begin(), currentMeasureNodes.end(), beamEnd);
         const auto tupletEndIterator = std::find(currentMeasureNodes.begin(), currentMeasureNodes.end(), tupletEnd);
 
@@ -5294,7 +5321,7 @@ bool MusicXmlInput::ReadMusicXmlBeamsAndTuplets(const pugi::xml_node &node, Laye
     }
     // If note is a start of the beam only - check if there is a tuplet starting/ending in the span of
     // the whole duration of this beam
-    else if (beamStart) {
+    else {
         // find whether there is a tuplet that starts during the span of the beam
         pugi::xpath_node nextTupletStart
             = node.select_node("./following-sibling::note[notations/tuplet[@type='start']]").node();
@@ -5331,10 +5358,6 @@ bool MusicXmlInput::ReadMusicXmlBeamsAndTuplets(const pugi::xml_node &node, Laye
         else {
             this->ReadMusicXmlBeamStart(node, beamStart.node(), layer);
         }
-    }
-    // no special logic needed if we have just tupletStart - just read it as is
-    else if (tupletStart) {
-        if (!isChord) ReadMusicXmlTupletStart(node, tupletStart.node(), layer);
     }
 
     return true;
