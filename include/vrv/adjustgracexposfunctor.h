@@ -3,6 +3,7 @@
 // Author:      David Bauer
 // Created:     2023
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-19: track preceding-event grace groups on the final spacing pass.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_ADJUSTGRACEXPOSFUNCTOR_H__
@@ -11,6 +12,8 @@
 #include "functor.h"
 
 namespace vrv {
+
+class GraceGrp;
 
 //----------------------------------------------------------------------------
 // AdjustGraceXPosFunctor
@@ -69,6 +72,8 @@ private:
     MeasureTieEndpoints m_measureTieEndpoints;
     // The right ALIGNMENT_DEFAULT (if any)
     Alignment *m_rightDefaultAlignment;
+    std::vector<GraceGrp *> m_afterGroups;
+    bool m_finalPass = false;
 };
 
 } // namespace vrv

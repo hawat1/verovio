@@ -3,6 +3,7 @@
 // Author:      David Bauer
 // Created:     2023
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-19: clear the preceding attachment when rebuilding a measure.
 // Modified for Folio, 2026-12-18: place a mid-bar piano clef at its MusicXML onset across held notes.
 // Modified for Folio, 2026-12: AlignMeasuresFunctor gives a measure its encoded @width as its justifiable width.
 // Modified for Folio, 2026-12: AlignSystemsFunctor places a system at its system distance (scoreDef@spacing.system).
@@ -20,6 +21,7 @@
 #include "doc.h"
 #include "dot.h"
 #include "fig.h"
+#include "gracegrp.h"
 #include "layer.h"
 #include "ligature.h"
 #include "lyricelement.h"
@@ -367,8 +369,8 @@ FunctorCode AlignHorizontallyFunctor::VisitLayerElement(LayerElement *layerEleme
         // Otherwise each neume has its own aligner
     }
     else if (layerElement->Is(GRACEGRP)) {
+        vrv_cast<GraceGrp *>(layerElement)->SetAnchor(nullptr, 0);
         return FUNCTOR_CONTINUE;
-    }
     else if (layerElement->IsGraceNote()) {
         type = ALIGNMENT_GRACENOTE;
     }

@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2013
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-19: locate after-graces from the preceding alignment using the existing collision margins.
 // Modified for Folio, 2026-12: MeasureAligner::SetJustifiableWidth (a measure's encoded @width).
 /////////////////////////////////////////////////////////////////////////////
 
@@ -289,7 +290,7 @@ void MeasureAligner::PushAlignmentsRight()
     }
 }
 
-void MeasureAligner::AdjustGraceNoteSpacing(const Doc *doc, Alignment *alignment, int staffN)
+std::pair<Alignment *, int> MeasureAligner::AdjustGraceNoteSpacing(const Doc *doc, Alignment *alignment, int staffN)
 {
     assert(doc);
     assert(alignment);
@@ -337,18 +338,21 @@ void MeasureAligner::AdjustGraceNoteSpacing(const Doc *doc, Alignment *alignment
     }
 
     // This should never happen because we must have hit the left barline in the loop above
-    if (!rightAlignment || (maxRight == VRV_UNSET)) return;
+    if (!rightAlignment || (maxRight == VRV_UNSET)) return { nullptr, 0 };
 
     // Check if the left position of the group is on the right of the previous maxRight
     // If not, move the alignments accordingly
     int left = alignment->GetGraceAligner(graceAlignerId)->GetGraceGroupLeft(staffN);
     // We also set artificially the margin with the previous note
-    if (left != -VRV_UNSET) left -= doc->GetLeftMargin(NOTE) * doc->GetDrawingUnit(100);
+    if (left == -VRV_UNSET) return { nullptr, 0 };
+    left -= doc->GetLeftMargin(NOTE) * doc->GetDrawingUnit(100);
+    const int offset = alignment->GetXRel() - rightAlignment->GetXRel() + (maxRight - left);
     if (left < maxRight) {
         int spacing = (maxRight - left);
         ArrayOfAdjustmentTuples boundaries{ std::make_tuple(rightAlignment, alignment, spacing) };
         this->AdjustProportionally(boundaries);
     }
+    return { rightAlignment, offset };
 }
 
 FunctorCode MeasureAligner::Accept(Functor &functor)

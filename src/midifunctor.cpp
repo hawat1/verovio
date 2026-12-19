@@ -3,6 +3,7 @@
 // Author:      David Bauer
 // Created:     2023
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-19: fit after-graces inside their host note and leave the next onset unchanged.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "midifunctor.h"
@@ -401,12 +402,22 @@ FunctorCode InitTimemapAdjustNotesFunctor::VisitChord(Chord *chord)
 FunctorCode InitTimemapAdjustNotesFunctor::VisitGraceGrpEnd(GraceGrp *graceGrp)
 {
     // Handling of Nachschlag
-    if (!m_graces.empty() && (graceGrp->GetAttach() == graceGrpLog_ATTACH_pre) && !m_accentedGraceNote && m_lastNote) {
-        Fraction startTime = m_lastNote->GetScoreTimeOffset();
-        const Fraction graceNoteDur = UNACC_GRACENOTE_FRACTION * (int)m_currentTempo;
-        const Fraction totalDur = graceNoteDur * (int)m_graces.size();
-        startTime = startTime - totalDur;
-        startTime = (startTime < 0) ? 0 : startTime;
+    if (!m_graces.empty() && (graceGrp->GetAttach() == graceGrpLog_ATTACH_pre) && m_lastNote
+        && m_lastNote->GetFirstAncestor(LAYER) == graceGrp->GetFirstAncestor(LAYER)) {
+        const Fraction endTime = m_lastNote->GetScoreTimeOffset();
+        const Fraction duration = endTime - m_lastNote->GetScoreTimeOnset();
+        const int count = static_cast<int>(m_graces.size());
+        if (duration <= 0) return FUNCTOR_CONTINUE;
+        // The zero marker requests the customary short duration. Limit a
+        // default group on a short host, or honour a written percentage.
+        const Fraction usual = UNACC_GRACENOTE_FRACTION * (int)m_currentTempo * count;
+        const int percent = std::clamp(static_cast<int>(graceGrp->GetGraceTime()), 1, 95);
+        const Fraction totalDur = graceGrp->HasGraceTime() && graceGrp->GetGraceTime() > 0
+            ? duration * percent / 100
+            : std::min(usual, duration / 2);
+        const Fraction graceNoteDur = totalDur / count;
+        Fraction startTime = endTime - totalDur;
+        this->SetNoteOrChordStartStop(m_lastNote, m_lastNote->GetScoreTimeOnset(), startTime);
 
         for (const auto &grace : m_graces) {
             const Fraction stopTime = startTime + graceNoteDur;

@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2013
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-19: return the preceding alignment and available grace spacing.
 // Modified for Folio, 2026-12: MeasureAligner::SetJustifiableWidth (a measure's encoded @width).
 /////////////////////////////////////////////////////////////////////////////
 
@@ -532,7 +533,7 @@ public:
      * Adjust the spacing for the grace note group(s) of the alignment on staffN
      * The alignment need to be of ALIGNMENT_GRACENOTE type
      */
-    void AdjustGraceNoteSpacing(const Doc *doc, Alignment *alignment, int staffN);
+    std::pair<Alignment *, int> AdjustGraceNoteSpacing(const Doc *doc, Alignment *alignment, int staffN);
 
     //----------//
     // Functors //

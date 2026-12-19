@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin and Klaus Rettinghaus
 // Created:     22/09/2015
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-19: distinguish after-graces from pickups in the same voice.
 // Modified for Folio, 2026-12-19: read simultaneous nested tuplets with separate ratios and ends.
 // Modified for Folio, 2026-12-18: follow changes to MusicXML instrument names at system starts.
 // Modified for Folio, 2026-12-18: place a mid-bar piano clef at its MusicXML onset across held notes.
@@ -99,6 +100,7 @@
 #include "fing.h"
 #include "ftrem.h"
 #include "gliss.h"
+#include "gracegrp.h"
 #include "grpsym.h"
 #include "hairpin.h"
 #include "harm.h"
@@ -583,7 +585,7 @@ void MusicXmlInput::AddLayerElement(Layer *layer, LayerElement *element, int dur
     if (!element->GetParent()) return;
 
     m_layerEndTimes[layer] = m_durTotal + duration;
-    if (!element->IsAnyOf(std::array{ BEAM, TUPLET })) {
+    if (!element->IsAnyOf(std::array{ BEAM, GRACEGRP, TUPLET })) {
         m_layerTimes[layer].emplace(m_durTotal + duration, element);
     }
 }
@@ -3679,6 +3681,43 @@ void MusicXmlInput::ReadMusicXmlNote(
 
     short int tremSlashNum = -1;
 
+    // MEI attach="pre" names the *preceding event*. MusicXML has no
+    // separate after-grace type. Keep an explicit zero as an attachment
+    // marker, and accept a final unslashed group at the end of a voice.
+    bool endAfterGroup = false;
+    if (grace && !isTablature) {
+        const int voice = node.child("voice").text().as_int(1);
+        const auto sameVoice = [voice](pugi::xml_node note) { return note.child("voice").text().as_int(1) == voice; };
+        const auto attached = [&](pugi::xml_node current) {
+            const auto mark = current.child("grace");
+            if (!mark || mark.attribute("slash").as_bool() || mark.attribute("steal-time-following")
+                || mark.attribute("make-time")) return false;
+            const auto previous = mark.attribute("steal-time-previous");
+            if (previous) return previous.as_double(-1.0) >= 0.0;
+            for (auto next = current.next_sibling("note"); next; next = next.next_sibling("note")) {
+                if (sameVoice(next) && !next.child("grace")) return false;
+            }
+            return true;
+        };
+        if (!isChord && !this->IsInStack(GRACEGRP, layer) && attached(node)) {
+            auto prior = node.previous_sibling("note");
+            while (prior && (!sameVoice(prior) || prior.child("grace"))) prior = prior.previous_sibling("note");
+            if (prior && !prior.child("rest")) {
+                auto *group = new GraceGrp();
+                group->SetAttach(graceGrpLog_ATTACH_pre);
+                const double percent = grace.attribute("steal-time-previous").as_double();
+                if (percent > 0.0 && percent <= 100.0) group->SetGraceTime(percent);
+                this->AddLayerElement(layer, group);
+                m_elementStackMap.at(layer).push_back(group);
+            }
+        }
+        if (this->IsInStack(GRACEGRP, layer)) {
+            auto next = node.next_sibling("note");
+            while (next && !sameVoice(next)) next = next.next_sibling("note");
+            endAfterGroup = !next.child("chord") && !attached(next);
+        }
+    }
+
     const bool readBeamsAndTuplets = ReadMusicXmlBeamsAndTuplets(node, layer, isChord);
 
     // beam start
@@ -4957,6 +4996,8 @@ void MusicXmlInput::ReadMusicXmlNote(
             }
         }
     }
+
+    if (endAfterGroup) this->RemoveLastFromStack(GRACEGRP, layer);
 
     // add StartIDs to dir, dynam, and pedal
     if (!m_dirStack.empty()) {

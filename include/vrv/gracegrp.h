@@ -3,6 +3,7 @@
 // Author:      Klaus Rettinghaus
 // Created:     2018
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-19: anchor an after-grace to its preceding alignment through justification.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_GRACEGRP_H__
@@ -36,6 +37,15 @@ public:
      */
     bool IsSupportedChild(ClassId classId) override;
 
+    // The preceding alignment belongs to this layout pass. Keep its
+    // offset so justification can widen the space after the ornament.
+    void SetAnchor(const Alignment *alignment, int offset)
+    {
+        m_anchor = alignment;
+        m_anchorOffset = offset;
+    }
+    int GetAnchorShift(int x) const;
+
     //----------//
     // Functors //
     //----------//
@@ -57,7 +67,8 @@ private:
 public:
     //
 private:
-    //
+    const Alignment *m_anchor = nullptr;
+    int m_anchorOffset = 0;
 };
 
 } // namespace vrv

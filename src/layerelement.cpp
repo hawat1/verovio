@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2011
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-19: follow a preceding grace attachment when the system is stretched.
 // Modified for Folio, 2026-12-19: combine the duration ratios of the inner and outer tuplets.
 /////////////////////////////////////////////////////////////////////////////
 
@@ -36,6 +37,7 @@
 #include "fraction.h"
 #include "ftrem.h"
 #include "functor.h"
+#include "gracegrp.h"
 #include "horizontalaligner.h"
 #include "keysig.h"
 #include "layer.h"
@@ -419,6 +421,8 @@ int LayerElement::GetDrawingX() const
     int graceNoteShift = 0;
     if (this->HasGraceAlignment()) {
         graceNoteShift = this->GetGraceAlignment()->GetXRel();
+        const auto *group = vrv_cast<const GraceGrp *>(this->GetFirstAncestor(GRACEGRP));
+        if (group) graceNoteShift += group->GetAnchorShift(m_alignment->GetXRel());
         // const Note *note = dynamic_cast<const Note*>(this);
         // LogDebug("Grace Note %d  Shift %d", note->GetPname(), graceNoteShift);
     }

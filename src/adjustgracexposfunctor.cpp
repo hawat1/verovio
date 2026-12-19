@@ -3,6 +3,7 @@
 // Author:      David Bauer
 // Created:     2023
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-19: record the attachment after the final collision check.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "adjustgracexposfunctor.h"
@@ -10,6 +11,7 @@
 //----------------------------------------------------------------------------
 
 #include "doc.h"
+#include "gracegrp.h"
 #include "system.h"
 
 //----------------------------------------------------------------------------
@@ -98,13 +100,15 @@ FunctorCode AdjustGraceXPosFunctor::VisitAlignment(Alignment *alignment)
 
             if (alignment->HasGraceAligner(graceAlignerId)) {
                 // Process backwards with filters on grace aligner
+                m_afterGroups.clear();
                 alignment->GetGraceAligner(graceAlignerId)->Process(*this);
 
                 // There were no grace notes for the staff
                 if (m_graceCumulatedXShift == VRV_UNSET) continue;
 
                 // Now we need to adjust the space for the grace note group
-                measureAligner->AdjustGraceNoteSpacing(m_doc, alignment, n);
+                const auto [anchor, offset] = measureAligner->AdjustGraceNoteSpacing(m_doc, alignment, n);
+                for (auto *group : m_afterGroups) group->SetAnchor(anchor, offset);
             }
         }
 
@@ -166,6 +170,13 @@ FunctorCode AdjustGraceXPosFunctor::VisitLayerElement(LayerElement *layerElement
     layerElement->ResetCachedDrawingX();
 
     if (!layerElement->HasGraceAlignment()) return FUNCTOR_SIBLINGS;
+    if (m_finalPass && layerElement->IsAnyOf(std::array{ CHORD, NOTE })) {
+        auto *group = vrv_cast<GraceGrp *>(layerElement->GetFirstAncestor(GRACEGRP));
+        if (group && (group->GetAttach() == graceGrpLog_ATTACH_pre)
+            && (m_afterGroups.empty() || m_afterGroups.back() != group)) {
+            m_afterGroups.push_back(group);
+        }
+    }
 
     if (!layerElement->HasSelfBB() || layerElement->HasEmptyBB()) {
         // if nothing was drawn, do not take it into account
@@ -217,9 +228,11 @@ FunctorCode AdjustGraceXPosFunctor::VisitMeasure(Measure *measure)
     measure->m_measureAligner.PushAlignmentsRight();
     m_rightDefaultAlignment = NULL;
 
+    m_finalPass = true;
     m_staffNs = staffNsReversed;
     m_measureTieEndpoints = measure->GetInternalTieEndpoints();
     measure->m_measureAligner.Process(*this);
+    m_finalPass = false;
     this->SetDirection(previousDirection);
 
     // Put params back

@@ -3,9 +3,12 @@
 // Author:      Klaus Rettinghaus
 // Created:     2018
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-19: keep an after-grace inside the available space after its host.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "gracegrp.h"
+
+#include "horizontalaligner.h"
 
 //----------------------------------------------------------------------------
 
@@ -51,6 +54,12 @@ void GraceGrp::Reset()
     this->ResetColor();
     this->ResetGraced();
     this->ResetGraceGrpLog();
+    this->SetAnchor(nullptr, 0);
+}
+
+int GraceGrp::GetAnchorShift(int x) const
+{
+    return m_anchor ? std::min(0, m_anchor->GetXRel() + m_anchorOffset - x) : 0;
 }
 
 bool GraceGrp::IsSupportedChild(ClassId classId)
