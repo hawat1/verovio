@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2005
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-19: streamline internal descendant searches during layout.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_OBJECT_H__
@@ -811,6 +812,7 @@ private:
      * Helper methods for functor processing
      */
     ///@{
+    template <class Finder> bool FindInChildren(Finder &finder, int deepness) const;
     bool SkipChildren(bool visibleOnly) const;
     bool FiltersApply(const Filters *filters, Object *object) const;
     ///@}

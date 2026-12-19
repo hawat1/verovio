@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2005
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-19: streamline internal descendant searches during layout.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "object.h"
@@ -15,6 +16,7 @@
 #include <math.h>
 #include <random>
 #include <sstream>
+#include <type_traits>
 
 //----------------------------------------------------------------------------
 
@@ -673,6 +675,31 @@ const Object *Object::FindDescendantByType(ClassId classId, int deepness, bool d
     return this->FindDescendantByComparison(&comparison, deepness, direction);
 }
 
+// These three internal finders implement VisitObject only. A normal Accept
+// reaches it via the class hierarchy at each visited node. During a search
+// call it directly, retaining Process's preorder, visibility and depth rules.
+// Return true for an early match, so an ancestor need not scan more siblings.
+template <class Finder> bool Object::FindInChildren(Finder &finder, int deepness) const
+{
+    static_assert(std::is_same_v<Finder, FindByComparisonFunctor>
+        || std::is_same_v<Finder, FindAllByComparisonFunctor> || std::is_same_v<Finder, FindAllConstByComparisonFunctor>);
+
+    if (m_children.empty()) return false;
+    // The const traversal also treats an ossia as transparent to the depth limit.
+    if (this->IsEditorialElement() || (std::is_base_of_v<ConstFunctor, Finder> && this->Is(OSSIA))) ++deepness;
+    if (deepness == 0 || this->SkipChildren(true)) return false;
+
+    const bool reverse = (finder.GetDirection() == BACKWARD);
+    const size_t size = m_children.size();
+    for (size_t i = 0; i < size; ++i) {
+        Object *child = m_children[reverse ? size - 1 - i : i];
+        const FunctorCode code = finder.Finder::VisitObject(child);
+        if (code == FUNCTOR_STOP) return true;
+        if (code != FUNCTOR_SIBLINGS && child->FindInChildren(finder, deepness - 1)) return true;
+    }
+    return false;
+}
+
 Object *Object::FindDescendantByComparison(Comparison *comparison, int deepness, bool direction)
 {
     return const_cast<Object *>(std::as_const(*this).FindDescendantByComparison(comparison, deepness, direction));
@@ -682,7 +709,7 @@ const Object *Object::FindDescendantByComparison(Comparison *comparison, int dee
 {
     FindByComparisonFunctor findByComparison(comparison);
     findByComparison.SetDirection(direction);
-    this->Process(findByComparison, deepness, true);
+    this->FindInChildren(findByComparison, deepness);
     return findByComparison.GetElement();
 }
 
@@ -706,7 +733,7 @@ ListOfObjects Object::FindAllDescendantsByType(ClassId classId, bool continueDep
     ClassIdComparison comparison(classId);
     FindAllByComparisonFunctor findAllByComparison(&comparison, &descendants);
     findAllByComparison.SetContinueDepthSearchForMatches(continueDepthSearchForMatches);
-    this->Process(findAllByComparison, deepness, true);
+    this->FindInChildren(findAllByComparison, deepness);
     return descendants;
 }
 
@@ -717,7 +744,7 @@ ListOfConstObjects Object::FindAllDescendantsByType(
     ClassIdComparison comparison(classId);
     FindAllConstByComparisonFunctor findAllConstByComparison(&comparison, &descendants);
     findAllConstByComparison.SetContinueDepthSearchForMatches(continueDepthSearchForMatches);
-    this->Process(findAllConstByComparison, deepness, true);
+    this->FindInChildren(findAllConstByComparison, deepness);
     return descendants;
 }
 
@@ -729,7 +756,7 @@ void Object::FindAllDescendantsByComparison(
 
     FindAllByComparisonFunctor findAllByComparison(comparison, objects);
     findAllByComparison.SetDirection(direction);
-    this->Process(findAllByComparison, deepness, true);
+    this->FindInChildren(findAllByComparison, deepness);
 }
 
 void Object::FindAllDescendantsByComparison(
@@ -740,7 +767,7 @@ void Object::FindAllDescendantsByComparison(
 
     FindAllConstByComparisonFunctor findAllConstByComparison(comparison, objects);
     findAllConstByComparison.SetDirection(direction);
-    this->Process(findAllConstByComparison, deepness, true);
+    this->FindInChildren(findAllConstByComparison, deepness);
 }
 
 void Object::FindAllDescendantsBetween(
