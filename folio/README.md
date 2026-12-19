@@ -11,6 +11,19 @@ below.
 Folio installs the npm package this branch builds, attached to a GitHub release on this fork. Folio's app
 build never compiles C++.
 
+### Percussion on one line
+
+With `markFixes`, a MusicXML unpitched B4 appears on the line of a
+one-line staff. Adjacent steps remain a half-space apart, including
+when a note crosses onto a staff of another size. A hit without display
+coordinates uses the middle of the staff. The instrument still supplies
+the playback pitch.
+
+With `svgLayoutData`, the staff group reports `data-base-space` on a
+scaled or one-line staff. A one-line staff also reports `data-staff-space`
+for use where no adjacent pair of lines can be measured. Both values are
+in the same coordinates as the staff paths.
+
 ### Matching paint order on screen and on paper
 
 With `markFixes`, the stroke that continues a line is drawn behind its label in
@@ -155,6 +168,10 @@ The first system and systems with tempo markings follow the existing condense sw
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-19 — Release `folio-6.4.1.19` builds with `bash folio/build.sh 19` from the
+  commit that adds this entry. Earlier changes shipped in folio-6.4.1.18.
+- 2026-12-19 — `src/iomusxml.cpp` centres unpitched hits on a one-line staff with
+  `markFixes` and `src/view_page.cpp` reports staff spacing with `svgLayoutData`.
 - 2026-12-19 — Release `folio-6.4.1.18` builds with `bash folio/build.sh 18` from the
   commit that adds this entry. Earlier changes shipped in folio-6.4.1.17.
 - 2026-12-19 — `include/vrv/object.h` and `src/object.cpp` use a direct traversal for
