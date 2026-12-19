@@ -11,6 +11,12 @@ below.
 Folio installs the npm package this branch builds, attached to a GitHub release on this fork. Folio's app
 build never compiles C++.
 
+### Written beam ends
+
+Place either end of a primary beam with `<stem default-y="…">` in MusicXML.
+The height is in tenths above the top line of the staff at that end.
+See [beam positions](beam-positions.md) for chords, cross-staff beams and resets.
+
 ### Nested tuplets and after-graces
 
 The MusicXML importer reads two levels of tuplets, including two starts on one
@@ -121,6 +127,13 @@ The first system and systems with tempo markings follow the existing condense sw
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-19: release `folio-6.4.1.16`, built with `bash folio/build.sh 16` from the commit that
+  adds this line. This build positions the ends of primary beams. Earlier changes shipped in
+  folio-6.4.1.15.
+- 2026-12-19: `src/beam.cpp` places written ends on their own staves and interpolates the inner stems.
+- 2026-12-19: `include/vrv/drawinginterface.h` and `src/drawinginterface.cpp` retain an optional endpoint
+  on a note or chord when a layout is recomputed.
+- 2026-12-19: `src/iomusxml.cpp` reads a beam tip from a primary beam's first or last note or chord.
 - 2026-12-19: release `folio-6.4.1.15`, built with `bash folio/build.sh 15` from the commit that
   adds this line. This build covers nested tuplets and after-graces. Earlier changes shipped in
   folio-6.4.1.14.
