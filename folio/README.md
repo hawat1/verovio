@@ -18,6 +18,10 @@ Setting it to `false` keeps the preceding pages needed by incoming spans and def
 they are requested. This lets an editor redraw the visible page of a long slur without preparing the
 rest of the score after every keystroke. The setting leaves the score, line breaks and page count intact.
 
+With `svgLayoutData`, the bounding box at the start of a line or curve comes from the starting
+system. The importer and renderer share one object for all segments. Layout previously left the
+last segment's box on the first system when the other pages had already been prepared.
+
 ### Written keys
 
 At a key change the MusicXML importer now reads the written key of each staff, as it already did

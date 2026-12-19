@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2015
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12: with svgLayoutData, a span's placeholder uses the positioner on its own system.
 // Modified for Folio, 2026-12: DrawTextEnclosure moves an enclosure with its element's ho/vo offset.
 // Modified for Folio, 2026-12: DrawHairpin moves an end placed at a linked dynamic or hairpin by startho/endho.
 // Modified for Folio, 2026-12: DrawBreath draws the breath's glyph (Breath::GetBreathGlyph), not always the comma.
@@ -100,6 +101,14 @@ void View::DrawControlElement(DeviceContext *dc, ControlElement *element, Measur
     // For dir, dynam, fermata, and harm, we do not consider the @tstamp2 for rendering
     if (element->IsAnyOf(std::array{ ANNOTSCORE, BEAMSPAN, BRACKETSPAN, FIGURE, GLISS, HAIRPIN, LV, OCTAVE, PHRASE,
             PITCHINFLECTION, SLUR, TIE })) {
+        // The placeholder receives the SVG box before DrawTimeSpanningElement selects a positioner.
+        // Layout may have left a continuation active, even one on a different page. Look up the
+        // starting system's own positioner so selection works independently of the page request order.
+        if (m_options->m_svgLayoutData.GetValue() && !dc->Is(BBOX_DEVICE_CONTEXT)) {
+            ArrayOfFloatingPositioners positioners;
+            system->m_systemAligner.FindAllPositionerPointingTo(&positioners, element);
+            element->SetCurrentFloatingPositioner(positioners.empty() ? nullptr : positioners.back());
+        }
         // create placeholder
         dc->StartGraphic(element, "", element->GetID());
         dc->EndGraphic(element, this);
