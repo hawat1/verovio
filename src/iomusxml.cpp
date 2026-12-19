@@ -51,6 +51,7 @@
 // Modified for Folio, 2026-12: with markFixes, an octave shift displaces the notes of its staff in its time, in any
 //   voice, not by document order, and over two or more voices its line runs from the first of them to the last
 //   (DisplaceOctavesByTime).
+// Modified for Folio, 2026-12: keep differing written key changes by staff, including multi-staff parts.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "iomusxml.h"
@@ -1251,6 +1252,7 @@ bool MusicXmlInput::ReadMusicXml(pugi::xml_node root)
     Section *section = new Section();
     score->AddChild(section);
     m_sections.push_back({ musicxml::SectionInfo(), {} });
+    m_writtenKeys.clear();
     // initialize layout
     if (root.select_node("/score-partwise/part/measure/print[@new-system or @new-page]")) {
         m_layoutInformation = LAYOUT_ENCODED;
@@ -1558,6 +1560,7 @@ bool MusicXmlInput::ReadMusicXml(pugi::xml_node root)
     // a later part can close an octave by its number), and before the control elements join their measures
     if (m_doc->GetOptions()->m_markFixes.GetValue()) this->DisplaceOctavesByTime();
 
+    this->InsertWrittenKeys(section, staffOffset);
     this->ProcessClefChangeQueue(section);
 
     Measure *measure = NULL;
@@ -2506,7 +2509,28 @@ void MusicXmlInput::ReadMusicXmlAttributes(pugi::xml_node node, Section *section
     pugi::xml_node key = node.child("key");
     pugi::xml_node time = node.child("time");
 
-    // for now only read first key change in first part and update scoreDef
+    // Folio: the initial keys were read into the opening staffDefs. Save each later change until we have
+    // read all the parts. A numbered key overrides a key for the whole part on its own staff.
+    const bool firstKey = key && !node.select_node("preceding-sibling::attributes/key");
+    if (firstKey) {
+        auto &byStaff = m_writtenKeys[m_measureCounts.at(measure)].m_byStaff;
+        for (int i = 0; i < measure->GetChildCount(STAFF); ++i) {
+            const Staff *staff = vrv_cast<const Staff *>(measure->GetChild(i, STAFF));
+            assert(staff);
+            pugi::xml_node selected;
+            for (const pugi::xml_node &candidate : node.children("key")) {
+                const int number = candidate.attribute("number").as_int();
+                if (number == i + 1) {
+                    selected = candidate;
+                    break;
+                }
+                if (!number && !selected) selected = candidate;
+            }
+            if (selected) byStaff[staff->GetN()] = selected;
+        }
+    }
+
+    // Keep the first part's scoreDef, including its meter and divisions, when the keys agree.
     if ((key || time || divisionChange) && node.select_node("ancestor::part[not(preceding-sibling::part)]")
         && !node.select_node("preceding-sibling::attributes/key")) {
         ScoreDef *scoreDef = GetOrCreateLastScoreDef(section);
@@ -2514,6 +2538,7 @@ void MusicXmlInput::ReadMusicXmlAttributes(pugi::xml_node node, Section *section
         if (key) {
             KeySig *meiKey = ConvertKey(key);
             scoreDef->AddChild(meiKey);
+            m_writtenKeys[m_measureCounts.at(measure)].m_scoreDef = scoreDef;
         }
 
         if (time) {
@@ -2536,6 +2561,52 @@ void MusicXmlInput::ReadMusicXmlAttributes(pugi::xml_node node, Section *section
     if (measureSlash) {
         m_slash = (HasAttributeWithValue(measureSlash.node(), "type", "start")) ? true : false;
     }
+}
+
+void MusicXmlInput::InsertWrittenKeys(Section *section, int staffCount)
+{
+    for (const auto &[index, change] : m_writtenKeys) {
+        if (change.m_byStaff.empty()) continue;
+        const pugi::xml_node first = change.m_byStaff.begin()->second;
+        const auto sameKey = [first](const auto &entry) {
+            const pugi::xml_node key = entry.second;
+            if (first == key) return true;
+            // Nontraditional keys can have several steps and accidentals. Keep them on their own staves.
+            return first.child("fifths") && key.child("fifths")
+                && first.child("fifths").text().as_int() == key.child("fifths").text().as_int()
+                && std::strcmp(first.child_value("mode"), key.child_value("mode")) == 0
+                && std::strcmp(first.child_value("cancel"), key.child_value("cancel")) == 0
+                && std::strcmp(first.attribute("print-object").value(), key.attribute("print-object").value()) == 0;
+        };
+        ScoreDef *scoreDef = change.m_scoreDef;
+        if (scoreDef && (static_cast<int>(change.m_byStaff.size()) == staffCount)
+            && std::all_of(change.m_byStaff.begin(), change.m_byStaff.end(), sameKey)) {
+            continue;
+        }
+        if (!scoreDef) {
+            // A later part can be the only one that changes key. Locate the bar by position, not printed number.
+            Measure *measure = this->FindMeasureByCount(index);
+            if (!measure || (measure->GetParent() != section)) continue;
+            scoreDef = new ScoreDef();
+            section->InsertBefore(measure, scoreDef);
+        }
+        else if (Object *common = scoreDef->GetFirst(KEYSIG)) {
+            scoreDef->DeleteChild(common);
+        }
+        StaffGrp *staffGrp = new StaffGrp();
+        std::set<std::string> ids;
+        for (const auto &[staffNumber, key] : change.m_byStaff) {
+            StaffDef *staffDef = new StaffDef();
+            staffDef->SetN(staffNumber);
+            KeySig *sig = ConvertKey(key);
+            // One MusicXML key can apply to two piano staves. Only the first copy keeps its XML id.
+            if (key.attribute("id") && !ids.insert(sig->GetID()).second) sig->ResetID();
+            staffDef->AddChild(sig);
+            staffGrp->AddChild(staffDef);
+        }
+        scoreDef->AddChild(staffGrp);
+    }
+    m_writtenKeys.clear();
 }
 
 void MusicXmlInput::ReadMusicXmlBackup(pugi::xml_node node, Measure *measure, const std::string &measureNum)

@@ -16,6 +16,7 @@
 // Modified for Folio, 2026-12: a deferred tie stop (musicxml::CloseTie) keeps its node to give its offsets later.
 // Modified for Folio, 2026-12: with markFixes, the notes and octave shifts read, where each is in time, and each
 //   note's voice (musicxml::TimePosition, OctaveNote, OctaveSpan), for DisplaceOctavesByTime.
+// Modified for Folio, 2026-12: retain each staff's written key at later barlines.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_IOMUSXML_H__
@@ -386,6 +387,12 @@ namespace musicxml {
         int m_dis;
         TimePosition m_start;
         std::optional<TimePosition> m_stop;
+    };
+
+    // Folio: the first part may have provided a common key before other parts were read.
+    struct WrittenKeys {
+        ScoreDef *m_scoreDef = NULL;
+        std::map<int, pugi::xml_node> m_byStaff;
     };
 
     /* The distances a measure's <print> sets for the system that contains it, in tenths (Folio) */
@@ -774,6 +781,7 @@ private:
      */
     ///@{
     ScoreDef *GetOrCreateLastScoreDef(Section *section);
+    void InsertWrittenKeys(Section *section, int staffCount);
     ///@}
 
     /*
@@ -911,6 +919,8 @@ private:
     std::vector<std::pair<Arpeg *, musicxml::OpenArpeggio>> m_ArpeggioStack;
     /* a map for the measure counts storing the index of each measure created */
     std::map<Measure *, int> m_measureCounts;
+    /* Key changes after the initial staff definitions, by measure position and staff number (Folio). */
+    std::map<int, musicxml::WrittenKeys> m_writtenKeys;
     /* measure rests */
     std::map<int, int> m_multiRests;
     /* a map of pitch/alter values to their corresponding accidental(s) */

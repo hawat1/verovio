@@ -18,6 +18,13 @@ Setting it to `false` keeps the preceding pages needed by incoming spans and def
 they are requested. This lets an editor redraw the visible page of a long slur without preparing the
 rest of the score after every keystroke. The setting leaves the score, line breaks and page count intact.
 
+### Written keys
+
+At a key change the MusicXML importer now reads the written key of each staff, as it already did
+at the beginning of the score. A transposing player can have a different written key from the
+concert part. A numbered key affects only its own staff. When the parts agree the existing common
+key is retained. A simultaneous meter or divisions change still applies across the score.
+
 ## License
 
 Verovio is licensed under the GNU Lesser General Public License, version 3 only (LGPL-3.0-only). This branch
