@@ -89,6 +89,9 @@ The first system and systems with tempo markings follow the existing condense sw
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-18: release `folio-6.4.1.12`, built with `bash folio/build.sh 12` from the commit that
+  adds this line. This build includes the new noteheads, part grouping and figured-bass changes
+  below. Earlier changes shipped in folio-6.4.1.11.
 - 2026-12-18: `include/vrv/options.h`, `src/options.cpp` and `src/iomusxml.cpp` add
   `noteheadShapes`. `fonts/supported.xml` and `include/vrv/smufl.h` add twelve glyphs.
   The Bravura, Gootville, Leland and Petaluma bounding-box XML files and 28 glyph files
