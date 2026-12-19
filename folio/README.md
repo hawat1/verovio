@@ -54,6 +54,9 @@ modification note in the file and a line in the change log below.
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-18: release `folio-6.4.1.11`, built with `bash folio/build.sh 11` from the commit that
+  adds this line. This release includes the changes dated December 12 and 18 below. Changes below
+  the `folio-6.4.1.10` release line shipped in earlier builds.
 - 2026-12-18: `src/view_control.cpp` resolves the starting system's selection box for curves and
   lines and uses stable ids for ending labels and syllable connectors with `svgLayoutData`.
 - 2026-12-18: `src/iomusxml.cpp` gives each staff one multi-measure rest, including shared rests
