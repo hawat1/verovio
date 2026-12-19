@@ -26,10 +26,11 @@ parent and staff. Laying out another page no longer changes those ids.
 
 ### Written keys
 
-At a key change the MusicXML importer now reads the written key of each staff, as it already did
+With `partKeys` the MusicXML importer reads the written key of each staff at changes, as it already did
 at the beginning of the score. A transposing player can have a different written key from the
 concert part. A numbered key affects only its own staff. When the parts agree the existing common
 key is retained. A simultaneous meter or divisions change still applies across the score.
+The option defaults to false. Without it the first part's changes apply throughout the score.
 
 ### Multi-measure rests
 
@@ -52,6 +53,16 @@ modification note in the file and a line in the change log below.
 
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
+
+- 2026-12-18: `src/view_control.cpp` resolves the starting system's selection box for curves and
+  lines and uses stable ids for ending labels and syllable connectors with `svgLayoutData`.
+- 2026-12-18: `src/iomusxml.cpp` gives each staff one multi-measure rest, including shared rests
+  in piano and other multi-staff parts.
+- 2026-12-18: `include/vrv/options.h`, `src/options.cpp`, `include/vrv/iomusxml.h` and `src/iomusxml.cpp`
+  add the `partKeys` option to preserve each staff's written key
+  when a change differs between transposing and concert parts or names a specific staff.
+- 2026-12-18: `include/vrv/options.h`, `src/options.cpp` and `src/pages.cpp` add the `pageRangeAfter`
+  option. An editor can defer laying out later pages when a span crosses the displayed page.
 
 - 2026-12-12: `include/vrv/options.h`, `src/options.cpp`, `include/vrv/doc.h`, `src/doc.cpp`,
   `include/vrv/textelement.h`, `src/view_control.cpp`, `src/view_element.cpp`, `src/view_text.cpp`,
@@ -592,15 +603,9 @@ already draws, in vu (half a staff space, so vu = tenths / 5); y is up in both. 
   changes in whole glyphs: Verovio draws a wavy line as whole glyphs from its start (`View::DrawSmuflLine`), so its
   end is the nearest whole glyph to where the offsets put it, and a line whose end is moved before its start draws no
   glyph.
-- **Lines give `relative-y` only, from their start.** An octave shift, a bracket, a principal voice, a pedal line, a
-  glissando or slide, and a wavy line with no trill mark take their start's `relative-y` as their `vo`, which moves
-  the whole line: Verovio draws each of them moved by `vo` alone (`View::DrawOctave`, `DrawBracketSpan`,
-  `DrawPedalLine`, `DrawGliss` and `DrawTrillExtension` in `view_control.cpp`, each through `CalcOffsetY`;
-  `DrawGliss` since the fork's fix: see the change log). So their `relative-x` is not read: an `ho` would move
-  nothing, or part a `pedline`'s sign from its line. A stop's offsets are not read either, nor those of a line pedal's
-  change, which draws no line of its own (with `markFixes`, a change written `sign="yes"` draws its sign where the
-  engraver puts it). Both ends of a line wait for build L, a later fork build that reads each end's offset, as
-  `startho`/`endho` are read for a hairpin.
+- **Offsets on lines.** The table above gives the horizontal offset at each end. A normal line takes
+  its vertical position from its start. Glissandi, slides and ties have independent vertical offsets.
+  A change in a line pedal moves its notch as a whole when `markFixes` is enabled.
 - **Offsets that leave a connector behind.** A lyric's `relative-x` moves its syllable but not its hyphen or
   extender, which Verovio moves by the syllable's `vo` only (`View::DrawSylConnector`, `view_control.cpp:1400`); its
   `relative-y` moves both. A lyric's verse label, a verse number at the start of its `<text>` that the importer makes
@@ -608,10 +613,9 @@ already draws, in vu (half a staff space, so vu = tenths / 5); y is up in both. 
   the verse is, with no offset (`view_element.cpp:2034-2079`), so a moved syllable leaves its number behind. A
   figured bass's extender (`View::DrawFConnector`, `view_control.cpp:1342`) follows neither offset: the offsets are
   the `harm`'s, and the extender is drawn for the figure, which has none.
-- **Elements not listed are drawn without their offsets.** Rests, tuplets, tremolos, dashes and every other element
-  not listed are drawn without their `relative-x`/`relative-y`, as upstream, and so are lines' `relative-x` (see
-  above). Upstream added a pedal's `relative-y` to its `vgrp` key, which now comes from `default-y` alone (see the
-  change log): a pedal moves as the table says.
+- **Other offsets.** Rests, tuplets, tremolos and other elements absent from the table ignore
+  `relative-x` and `relative-y`. A pedal's `vgrp` grouping uses only `default-y`, so its vertical
+  offset moves the drawing without changing its group.
 
 **Start and end offsets in MEI.** An `octave`, `bracketSpan`, `pedal`, `gliss`, `trill`, `dir` and `dynam` read and
 write `startho`, `endho`, `startvo` and `endvo` in MEI, as a `hairpin` does, and draw `startho` and `endho`:
@@ -674,8 +678,18 @@ each measure in document order (voices after `<backup>` come later). It pairs th
     it and becomes the hairpin's `endho` when the start takes it. A stop that no start takes by the end of its
     measure is dropped without a warning; a hairpin still open at the end of its part is left without an end, with
     a warning.
+- **Octave shifts.** The importer reads the first direction type and opens the line on the staff
+  of the next note read. A stop takes every open octave line on its staff and any other open line with
+  the same number, including in parts already read. The last note read supplies the end. With
+  `markFixes`, a span over multiple voices uses its first and last notes in musical time, as described
+  in “Octave shifts by time” below.
+- **Brackets and principal-voice lines.** A stop of either kind closes the earliest open line of those
+  kinds in its part, regardless of number and staff. Open lines are cleared at each part boundary.
 - **Dashes** (`iomusxml.cpp:2609-2675`, `:2724-2740`, `:2803-2821`; per part, cleared at `:2129-2135`). Keyed by
   `number` (missing or below 1 is 1) and a staff key; neither the voice nor the placement counts.
+  - A direction containing words together with a metronome or a tempo sound produces a `tempo` and
+    opens no extender. With dynamics or a dynamics sound the words can also make a `dynam` with
+    an extender.
   - A `<dashes>` or `<bracket>` that is the first child of the `<direction-type>` right after the words' or
     dynamics' opens an extender on the `dir` or `dynam` made from them. Its staff key is the direction's `<staff>`
     plus the staves of earlier parts, or, without `<staff>`, the staves of earlier parts (1 in the first part).

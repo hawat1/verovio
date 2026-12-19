@@ -1561,7 +1561,7 @@ bool MusicXmlInput::ReadMusicXml(pugi::xml_node root)
     // a later part can close an octave by its number), and before the control elements join their measures
     if (m_doc->GetOptions()->m_markFixes.GetValue()) this->DisplaceOctavesByTime();
 
-    this->InsertWrittenKeys(section, staffOffset);
+    if (m_doc->GetOptions()->m_partKeys.GetValue()) this->InsertWrittenKeys(section, staffOffset);
     this->ProcessClefChangeQueue(section);
 
     Measure *measure = NULL;
@@ -2505,8 +2505,8 @@ void MusicXmlInput::ReadMusicXmlAttributes(pugi::xml_node node, Section *section
 
     // Folio: the initial keys were read into the opening staffDefs. Save each later change until we have
     // read all the parts. A numbered key overrides a key for the whole part on its own staff.
-    const bool firstKey = key && !node.select_node("preceding-sibling::attributes/key");
-    if (firstKey) {
+    const bool partKeys = m_doc->GetOptions()->m_partKeys.GetValue();
+    if (partKeys && key && !node.select_node("preceding-sibling::attributes/key")) {
         auto &byStaff = m_writtenKeys[m_measureCounts.at(measure)].m_byStaff;
         for (int i = 0; i < measure->GetChildCount(STAFF); ++i) {
             const Staff *staff = vrv_cast<const Staff *>(measure->GetChild(i, STAFF));
@@ -2532,7 +2532,7 @@ void MusicXmlInput::ReadMusicXmlAttributes(pugi::xml_node node, Section *section
         if (key) {
             KeySig *meiKey = ConvertKey(key);
             scoreDef->AddChild(meiKey);
-            m_writtenKeys[m_measureCounts.at(measure)].m_scoreDef = scoreDef;
+            if (partKeys) m_writtenKeys[m_measureCounts.at(measure)].m_scoreDef = scoreDef;
         }
 
         if (time) {
