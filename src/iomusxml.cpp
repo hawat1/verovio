@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin and Klaus Rettinghaus
 // Created:     22/09/2015
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-19: count a collapsed rest once in the measure offset of a timestamp.
 // Modified for Folio, 2026-12-19: read independent primary beam endpoints from MusicXML.
 // Modified for Folio, 2026-12-19: distinguish after-graces from pickups in the same voice.
 // Modified for Folio, 2026-12-19: read simultaneous nested tuplets with separate ratios and ends.
@@ -2810,7 +2811,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
             }
             else {
                 const int measureDifference
-                    = m_measureCounts.at(measure) - m_bracketStack.front().second.m_lastMeasureCount;
+                    = GetTstampMeasureOffset(m_bracketStack.front().second.m_lastMeasureCount, m_measureCounts.at(measure));
                 m_bracketStack.front().first->SetLendsym(
                     this->ConvertLineEndSymbol(bracket.attribute("line-end").as_string()));
                 if (measureDifference >= 0) {
@@ -2857,7 +2858,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
             std::vector<std::pair<ControlElement *, musicxml::OpenDashes>>::iterator iter = m_openDashesStack.begin();
             while (iter != m_openDashesStack.end()) {
                 if (iter->second.m_dirN == dashesNumber && iter->second.m_staffNum == staffNum) {
-                    const int measureDifference = m_measureCounts.at(measure) - iter->second.m_measureCount;
+                    const int measureDifference = GetTstampMeasureOffset(iter->second.m_measureCount, m_measureCounts.at(measure));
                     if (measureDifference >= 0) {
                         if (iter->first->Is(DYNAM))
                             dynamic_cast<Dynam *>(iter->first)
@@ -3076,7 +3077,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
             std::vector<std::pair<Hairpin *, musicxml::OpenSpanner>>::iterator iter;
             for (iter = m_hairpinStack.begin(); iter != m_hairpinStack.end(); ++iter) {
                 if (iter->second.m_dirN == hairpinNumber) {
-                    const int measureDifference = m_measureCounts.at(measure) - iter->second.m_lastMeasureCount;
+                    const int measureDifference = GetTstampMeasureOffset(iter->second.m_lastMeasureCount, m_measureCounts.at(measure));
                     if (measureDifference >= 0) {
                         iter->first->SetTstamp2(std::pair<int, double>(measureDifference, timeStamp));
                     }
@@ -3147,7 +3148,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
             hairpin->SetVgrp(defaultY);
             // match new hairpin to existing hairpin stop
             for (auto iter = m_hairpinStopStack.begin(); iter != m_hairpinStopStack.end(); ++iter) {
-                const int measureDifference = std::get<2>(*iter).m_lastMeasureCount - m_measureCounts.at(measure);
+                const int measureDifference = GetTstampMeasureOffset(m_measureCounts.at(measure), std::get<2>(*iter).m_lastMeasureCount);
                 if ((std::get<2>(*iter).m_dirN == hairpinNumber) && (measureDifference == 0)) {
                     if (measureDifference >= 0) {
                         hairpin->SetTstamp2(std::pair<int, double>(measureDifference, std::get<1>(*iter)));
@@ -3313,7 +3314,7 @@ void MusicXmlInput::ReadMusicXmlDirection(
             }
             else {
                 const int measureDifference
-                    = m_measureCounts.at(measure) - m_bracketStack.front().second.m_lastMeasureCount;
+                    = GetTstampMeasureOffset(m_bracketStack.front().second.m_lastMeasureCount, m_measureCounts.at(measure));
                 if (measureDifference >= 0) {
                     m_bracketStack.front().first->SetTstamp2(std::pair<int, double>(measureDifference, timeStamp));
                 }
@@ -3445,7 +3446,7 @@ void MusicXmlInput::ReadMusicXmlFigures(pugi::xml_node node, Measure *measure)
             const bool continuation = extend && HasAttributeWithValue(extend, "type", "continue");
             if (open != m_openFigures.end()) {
                 if (stop || continuation) {
-                    const int measures = measureIndex - open->second.second;
+                    const int measures = GetTstampMeasureOffset(open->second.second, measureIndex);
                     open->second.first->SetTstamp2({ measures, 1.0 + start * beatsPerTick });
                 }
                 if (!continuation) m_openFigures.erase(open);
@@ -4860,7 +4861,7 @@ void MusicXmlInput::ReadMusicXmlNote(
         const pugi::xml_node xmlTrillStop = findNotation("ornaments/wavy-line[@type='stop']").node();
         std::vector<std::pair<Trill *, musicxml::OpenSpanner>>::iterator iter = m_trillStack.begin();
         while (iter != m_trillStack.end()) {
-            const int measureDifference = m_measureCounts.at(measure) - iter->second.m_lastMeasureCount;
+            const int measureDifference = GetTstampMeasureOffset(iter->second.m_lastMeasureCount, m_measureCounts.at(measure));
             if (atoi(((iter->first)->GetN()).c_str()) == extNumber) {
                 (iter->first)
                     ->SetTstamp2(std::pair<int, double>(
@@ -6568,6 +6569,16 @@ std::pair<std::vector<int>, int> MusicXmlInput::GetMeterSigGrpValues(const pugi:
     }
 
     return { meterCounts, maxUnit };
+}
+
+// Open lines and the control-element queue use MusicXML indices. MEI tstamp2
+// advances by Measure objects instead. A rest before both ends cancels out.
+int MusicXmlInput::GetTstampMeasureOffset(int start, int end) const
+{
+    if (start == end || m_multiRests.empty()) return end - start;
+    const int first = start - GetMrestMeasuresCountBeforeIndex(start);
+    const int last = end - GetMrestMeasuresCountBeforeIndex(end);
+    return last - first;
 }
 
 int MusicXmlInput::GetMrestMeasuresCountBeforeIndex(int index) const

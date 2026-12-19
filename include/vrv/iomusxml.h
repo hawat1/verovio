@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin and Klaus Rettinghaus
 // Created:     22/09/2015
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-19: count a collapsed rest once in the measure offset of a timestamp.
 // Modified for Folio, 2026-12-18: follow changes to MusicXML instrument names at system starts.
 // Modified for Folio, 2026-12-18: remember source measures and the last staff definition during import.
 // Modified for Folio, 2026-12-18: remember open figured-bass lines within a part.
@@ -739,6 +740,7 @@ private:
      */
     ///@{
     int GetMrestMeasuresCountBeforeIndex(int index) const;
+    int GetTstampMeasureOffset(int start, int end) const;
     ///@}
 
     /*
