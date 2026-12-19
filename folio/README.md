@@ -11,6 +11,13 @@ below.
 Folio installs the npm package this branch builds, attached to a GitHub release on this fork. Folio's app
 build never compiles C++.
 
+### Nested tuplets and after-graces
+
+The MusicXML importer reads two levels of tuplets, including two starts on one
+note. Use `<grace steal-time-previous="0"/>` on each unslashed grace note to
+place a group after its host. See [rhythm and playback](nested-rhythm.md) for
+the ratio, attachment and timing rules.
+
 ### Instrument displays and compact SVG coordinates
 
 Set `instrumentChanges: true` to follow MusicXML part names and abbreviations in `print`
@@ -114,6 +121,21 @@ The first system and systems with tempo markings follow the existing condense sw
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-19: release `folio-6.4.1.15`, built with `bash folio/build.sh 15` from the commit that
+  adds this line. This build covers nested tuplets and after-graces. Earlier changes shipped in
+  folio-6.4.1.14.
+- 2026-12-19: `include/vrv/midifunctor.h` and `src/midifunctor.cpp` time after-graces, reserve time
+  for adjacent pickups and release the preceding chord together.
+- 2026-12-19: `include/vrv/adjustgracexposfunctor.h`, `src/adjustgracexposfunctor.cpp`,
+  `include/vrv/horizontalaligner.h`, `src/horizontalaligner.cpp` and `src/alignfunctor.cpp`
+  keep an after-grace group beside its host when the system stretches.
+- 2026-12-19: `include/vrv/gracegrp.h` and `src/gracegrp.cpp` track the preceding alignment and
+  the group's offset for the current layout pass.
+- 2026-12-19: `src/adjusttupletsxfunctor.cpp`, `include/vrv/adjusttupletsyfunctor.h` and
+  `src/adjusttupletsyfunctor.cpp` position both levels of nested tuplets.
+- 2026-12-19: `src/layerelement.cpp` combines the durations of nested tuplets.
+- 2026-12-19: `src/iomusxml.cpp` reads simultaneous tuplet boundaries, per-level ratios and
+  unslashed after-graces in the same voice.
 - 2026-12-19: release `folio-6.4.1.14`, built with `bash folio/build.sh 14` from the commit that
   adds this line. This build covers instrument changes, clefs on held notes, nested staff groups
   and compact SVG coordinates. Earlier changes shipped in folio-6.4.1.13.
