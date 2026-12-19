@@ -358,7 +358,11 @@ FunctorCode CastOffSystemsFunctor::VisitSb(Sb *sb)
         // Get the last measure of the currentSystem
         Measure *measure = dynamic_cast<Measure *>(m_currentSystem->GetChild(m_currentSystem->GetChildCount() - 1));
         if (measure != NULL) {
-            int measureRightX = measure->GetDrawingX() + measure->GetWidth() - m_shift;
+            // A cached measure may retain its absolute position on a previous drawing page.
+            // Keep the threshold and shift in the unbroken layout's coordinates, like VisitMeasure.
+            const int measureRightX = m_useHeaders && measure->HasCachedHorizontalLayout()
+                ? this->GetCastOffXRel(measure) + measure->GetCachedWidth() - m_shift
+                : measure->GetDrawingX() + measure->GetWidth() - m_shift;
             double smartSbThresh = m_doc->GetOptions()->m_breaksSmartSb.GetValue();
             if (measureRightX > m_systemWidth * smartSbThresh) {
                 // Use this system break.
