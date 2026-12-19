@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2015
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-19: resolve the filter kind once when adding a comparison.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_COMPARISON_H__
@@ -616,12 +617,11 @@ public:
 
 public:
     Filters() = default;
-    explicit Filters(const std::initializer_list<Comparison *> &comp)
-    {
-        std::copy(comp.begin(), comp.end(), std::back_inserter(m_filters));
-    }
+    explicit Filters(const std::initializer_list<Comparison *> &comp) { *this = comp; }
 
-    void Add(Comparison *comp) { m_filters.push_back(comp); }
+    // A filter can be applied to every node of a score. Resolve its kind once,
+    // but keep reading the comparison itself: its value can change between passes.
+    void Add(Comparison *comp) { m_filters.push_back({ comp, dynamic_cast<ClassIdComparison *>(comp) }); }
     void Clear() { m_filters.clear(); }
     void SetType(Type type) { m_type = type; }
 
@@ -630,11 +630,10 @@ public:
      */
     bool Apply(const Object *object) const
     {
-        auto condition = [object](Comparison *iter) {
-            // ignore any class comparison which does not match the object class
-            ClassIdComparison *cmp = dynamic_cast<ClassIdComparison *>(iter);
-            if (cmp) return (cmp->GetType() != object->GetClassId()) ? true : (*iter)(object);
-            return (*iter)(object);
+        auto condition = [object](const Filter &filter) {
+            // Unrelated classes pass the filter, including in AnyOf mode.
+            if (filter.byClass && filter.byClass->GetType() != object->GetClassId()) return true;
+            return (*filter.comparison)(object);
         };
         switch (m_type) {
             case Type::AnyOf: {
@@ -650,12 +649,17 @@ public:
     Filters &operator=(const std::initializer_list<Comparison *> &other)
     {
         m_filters.clear();
-        std::copy(other.begin(), other.end(), std::back_inserter(m_filters));
+        m_filters.reserve(other.size());
+        for (Comparison *comparison : other) this->Add(comparison);
         return *this;
     }
 
 private:
-    std::vector<Comparison *> m_filters;
+    struct Filter {
+        Comparison *comparison;
+        ClassIdComparison *byClass;
+    };
+    std::vector<Filter> m_filters;
     Type m_type = Type::AllOf;
 };
 
