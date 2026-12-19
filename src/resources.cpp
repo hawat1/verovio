@@ -3,6 +3,7 @@
 // Author:      David Bauer
 // Created:     2022
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: fill missing Leipzig noteheads from the bundled Bravura font.
 /////////////////////////////////////////////////////////////////////////////
 
 #include "resources.h"
@@ -410,6 +411,20 @@ bool Resources::LoadFont(const std::string &fontName, ZipFileReader *zipFile)
         glyphTable[smuflCode] = glyph;
         if (buildNameTable) {
             m_glyphNameTable[n_attribute.value()] = smuflCode;
+        }
+    }
+
+    // Leipzig is also the default fallback font. Keep Bravura's own paths, metrics and anchors
+    // for the additional noteheads its Leipzig source lacks. Never replace a native glyph.
+    if (fontName == LEIPZIG && this->IsFontLoaded(BRAVURA)) {
+        const GlyphTable &bravura = m_loadedFonts.at(BRAVURA).GetGlyphTable();
+        for (const char32_t code : { SMUFL_E0BB_noteheadTriangleUpWhole, SMUFL_E0BC_noteheadTriangleUpHalf,
+                 SMUFL_E0BE_noteheadTriangleUpBlack, SMUFL_E0C4_noteheadTriangleDownWhole,
+                 SMUFL_E0C5_noteheadTriangleDownHalf, SMUFL_E0C7_noteheadTriangleDownBlack,
+                 SMUFL_E0E4_noteheadCircledBlack, SMUFL_E0E5_noteheadCircledHalf, SMUFL_E0E6_noteheadCircledWhole,
+                 SMUFL_E125_noteheadClusterWhole2nd, SMUFL_E126_noteheadClusterHalf2nd,
+                 SMUFL_E127_noteheadClusterQuarter2nd }) {
+            if (auto it = bravura.find(code); it != bravura.end()) glyphTable.emplace(code, it->second);
         }
     }
 

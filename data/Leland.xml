@@ -1,4 +1,5 @@
 <?xml version='1.0' encoding='UTF-8'?>
+<!-- Modified for Folio, 2026-12-18. Additional notehead rows from the bundled Leland source. -->
 <bounding-boxes font-family="Leland" units-per-em="1000">
   <g c="E527" x="-95.0" y="-163.0" w="2032.0" h="426.0" h-a-x="1937" n="dynamicPPPPPP">
     <a n="cutOutSE" x="7.0" y="-0.09" />
@@ -285,6 +286,10 @@
   <g c="E0B9" x="0.0" y="-125.0" w="310.0" h="250.0" h-a-x="310" n="noteheadSquareBlack">
     <a n="stemDownNW" x="0.0" y="0.0" />
     <a n="stemUpSE" x="1.24" y="0.0" />
+  </g>
+  <g c="E0BE" x="0.0" y="-136.0" w="310.0" h="258.0" h-a-x="310" n="noteheadTriangleUpBlack">
+    <a n="stemDownNW" x="0.0" y="-0.54" />
+    <a n="stemUpSE" x="1.24" y="-0.54" />
   </g>
   <g c="E0CF" x="-98.0" y="-213.0" w="522.0" h="425.0" h-a-x="325" n="noteheadSlashedBlack1">
     <a n="stemDownNW" x="0.0" y="-0.17" />

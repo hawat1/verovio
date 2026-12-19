@@ -1,6 +1,7 @@
 /////////////////////////////////////////////////////////////////////////////
 // Name:        smufl.h
 // Author:      Laurent Pugin
+// Modified for Folio, 2026-12-18. Regenerated from the extended list of noteheads.
 // Created:     2014-2022
 // Copyright (c) Authors and others. All rights reserved.
 /////////////////////////////////////////////////////////////////////////////
@@ -100,6 +101,12 @@ enum {
     SMUFL_E0B7_noteheadVoidWithX = 0xE0B7,
     SMUFL_E0B8_noteheadSquareWhite = 0xE0B8,
     SMUFL_E0B9_noteheadSquareBlack = 0xE0B9,
+    SMUFL_E0BB_noteheadTriangleUpWhole = 0xE0BB,
+    SMUFL_E0BC_noteheadTriangleUpHalf = 0xE0BC,
+    SMUFL_E0BE_noteheadTriangleUpBlack = 0xE0BE,
+    SMUFL_E0C4_noteheadTriangleDownWhole = 0xE0C4,
+    SMUFL_E0C5_noteheadTriangleDownHalf = 0xE0C5,
+    SMUFL_E0C7_noteheadTriangleDownBlack = 0xE0C7,
     SMUFL_E0CF_noteheadSlashedBlack1 = 0xE0CF,
     SMUFL_E0D0_noteheadSlashedBlack2 = 0xE0D0,
     SMUFL_E0D1_noteheadSlashedHalf1 = 0xE0D1,
@@ -114,6 +121,9 @@ enum {
     SMUFL_E0DC_noteheadDiamondBlackWide = 0xE0DC,
     SMUFL_E0DD_noteheadDiamondWhite = 0xE0DD,
     SMUFL_E0DE_noteheadDiamondWhiteWide = 0xE0DE,
+    SMUFL_E0E4_noteheadCircledBlack = 0xE0E4,
+    SMUFL_E0E5_noteheadCircledHalf = 0xE0E5,
+    SMUFL_E0E6_noteheadCircledWhole = 0xE0E6,
     SMUFL_E0F5_noteheadParenthesisLeft = 0xE0F5,
     SMUFL_E0F6_noteheadParenthesisRight = 0xE0F6,
     SMUFL_E0FA_noteheadWholeFilled = 0xE0FA,
@@ -121,6 +131,9 @@ enum {
     SMUFL_E101_noteheadSlashHorizontalEnds = 0xE101,
     SMUFL_E102_noteheadSlashWhiteWhole = 0xE102,
     SMUFL_E103_noteheadSlashWhiteHalf = 0xE103,
+    SMUFL_E125_noteheadClusterWhole2nd = 0xE125,
+    SMUFL_E126_noteheadClusterHalf2nd = 0xE126,
+    SMUFL_E127_noteheadClusterQuarter2nd = 0xE127,
     SMUFL_E1D0_noteDoubleWhole = 0xE1D0,
     SMUFL_E1D1_noteDoubleWholeSquare = 0xE1D1,
     SMUFL_E1D2_noteWhole = 0xE1D2,
@@ -683,7 +696,7 @@ enum {
 };
 
 /** The number of glyphs for verification **/
-#define SMUFL_COUNT 658
+#define SMUFL_COUNT 670
 
 } // namespace vrv
 

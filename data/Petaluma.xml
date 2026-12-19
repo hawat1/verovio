@@ -1,6 +1,7 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <!-- Modified for Folio, 2026-12: rows E4CF (breathMarkTick) and E4D0 (breathMarkUpbow) added by hand,
      outside fonts/supported.xml (folio/README.md, "Mark corrections"). -->
+<!-- Modified for Folio, 2026-12-18. Additional notehead rows from the bundled Petaluma source. -->
 <bounding-boxes font-family="Petaluma" units-per-em="1000">
   <g c="0020" x="0.0" y="0.0" w="0.0" h="0.0" h-a-x="600" n="space" />
   <g c="266D" x="-10.0" y="-231.0" w="208.0" h="680.0" h-a-x="198" n="musicFlatSign" />
@@ -635,6 +636,24 @@
     <a n="stemDownNW" x="0.0" y="-0.41" />
     <a n="stemUpSE" x="1.37" y="0.4" />
   </g>
+  <g c="E0BB" x="0.0" y="-145.0" w="366.0" h="283.0" h-a-x="366" n="noteheadTriangleUpWhole" />
+  <g c="E0BC" x="0.0" y="-159.0" w="341.08" h="318.0" h-a-x="341" n="noteheadTriangleUpHalf">
+    <a n="stemDownNW" x="0.0" y="-0.44" />
+    <a n="stemUpSE" x="1.38" y="-0.58" />
+  </g>
+  <g c="E0BE" x="0.0" y="-149.0" w="346.0" h="298.0" h-a-x="346" n="noteheadTriangleUpBlack">
+    <a n="stemDownNW" x="0.0" y="-0.48" />
+    <a n="stemUpSE" x="1.37" y="-0.6" />
+  </g>
+  <g c="E0C4" x="0.0" y="-145.0" w="366.0" h="283.0" h-a-x="366" n="noteheadTriangleDownWhole" />
+  <g c="E0C5" x="-0.08" y="-159.0" w="341.08" h="318.0" h-a-x="341" n="noteheadTriangleDownHalf">
+    <a n="stemDownNW" x="0.0" y="0.62" />
+    <a n="stemUpSE" x="1.36" y="0.47" />
+  </g>
+  <g c="E0C7" x="0.0" y="-149.0" w="346.0" h="298.0" h-a-x="346" n="noteheadTriangleDownBlack">
+    <a n="stemDownNW" x="0.0" y="0.5" />
+    <a n="stemUpSE" x="1.38" y="0.58" />
+  </g>
   <g c="E0CF" x="-110.0" y="-190.0" w="562.0" h="380.0" h-a-x="338" n="noteheadSlashedBlack1">
     <a n="stemDownNW" x="-0.0" y="-0.17" />
     <a n="stemUpSE" x="1.35" y="0.12" />
@@ -683,6 +702,15 @@
     <a n="stemDownNW" x="0.01" y="0.02" />
     <a n="stemUpSE" x="2.34" y="-0.01" />
   </g>
+  <g c="E0E4" x="-70.0" y="-168.0" w="396.0" h="360.0" h-a-x="286" n="noteheadCircledBlack">
+    <a n="stemDownNW" x="0.01" y="-0.13" />
+    <a n="stemUpSE" x="1.11" y="0.22" />
+  </g>
+  <g c="E0E5" x="-50.0" y="-175.0" w="443.0" h="350.0" h-a-x="353" n="noteheadCircledHalf">
+    <a n="stemDownNW" x="0.03" y="-0.14" />
+    <a n="stemUpSE" x="1.39" y="0.02" />
+  </g>
+  <g c="E0E6" x="-50.0" y="-231.01" w="522.0" h="463.01" h-a-x="412" n="noteheadCircledWhole" />
   <g c="E0F5" x="0.0" y="-197.0" w="106.0" h="394.0" h-a-x="76" n="noteheadParenthesisLeft" />
   <g c="E0F6" x="-30.0" y="-199.08" w="112.0" h="405.08" h-a-x="81" n="noteheadParenthesisRight" />
   <g c="E0FA" x="0.0" y="-130.0" w="489.0" h="260.0" h-a-x="490" n="noteheadWholeFilled" />

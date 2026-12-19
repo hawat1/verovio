@@ -43,11 +43,38 @@ backups no longer determines how many staves get the rest.
 Verovio is licensed under the GNU Lesser General Public License, version 3 only (LGPL-3.0-only). This branch
 does not change the license. `COPYING` and `COPYING.LESSER` at the repository root are the license texts.
 
-Every file Folio adds lives under `folio/`, except six glyph files in `data/` (see "Mark corrections
-(`markFixes`)"). Each starts with a note naming Folio's addition and its date where its format allows a comment;
+Every file Folio adds lives under `folio/`, except glyph files in `data/` (see "Extra notehead shapes"
+and "Mark corrections (`markFixes`)"). Each starts with a note naming Folio's addition and its date where its format allows a comment;
 `folio/emsdk.version` (one line, read by the build) and `folio/npm-package-lock.json` (JSON) cannot hold one and
 are covered by this paragraph: both were added by Folio on 2026-12-05. Every upstream file Folio changes gets a
 modification note in the file and a line in the change log below.
+
+### Extra notehead shapes
+
+`noteheadShapes: true` resolves a MusicXML notehead's `smufl` name in the loaded font and its
+fallback. An unavailable name uses the written shape. A square, a triangle in either direction,
+a circled head and a cluster choose their black, half or whole glyph by written duration. The
+two open squares share the white square. A cluster uses the two-note second. An explicit
+`filled` overrides the usual fill. The importer stores the code on the MEI head, as it does for
+circle-x. The option defaults to false.
+
+The SVG paths, bounding boxes, advances and anchors come from `fonts/generate.py extract`
+on the existing font sources in this tree. `fonts/generate.py smufl` generates the code list
+from `fonts/supported.xml`. Keep the hand-added breath rows described below when regenerating.
+These are score symbols, so the text CSS fonts are unchanged.
+
+| Bundled font | Licence | Additional native shapes |
+| --- | --- | --- |
+| Bravura | SIL Open Font License | Both triangles, circled and cluster |
+| Gootville | SIL Open Font License | Both triangles |
+| Leland | SIL Open Font License | Black upward triangle |
+| Petaluma | SIL Open Font License | Both triangles and circled |
+| Leipzig | SIL Open Font License | None |
+
+The existing square is unchanged. Leipzig uses Bravura's paths and metrics for the twelve
+missing symbols. A font missing one of them uses its standard fallback (Leipzig or Bravura).
+This keeps both fallback fonts complete without copying outlines into other font files.
+See [the font credits](../fonts/README.md).
 
 ### Staff groups
 
@@ -62,6 +89,11 @@ The first system and systems with tempo markings follow the existing condense sw
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-18: `include/vrv/options.h`, `src/options.cpp` and `src/iomusxml.cpp` add
+  `noteheadShapes`. `fonts/supported.xml` and `include/vrv/smufl.h` add twelve glyphs.
+  The Bravura, Gootville, Leland and Petaluma bounding-box XML files and 28 glyph files
+  under `data/` include the shapes available in each font. `src/resources.cpp` supplies
+  missing Leipzig shapes at load time from Bravura.
 - 2026-12-18: `include/vrv/options.h`, `src/options.cpp` and `src/scoreorpartelement.cpp` add
   `staffGroups` and `condense: "always"`. `src/iomusxml.cpp` reads part symbols and identifies parts.
   `include/vrv/staffgrp.h`, `src/staffgrp.cpp` and `src/setscoredeffunctor.cpp` keep a multi-staff

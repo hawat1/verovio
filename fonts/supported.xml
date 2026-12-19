@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- Modified for Folio, 2026-12-18. Triangle, circled and cluster noteheads. -->
 <smufl>
     <standardUnicodePoints>
         <description>Standard Unicode Points (added by hand)</description>
@@ -205,19 +206,19 @@
         <glyph glyph-code="E0B8" smufl-name="noteheadSquareWhite" />
         <glyph glyph-code="E0B9" smufl-name="noteheadSquareBlack" />
         <!--<glyph glyph-code="E0BA" smufl-name="noteheadTriangleUpDoubleWhole" />-->
-        <!--<glyph glyph-code="E0BB" smufl-name="noteheadTriangleUpWhole" />-->
-        <!--<glyph glyph-code="E0BC" smufl-name="noteheadTriangleUpHalf" />-->
+        <glyph glyph-code="E0BB" smufl-name="noteheadTriangleUpWhole" />
+        <glyph glyph-code="E0BC" smufl-name="noteheadTriangleUpHalf" />
         <!--<glyph glyph-code="E0BD" smufl-name="noteheadTriangleUpWhite" />-->
-        <!--<glyph glyph-code="E0BE" smufl-name="noteheadTriangleUpBlack" />-->
+        <glyph glyph-code="E0BE" smufl-name="noteheadTriangleUpBlack" />
         <!--<glyph glyph-code="E0BF" smufl-name="noteheadTriangleLeftWhite" />-->
         <!--<glyph glyph-code="E0C0" smufl-name="noteheadTriangleLeftBlack" />-->
         <!--<glyph glyph-code="E0C1" smufl-name="noteheadTriangleRightWhite" />-->
         <!--<glyph glyph-code="E0C2" smufl-name="noteheadTriangleRightBlack" />-->
         <!--<glyph glyph-code="E0C3" smufl-name="noteheadTriangleDownDoubleWhole" />-->
-        <!--<glyph glyph-code="E0C4" smufl-name="noteheadTriangleDownWhole" />-->
-        <!--<glyph glyph-code="E0C5" smufl-name="noteheadTriangleDownHalf" />-->
+        <glyph glyph-code="E0C4" smufl-name="noteheadTriangleDownWhole" />
+        <glyph glyph-code="E0C5" smufl-name="noteheadTriangleDownHalf" />
         <!--<glyph glyph-code="E0C6" smufl-name="noteheadTriangleDownWhite" />-->
-        <!--<glyph glyph-code="E0C7" smufl-name="noteheadTriangleDownBlack" />-->
+        <glyph glyph-code="E0C7" smufl-name="noteheadTriangleDownBlack" />
         <!--<glyph glyph-code="E0C8" smufl-name="noteheadTriangleUpRightWhite" />-->
         <!--<glyph glyph-code="E0C9" smufl-name="noteheadTriangleUpRightBlack" />-->
         <!--<glyph glyph-code="E0CA" smufl-name="noteheadMoonWhite" />-->
@@ -246,9 +247,9 @@
         <!--<glyph glyph-code="E0E1" smufl-name="noteheadDiamondHalfOld" />-->
         <!--<glyph glyph-code="E0E2" smufl-name="noteheadDiamondBlackOld" />-->
         <!--<glyph glyph-code="E0E3" smufl-name="noteheadDiamondHalfFilled" />-->
-        <!--<glyph glyph-code="E0E4" smufl-name="noteheadCircledBlack" />-->
-        <!--<glyph glyph-code="E0E5" smufl-name="noteheadCircledHalf" />-->
-        <!--<glyph glyph-code="E0E6" smufl-name="noteheadCircledWhole" />-->
+        <glyph glyph-code="E0E4" smufl-name="noteheadCircledBlack" />
+        <glyph glyph-code="E0E5" smufl-name="noteheadCircledHalf" />
+        <glyph glyph-code="E0E6" smufl-name="noteheadCircledWhole" />
         <!--<glyph glyph-code="E0E7" smufl-name="noteheadCircledDoubleWhole" />-->
         <!--<glyph glyph-code="E0E8" smufl-name="noteheadCircledBlackLarge" />-->
         <!--<glyph glyph-code="E0E9" smufl-name="noteheadCircledHalfLarge" />-->
@@ -313,9 +314,9 @@
         <!--<glyph glyph-code="E122" smufl-name="noteheadClusterRoundWhite" />-->
         <!--<glyph glyph-code="E123" smufl-name="noteheadClusterRoundBlack" />-->
         <!--<glyph glyph-code="E124" smufl-name="noteheadClusterDoubleWhole2nd" />-->
-        <!--<glyph glyph-code="E125" smufl-name="noteheadClusterWhole2nd" />-->
-        <!--<glyph glyph-code="E126" smufl-name="noteheadClusterHalf2nd" />-->
-        <!--<glyph glyph-code="E127" smufl-name="noteheadClusterQuarter2nd" />-->
+        <glyph glyph-code="E125" smufl-name="noteheadClusterWhole2nd" />
+        <glyph glyph-code="E126" smufl-name="noteheadClusterHalf2nd" />
+        <glyph glyph-code="E127" smufl-name="noteheadClusterQuarter2nd" />
         <!--<glyph glyph-code="E128" smufl-name="noteheadClusterDoubleWhole3rd" />-->
         <!--<glyph glyph-code="E129" smufl-name="noteheadClusterWhole3rd" />-->
         <!--<glyph glyph-code="E12A" smufl-name="noteheadClusterHalf3rd" />-->

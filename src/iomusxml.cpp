@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin and Klaus Rettinghaus
 // Created:     22/09/2015
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: resolve extra notehead shapes and named glyphs.
 // Modified for Folio, 2026-12-18: read multi-staff part symbols independently of enclosing brackets.
 // Modified for Folio, 2026-12-18: with markFixes, match figured-bass extenders to their stops.
 // Modified for Folio, 2026-12: keep the ids of direction children (words, dynamics, rehearsal, metronome, wedge).
@@ -3532,6 +3533,39 @@ void MusicXmlInput::ReadMusicXmlHarmony(pugi::xml_node node, Measure *measure, c
     }
 }
 
+// MusicXML has shapes with no corresponding MEI head shape. Preserve the exact glyph as head.shape
+// (a hex number), as for circle-x. Use written duration, including the base note of a chord.
+static char32_t MusicXmlHeadGlyph(
+    const Resources &resources, pugi::xml_node head, data_DURATION dur)
+{
+    if (const auto name = head.attribute("smufl")) {
+        const char32_t code = resources.GetGlyphCode(name.value());
+        if (code && resources.GetGlyph(code)) return code;
+    }
+    struct Heads {
+        char32_t black;
+        char32_t half;
+        char32_t whole;
+    };
+    static const std::map<std::string, Heads> shapes = {
+        { "square", { SMUFL_E0B9_noteheadSquareBlack, SMUFL_E0B8_noteheadSquareWhite, SMUFL_E0B8_noteheadSquareWhite } },
+        { "triangle", { SMUFL_E0BE_noteheadTriangleUpBlack, SMUFL_E0BC_noteheadTriangleUpHalf,
+                          SMUFL_E0BB_noteheadTriangleUpWhole } },
+        { "inverted triangle", { SMUFL_E0C7_noteheadTriangleDownBlack, SMUFL_E0C5_noteheadTriangleDownHalf,
+                                   SMUFL_E0C4_noteheadTriangleDownWhole } },
+        { "circled", { SMUFL_E0E4_noteheadCircledBlack, SMUFL_E0E5_noteheadCircledHalf,
+                         SMUFL_E0E6_noteheadCircledWhole } },
+        { "cluster", { SMUFL_E127_noteheadClusterQuarter2nd, SMUFL_E126_noteheadClusterHalf2nd,
+                         SMUFL_E125_noteheadClusterWhole2nd } }
+    };
+    const auto it = shapes.find(head.text().as_string());
+    if (it == shapes.end()) return 0;
+    const auto &glyphs = it->second;
+    if (dur == DURATION_NONE) dur = DURATION_4;
+    if (head.attribute("filled").as_bool(dur >= DURATION_4)) return glyphs.black;
+    return (dur <= DURATION_1) ? glyphs.whole : glyphs.half;
+}
+
 void MusicXmlInput::ReadMusicXmlNote(
     pugi::xml_node node, Measure *measure, const short int staffOffset, Section *section)
 {
@@ -3925,9 +3959,20 @@ void MusicXmlInput::ReadMusicXmlNote(
         const pugi::xml_node notehead = node.child("notehead");
         if (notehead) {
             note->SetHeadColor(notehead.attribute("color").as_string());
-            note->SetHeadShape(ConvertNotehead(notehead.text().as_string()));
+            data_HEADSHAPE shape = ConvertNotehead(notehead.text().as_string());
+            if (m_doc->GetOptions()->m_noteheadShapes.GetValue()) {
+                const data_DURATION dur = (isChord && stack.back()->Is(CHORD))
+                    ? vrv_cast<Chord *>(stack.back())->GetDur()
+                    : (typeStr.empty() ? DURATION_4 : ConvertTypeToDur(typeStr));
+                if (const char32_t code = MusicXmlHeadGlyph(m_doc->GetResources(), notehead, dur)) {
+                    shape.SetHexnum(code);
+                }
+            }
+            else {
+                note->SetGlyphName(notehead.attribute("smufl").as_string());
+            }
+            note->SetHeadShape(shape);
             if (notehead.attribute("parentheses").as_bool()) note->SetHeadMod(NOTEHEADMODIFIER_paren);
-            note->SetGlyphName(notehead.attribute("smufl").as_string());
             auto noteHeadFill = notehead.attribute("filled");
             if (noteHeadFill) note->SetHeadFill(noteHeadFill.as_bool() ? FILL_solid : FILL_void);
             if (!std::strncmp(notehead.text().as_string(), "none", 4)) note->SetHeadVisible(BOOLEAN_false);

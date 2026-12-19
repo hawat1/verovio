@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2005
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: add the noteheadShapes option.
 // Modified for Folio, 2026-12-18: expose independent staff groups and the always condense mode.
 // Modified for Folio, 2026-12: option breaksSmartPb.
 // Modified for Folio, 2026-12: option svgLayoutData.
@@ -705,6 +706,7 @@ public:
     OptionBool m_pageRangeAfter;
     OptionBool m_partKeys;
     OptionBool m_staffGroups;
+    OptionBool m_noteheadShapes;
     OptionBool m_svgContentBoundingBoxes;
     OptionString m_svgCss;
     OptionBool m_svgViewBox;

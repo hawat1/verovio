@@ -3,6 +3,7 @@
 // Author:      Laurent Pugin
 // Created:     2015
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-18: register noteheadShapes for MusicXML import.
 // Modified for Folio, 2026-12-18: register the staffGroups switch and condense=always.
 // Modified for Folio, 2026-12: option breaksSmartPb.
 // Modified for Folio, 2026-12: option svgLayoutData.
@@ -1226,6 +1227,10 @@ Options::Options()
     m_partKeys.SetInfo("Written key changes", "Read MusicXML key changes separately for each staff (Folio)");
     m_partKeys.Init(false);
     this->Register(&m_partKeys, "partKeys", &m_general);
+
+    m_noteheadShapes.SetInfo("Notehead shapes", "Read extended MusicXML noteheads and named SMuFL glyphs (Folio)");
+    m_noteheadShapes.Init(false);
+    this->Register(&m_noteheadShapes, "noteheadShapes", &m_general);
 
     m_staffGroups.SetInfo("Staff groups", "Keep multi-staff parts together and draw their MusicXML symbols (Folio)");
     m_staffGroups.Init(false);

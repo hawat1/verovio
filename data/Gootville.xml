@@ -1,6 +1,7 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <!-- Modified for Folio, 2026-12: rows E4CF (breathMarkTick) and E4D0 (breathMarkUpbow) added by hand,
      outside fonts/supported.xml (folio/README.md, "Mark corrections"). -->
+<!-- Modified for Folio, 2026-12-18. Additional notehead rows from the bundled Gootville source. -->
 <bounding-boxes font-family="Gootville" units-per-em="1000">
   <g c="E527" x="-72.0" y="-180.0" w="2148.0" h="452.0" h-a-x="2076" n="dynamicPPPPPP">
     <a n="opticalCenter" x="4.25" y="0.0" />
@@ -152,6 +153,24 @@
   <g c="E0B3" x="0.0" y="-180.0" w="360.0" h="360.0" h-a-x="360" n="noteheadCircleX">
     <a n="stemDownNW" x="0.0" y="0.0" />
     <a n="stemUpSE" x="1.44" y="0.0" />
+  </g>
+  <g c="E0BB" x="0.0" y="-148.0" w="464.0" h="296.0" h-a-x="464" n="noteheadTriangleUpWhole" />
+  <g c="E0BC" x="0.0" y="-148.0" w="322.0" h="296.0" h-a-x="322" n="noteheadTriangleUpHalf">
+    <a n="stemDownNW" x="0.0" y="-0.46" />
+    <a n="stemUpSE" x="1.14" y="-0.46" />
+  </g>
+  <g c="E0BE" x="0.0" y="-148.0" w="322.0" h="296.0" h-a-x="322" n="noteheadTriangleUpBlack">
+    <a n="stemDownNW" x="0.0" y="-0.5" />
+    <a n="stemUpSE" x="1.17" y="-0.5" />
+  </g>
+  <g c="E0C4" x="0.0" y="-148.0" w="464.0" h="296.0" h-a-x="464" n="noteheadTriangleDownWhole" />
+  <g c="E0C5" x="0.0" y="-148.0" w="322.0" h="296.0" h-a-x="322" n="noteheadTriangleDownHalf">
+    <a n="stemDownNW" x="0.0" y="0.46" />
+    <a n="stemUpSE" x="1.14" y="0.46" />
+  </g>
+  <g c="E0C7" x="0.0" y="-148.0" w="322.0" h="296.0" h-a-x="322" n="noteheadTriangleDownBlack">
+    <a n="stemDownNW" x="0.0" y="0.5" />
+    <a n="stemUpSE" x="1.17" y="0.5" />
   </g>
   <g c="E0D9" x="0.0" y="-139.0" w="322.0" h="278.0" h-a-x="322" n="noteheadDiamondHalf">
     <a n="stemDownNW" x="0.0" y="0.0" />
