@@ -21,6 +21,8 @@ rest of the score after every keystroke. The setting leaves the score, line brea
 With `svgLayoutData`, the bounding box at the start of a line or curve comes from the starting
 system. The importer and renderer share one object for all segments. Layout previously left the
 last segment's box on the first system when the other pages had already been prepared.
+Temporary text in an ending and the box of a lyric continuation have ids derived from their
+parent and staff. Laying out another page no longer changes those ids.
 
 ### Written keys
 

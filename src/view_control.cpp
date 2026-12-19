@@ -4,6 +4,7 @@
 // Created:     2015
 // Copyright (c) Authors and others. All rights reserved.
 // Modified for Folio, 2026-12: with svgLayoutData, a span's placeholder uses the positioner on its own system.
+// Modified for Folio, 2026-12: stable ids for temporary ending labels and lyric connectors with svgLayoutData.
 // Modified for Folio, 2026-12: DrawTextEnclosure moves an enclosure with its element's ho/vo offset.
 // Modified for Folio, 2026-12: DrawHairpin moves an end placed at a linked dynamic or hairpin by startho/endho.
 // Modified for Folio, 2026-12: DrawBreath draws the breath's glyph (Breath::GetBreathGlyph), not always the comma.
@@ -1545,6 +1546,9 @@ void View::DrawSylConnector(
     // Because Syl is not a ControlElement (FloatingElement) with FloatingPositioner we need to instantiate a
     // temporary object in order not to reset the Syl bounding box.
     Syl sylConnector;
+    if (m_options->m_svgLayoutData.GetValue()) {
+        sylConnector.SetID(syl->GetID() + "-connector-" + staff->GetID());
+    }
     if (graphic) {
         dc->ResumeGraphic(graphic, graphic->GetID());
     }
@@ -3322,6 +3326,9 @@ void View::DrawEnding(DeviceContext *dc, Ending *ending, System *system)
 
             Text text;
             text.SetParent(ending);
+            if (m_options->m_svgLayoutData.GetValue()) {
+                text.SetID(ending->GetID() + "-label-" + staff->GetID());
+            }
             text.SetText(UTF8to32(strStream.str()));
 
             int textX = x1;
