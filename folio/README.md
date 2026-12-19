@@ -60,6 +60,13 @@ returns `{"pages":[]}`. Reading the map leaves the selected drawing page untouch
 so on when numbering is enabled. `pageNumbersFirst` suppresses only the score's first page
 number when off.
 
+With `systemHeaders` enabled, the two layouts of a large score and a partial view of it use the
+clef and key in force at the start of each system. The first line uses the full
+instrument names, later lines their abbreviations. The meter still occupies space only where
+printed. The option defaults to off. Ordinary loads leave the existing breaks intact. A caller
+using it for a partial view must set it on the entire score as well. The [test record](page-layout.md) includes the measured
+widths, automatic break correction and encoded control.
+
 ### Extra notehead shapes
 
 `noteheadShapes: true` resolves a MusicXML notehead's `smufl` name in the loaded font and its
@@ -100,6 +107,16 @@ The first system and systems with tempo markings follow the existing condense sw
 One line per change to upstream files, newest first, with its date. From `folio-6.4.1.8` on, a release line names
 each release, above the changes new in it.
 
+- 2026-12-18: release `folio-6.4.1.13`, built with `bash folio/build.sh 13` from the commit that
+  adds this line. This build adds the page map, excerpt numbers, system header correction and
+  large-score performance changes. Earlier changes shipped in folio-6.4.1.12.
+- 2026-12-18: `src/adjustxposfunctor.cpp` reads ties and cross-staff membership once per measure
+  during horizontal spacing. `src/iomusxml.cpp` and `include/vrv/iomusxml.h` reuse staff and
+  measure lookups, and skip unnecessary notation and beam searches on ordinary notes.
+- 2026-12-18: `include/vrv/options.h`, `src/options.cpp`, `include/vrv/castofffunctor.h` and
+  `src/castofffunctor.cpp` calculate the active system header when `systemHeaders` is on.
+  `include/vrv/clef.h` and `src/clef.cpp` let detached clefs use the score's font.
+  `include/vrv/measure.h` and `src/measure.cpp` keep those widths with the horizontal layout.
 - 2026-12-18: `src/measure.cpp`, `include/vrv/measure.h` and `src/iomusxml.cpp` preserve multi-rest
   intervals for `LayoutMap` in `src/toolkit.cpp` and `include/vrv/toolkit.h`. `tools/c_wrapper.cpp`,
   `tools/c_wrapper.h`, `emscripten/exports.txt` (a symbol list without comment syntax) and the npm

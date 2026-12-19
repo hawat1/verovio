@@ -23,3 +23,29 @@ The source branch is `feature/composer-page-layout`, based on the .12 release. T
    in the native samples. Require SVG, MIDI and page boundaries to agree before accepting a speedup.
    Run the separate upstream, mark and page comparisons on the release package as well as the
    engraving catalogue. Retain prior release packages and sources.
+
+## Measurements on the 18 December builds
+
+Native builds `92d9424` and `4cb28a1` produced the automatic and encoded starts above.
+The first header with time took 9.594 staff spaces. Later ones took 6.878 spaces unless
+the meter was restated. The same bar count persisted after recomputing layout with and
+without the horizontal cache. At width 1223 the four-bar line misses by one drawing unit.
+At width 1224 it fits. The second sharp must advance by the same rounded distance as in
+the drawing code.
+
+The native CPU profile used a 29-player orchestra with a two-staff harp, two percussion
+parts and two extra winds. Import and horizontal spacing repeatedly searched the same
+staff definitions, alignment references and tie endpoints. Skipping those searches on
+ordinary notes and sharing results within a single measure reduced the number of sampled
+calls to the traversal's visibility check from 44.4 million to 17.4 million. Counts are
+for loading the MusicXML and rendering the first page in the profiling build. A separate
+WebAssembly check rendered all 51 pages and the MIDI on both versions. Their SHA-256
+checksums matched after removing the SVG renderer version line. The input was 4,383,263
+UTF-8 bytes. Load CPU time on this machine fell from 6.844 s to 4.516 s in single runs
+with other work active. These runs are diagnostic and carry no device latency guarantee.
+
+Ordinary worker settings retained the same MIDI and graphics on 104 scores and 212 pages.
+The two versions also rejected the same unsupported simultaneous meters. Turning the new
+option on for every existing score would reflow the generated solo, choral and band studies.
+The option is therefore separate from the ordinary worker settings. Its tests cover the full
+D-major score and an excerpt with no further changes, both with the option enabled.
