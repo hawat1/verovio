@@ -148,7 +148,7 @@ void BeamSegment::CalcBeam(const Layer *layer, Staff *staff, const Doc *doc, Bea
 
         // Resolve the visible stem tips after stem directions and mixed-beam insets.
         // A missing end keeps its automatic height. Zero is the staff's top line.
-        if (!m_firstNoteOrChord || !m_lastNoteOrChord || (m_firstNoteOrChord == m_lastNoteOrChord)) return;
+        if (!m_firstNoteOrChord || !m_lastNoteOrChord) return;
         const auto tip = [doc](BeamElementCoord *coord, int &result) {
             const auto *holder = coord->GetStemHolderInterface();
             if (!holder || !holder->GetMusicXmlBeamEnd()) return false;
@@ -168,8 +168,10 @@ void BeamSegment::CalcBeam(const Layer *layer, Staff *staff, const Doc *doc, Bea
         if (!setStart && !setEnd) return;
 
         const int dx = m_lastNoteOrChord->m_x - m_firstNoteOrChord->m_x;
-        if (dx <= 0) return;
-        m_beamSlope = double(lastY - startY) / dx;
+        // A system break can leave one stem on a line. Its beam runs
+        // horizontally to the system boundary at that stem's written height.
+        if ((dx <= 0) && (m_firstNoteOrChord != m_lastNoteOrChord)) return;
+        m_beamSlope = (dx > 0) ? double(lastY - startY) / dx : 0.0;
         for (auto *coord : m_beamElementCoordRefs) {
             coord->m_yBeam = startY + std::lround(m_beamSlope * (coord->m_x - m_firstNoteOrChord->m_x));
         }
