@@ -3,6 +3,7 @@
 // Author:      David Bauer
 // Created:     2023
 // Copyright (c) Authors and others. All rights reserved.
+// Modified for Folio, 2026-12-19: schedule adjacent grace groups in score order.
 /////////////////////////////////////////////////////////////////////////////
 
 #ifndef __VRV_MIDIFUNCTOR_H__
@@ -235,6 +236,8 @@ private:
      * Set the grace note onset and offset times for the reference note
      */
     void SetGraceNotesFor(Note *refNote);
+    void FinishAfterGraces(const Fraction &endTime);
+    Fraction UnaccentedDuration(const Fraction &endTime) const;
 
     /**
      * Set the start (and stop) time for a note (score and real times)
@@ -249,6 +252,9 @@ private:
     bool m_noCue;
     // Grace note/chord sequence
     std::list<Grace> m_graces;
+    // Held until the next event reveals how much time an incoming group needs.
+    std::list<Grace> m_afterGraces;
+    double m_afterShare = 0.0;
     // Indicates whether the last grace note/chord was accented
     bool m_accentedGraceNote;
     // The current tempo

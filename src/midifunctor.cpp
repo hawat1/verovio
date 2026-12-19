@@ -401,37 +401,45 @@ FunctorCode InitTimemapAdjustNotesFunctor::VisitChord(Chord *chord)
 
 FunctorCode InitTimemapAdjustNotesFunctor::VisitGraceGrpEnd(GraceGrp *graceGrp)
 {
-    // Handling of Nachschlag
+    // The next event can have a separate pickup in this same gap. Wait for
+    // its actual onset instead of giving both groups the same MIDI ticks.
     if (!m_graces.empty() && (graceGrp->GetAttach() == graceGrpLog_ATTACH_pre) && m_lastNote
         && m_lastNote->GetFirstAncestor(LAYER) == graceGrp->GetFirstAncestor(LAYER)) {
-        const Fraction endTime = m_lastNote->GetScoreTimeOffset();
-        const Fraction duration = endTime - m_lastNote->GetScoreTimeOnset();
-        const int count = static_cast<int>(m_graces.size());
-        if (duration <= 0) return FUNCTOR_CONTINUE;
-        // The zero marker requests the customary short duration. Limit a
-        // default group on a short host, or honour a written percentage.
-        const Fraction usual = UNACC_GRACENOTE_FRACTION * (int)m_currentTempo * count;
-        const int percent = std::clamp(static_cast<int>(graceGrp->GetGraceTime()), 1, 95);
-        const Fraction totalDur = graceGrp->HasGraceTime() && graceGrp->GetGraceTime() > 0
-            ? duration * percent / 100
-            : std::min(usual, duration / 2);
-        const Fraction graceNoteDur = totalDur / count;
-        Fraction startTime = endTime - totalDur;
-        this->SetNoteOrChordStartStop(m_lastNote, m_lastNote->GetScoreTimeOnset(), startTime);
-
-        for (const auto &grace : m_graces) {
-            const Fraction stopTime = startTime + graceNoteDur;
-            for (const auto &note : grace.notes) {
-                // Set the start (onset) and end (offset) of the grace note
-                this->SetNoteStartStop(note, startTime, stopTime);
-            }
-            startTime = stopTime;
-        }
-
-        m_graces.clear();
+        m_afterShare = graceGrp->HasGraceTime() ? graceGrp->GetGraceTime() : 0.0;
+        m_afterGraces.splice(m_afterGraces.end(), m_graces);
     }
-
     return FUNCTOR_CONTINUE;
+}
+
+Fraction InitTimemapAdjustNotesFunctor::UnaccentedDuration(const Fraction &endTime) const
+{
+    const Fraction usual = UNACC_GRACENOTE_FRACTION * (int)m_currentTempo;
+    if (m_afterGraces.empty()) return usual;
+    const int count = static_cast<int>(m_afterGraces.size() + m_graces.size());
+    const Fraction available = endTime - m_lastNote->GetScoreTimeOnset();
+    return available > 0 ? std::min(usual, available / (2 * count)) : usual;
+}
+
+void InitTimemapAdjustNotesFunctor::FinishAfterGraces(const Fraction &endTime)
+{
+    const Fraction duration = endTime - m_lastNote->GetScoreTimeOnset();
+    if (duration > 0) {
+        const int count = static_cast<int>(m_afterGraces.size());
+        const Fraction usual = UNACC_GRACENOTE_FRACTION * (int)m_currentTempo * count;
+        // Preserve fractional shares. A zero requests a short ornament,
+        // capped at half of the time still available to a short host.
+        const int share = static_cast<int>(std::clamp(m_afterShare * 100.0 + 0.5, 1.0, 9500.0));
+        const Fraction total = m_afterShare > 0 ? duration * share / 10000 : std::min(usual, duration / 2);
+        const Fraction step = total / count;
+        Fraction start = endTime - total;
+        this->SetNoteOrChordStartStop(m_lastNote, m_lastNote->GetScoreTimeOnset(), start);
+        for (const auto &grace : m_afterGraces) {
+            const Fraction stop = start + step;
+            for (auto *note : grace.notes) this->SetNoteStartStop(note, start, stop);
+            start = stop;
+        }
+    }
+    m_afterGraces.clear();
 }
 
 FunctorCode InitTimemapAdjustNotesFunctor::VisitLayerEnd(Layer *layer)
@@ -439,7 +447,7 @@ FunctorCode InitTimemapAdjustNotesFunctor::VisitLayerEnd(Layer *layer)
     // Process grace notes at the end of the layer - always treat them as "unacc"
     if (!m_graces.empty() && !m_graces.front().notes.empty()) {
         Fraction startTime = m_graces.front().notes.front()->GetScoreTimeOnset();
-        Fraction graceNoteDur = UNACC_GRACENOTE_FRACTION * (int)m_currentTempo;
+        Fraction graceNoteDur = this->UnaccentedDuration(startTime);
         const Fraction totalDur = graceNoteDur * (int)m_graces.size();
         startTime = startTime - totalDur;
         startTime = (startTime < 0) ? 0 : startTime;
@@ -460,7 +468,8 @@ FunctorCode InitTimemapAdjustNotesFunctor::VisitLayerEnd(Layer *layer)
         }
         m_graces.clear();
     }
-
+    if (!m_afterGraces.empty()) this->FinishAfterGraces(m_lastNote->GetScoreTimeOffset());
+    m_lastNote = nullptr;
     return FUNCTOR_CONTINUE;
 }
 
@@ -504,12 +513,15 @@ FunctorCode InitTimemapAdjustNotesFunctor::VisitNote(Note *note)
     }
 
     // Check if some grace notes must be performed
-    if (!m_graces.empty()) {
-        this->SetGraceNotesFor(note);
-        m_graces.clear();
+    if (!m_graces.empty()) this->SetGraceNotesFor(note);
+    if (!m_afterGraces.empty()) {
+        Fraction end = m_lastNote->GetScoreTimeOffset();
+        if (!m_graces.empty() && !m_graces.front().notes.empty()) {
+            end = std::min(end, m_graces.front().notes.front()->GetScoreTimeOnset());
+        }
+        this->FinishAfterGraces(end);
     }
-
-    // Store reference, i.e. for Nachschlag
+    m_graces.clear();
     m_lastNote = note;
 
     return FUNCTOR_SIBLINGS;
@@ -531,7 +543,7 @@ void InitTimemapAdjustNotesFunctor::SetGraceNotesFor(Note *refNote)
         graceNoteDur = totalDur / (int)m_graces.size();
     }
     else {
-        graceNoteDur = UNACC_GRACENOTE_FRACTION * (int)m_currentTempo;
+        graceNoteDur = this->UnaccentedDuration(startTime);
         const Fraction totalDur = graceNoteDur * (int)m_graces.size();
         if (startTime >= totalDur) {
             startTime = startTime - totalDur;
